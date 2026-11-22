@@ -192,6 +192,38 @@ medusaIntegrationTestRunner({
           expect(data.results[1].offer_draft.id).toEqual(data.results[0].offer_draft.id)
         })
 
+        it("names the draft's store, product and variant on create, list and detail", async () => {
+          const created = await createDrafts([
+            {
+              seller_id: b.id,
+              product_id: product.id,
+              variant_id: product.variants[0].id,
+              external_id: key(),
+            },
+          ])
+          const draft = created.data.results[0].offer_draft
+          const listed = (
+            await api.get(`/admin/offer-drafts?seller_id=${b.id}`, adminHeaders)
+          ).data.offer_drafts
+          expect(listed).toHaveLength(1)
+
+          for (const row of [draft, listed[0], await getDraft(draft.id)]) {
+            expect(row.seller).toEqual(
+              expect.objectContaining({ id: b.id, name: "Store B" })
+            )
+            expect(row.product).toEqual(
+              expect.objectContaining({
+                id: product.id,
+                title: "Master product",
+                status: "published",
+              })
+            )
+            expect(row.variant).toEqual(
+              expect.objectContaining({ id: product.variants[0].id, title: "S" })
+            )
+          }
+        })
+
         it("refuses an unpublished product even when it was made for the store", async () => {
           // The store sees an operator-made draft in its own catalogue (so it
           // can finish it), but a draft offer must be completable into an

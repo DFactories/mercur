@@ -11,22 +11,24 @@ export const OFFER_DRAFT_FIELDS = [
   "metadata",
   "created_at",
   "updated_at",
-  "seller.id",
-  "seller.name",
-  "seller.handle",
-  "product.id",
-  "product.title",
-  "product.handle",
-  "product.thumbnail",
-  "product.status",
+  // The draft's own aliases (see links/offer-draft-seller-link.ts): `seller`
+  // and `product` belong to the offer service's writable links.
+  "draft_seller.id",
+  "draft_seller.name",
+  "draft_seller.handle",
+  "draft_product.id",
+  "draft_product.title",
+  "draft_product.handle",
+  "draft_product.thumbnail",
+  "draft_product.status",
   "product_variant.id",
   "product_variant.title",
   "product_variant.sku",
 ]
 
 type Row = Record<string, unknown> & {
-  seller?: Record<string, unknown> | null
-  product?: Record<string, unknown> | null
+  draft_seller?: Record<string, unknown> | null
+  draft_product?: Record<string, unknown> | null
   product_variant?: Record<string, unknown> | null
 }
 
@@ -54,7 +56,13 @@ export const toOfferDraftResponse = (row: Row) => ({
   metadata: row.metadata ?? null,
   created_at: row.created_at,
   updated_at: row.updated_at,
-  seller: pick(row.seller, ["id", "name", "handle"]),
-  product: pick(row.product, ["id", "title", "handle", "thumbnail", "status"]),
+  seller: pick(row.draft_seller, ["id", "name", "handle"]),
+  product: pick(row.draft_product, [
+    "id",
+    "title",
+    "handle",
+    "thumbnail",
+    "status",
+  ]),
   variant: pick(row.product_variant, ["id", "title", "sku"]),
 })
