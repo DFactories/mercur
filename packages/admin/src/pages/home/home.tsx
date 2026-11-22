@@ -1,17 +1,8 @@
-import { useEffect, useMemo } from "react"
+import { useEffect } from "react"
 import { useNavigate } from "react-router-dom"
-import menuItemsModule from "virtual:mercur/menu-items"
+import { usePermissions } from "@mercurjs/dashboard-shared"
 
-import { useCoreRoutes } from "../../components/layout/main-layout/core-routes"
-import { NoAccess } from "../../components/utilities/no-access"
-import { firstReachablePath } from "../../lib/nav-permissions"
-import { usePermissions } from "../../providers/permissions-provider"
-import { getMenuItemsByType } from "../../utils/routes"
-
-/** Build-time constant; read once rather than on every render. */
-const customLanding = getMenuItemsByType(menuItemsModule.menuItems ?? [], "main")
-  .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
-  .map((item) => ({ to: item.path }))
+import { useLandingRoute } from "../../components/layout/main-layout/main-layout"
 
 /**
  * Where an operator lands.
@@ -19,31 +10,19 @@ const customLanding = getMenuItemsByType(menuItemsModule.menuItems ?? [], "main"
  * This redirected to `/orders` unconditionally, which is the screen a
  * restricted admin is most likely to be refused — and the order list throws on
  * its own 403, so signing in showed an error page instead of the panel. The
- * destination is now the first entry of their own sidebar: same list, same
- * order, so they land somewhere the navigation also shows them.
+ * destination is the first entry of their own sidebar they can open.
  */
 export const Home = () => {
   const navigate = useNavigate()
-  const coreRoutes = useCoreRoutes()
-  const { hasPermission, isLoading } = usePermissions()
-
-  const destination = useMemo(
-    () =>
-      isLoading
-        ? null
-        : firstReachablePath([...coreRoutes, ...customLanding], hasPermission),
-    [coreRoutes, hasPermission, isLoading]
-  )
+  const { isLoading } = usePermissions()
+  const landing = useLandingRoute()
 
   useEffect(() => {
-    if (destination) {
-      navigate(destination, { replace: true })
+    if (isLoading) {
+      return
     }
-  }, [destination, navigate])
-
-  if (!isLoading && !destination) {
-    return <NoAccess />
-  }
+    navigate(landing, { replace: true })
+  }, [navigate, landing, isLoading])
 
   return <div />
 }

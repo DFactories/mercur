@@ -1430,7 +1430,7 @@
     "edit": {
       "email": {
         "title": "Editar email",
-        "requestSuccess": "Email do pedido atualizado para {{email}}."
+        "requestSuccess": "Email atualizado com sucesso."
       },
       "shippingAddress": {
         "title": "Editar endereço de entrega",
@@ -3368,16 +3368,6 @@
     },
     "fields": {
       "value": "Valor"
-    }
-  },
-  "notifications": {
-    "domain": "Notificações",
-    "emptyState": {
-      "title": "Sem notificações",
-      "description": "Você não tem nenhuma notificação no momento, mas quando tiver, elas aparecerão aqui."
-    },
-    "accessibility": {
-      "description": "Notificações sobre atividades do Mercur serão listadas aqui."
     }
   },
   "errors": {

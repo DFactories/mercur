@@ -7,7 +7,7 @@ import {
   toast,
   usePrompt,
 } from "@medusajs/ui"
-import { useExtendableTable, useLinkQuery } from "@mercurjs/dashboard-shared"
+import { useExtendableTable, useLinkQuery, mergeListFilters } from "@mercurjs/dashboard-shared"
 import { keepPreviousData } from "@tanstack/react-query"
 import { createColumnHelper, type ColumnDef } from "@tanstack/react-table"
 import { Children, ReactNode, useCallback, useMemo } from "react"
@@ -40,7 +40,7 @@ export const CustomerGroupListTitle = () => {
 export const CustomerGroupListCreateButton = () => {
   const { t } = useTranslation()
   return (
-    <PermissionGuard resource="customer_group" operation="create">
+    <PermissionGuard permission="customer_groups:edit">
       <Link to="/customer-groups/create">
         <Button size="small" variant="secondary">
           {t("actions.create")}
@@ -100,7 +100,7 @@ export const CustomerGroupListDataTable = () => {
   const baseFilters = useCustomerGroupTableFilters()
   const { columns, filters: extFilters } = useColumns()
   const filters = useMemo(
-    () => [...baseFilters, ...(extFilters as typeof baseFilters)],
+    () => mergeListFilters(baseFilters, extFilters),
     [baseFilters, extFilters]
   )
 
@@ -207,6 +207,7 @@ const CustomerGroupActions = ({
               icon: <PencilSquare />,
               label: t("actions.edit"),
               to: `/customer-groups/${group.id}/edit`,
+              permission: "customer_groups:edit",
             },
           ],
         },
@@ -216,6 +217,7 @@ const CustomerGroupActions = ({
               icon: <Trash />,
               label: t("actions.delete"),
               onClick: handleDelete,
+              permission: "customer_groups:manage",
             },
           ],
         },

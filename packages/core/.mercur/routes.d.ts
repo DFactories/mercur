@@ -489,7 +489,7 @@ export type Routes = {
                     $roleId: typeof import("@medusajs/medusa/api/admin/users/[id]/roles/[role_id]/route");
                 };
             };
-            me: typeof import("@medusajs/medusa/api/admin/users/me/route");
+            me: typeof import("../src/api/admin/users/me/route");
         };
         views: {
             $entity: {
@@ -517,6 +517,9 @@ export type Routes = {
         };
         notificationReadState: typeof import("../src/api/admin/notification-read-state/route");
         notificationSettings: typeof import("../src/api/admin/notification-settings/route");
+        offerConditions: typeof import("../src/api/admin/offer-conditions/route") & {
+            $id: typeof import("../src/api/admin/offer-conditions/[id]/route");
+        };
         offerDrafts: typeof import("../src/api/admin/offer-drafts/route") & {
             $id: typeof import("../src/api/admin/offer-drafts/[id]/route");
         };
@@ -968,10 +971,8 @@ export type Routes = {
             };
         };
         notificationReadState: typeof import("../src/api/vendor/notification-read-state/route");
-        rbac: {
-            me: {
-                permissions: typeof import("../src/api/vendor/rbac/me/permissions/route");
-            };
+        offerConditions: typeof import("../src/api/vendor/offer-conditions/route") & {
+            $id: typeof import("../src/api/vendor/offer-conditions/[id]/route");
         };
         reviews: typeof import("../src/api/vendor/reviews/route") & {
             $id: typeof import("../src/api/vendor/reviews/[id]/route");

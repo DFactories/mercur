@@ -15,6 +15,7 @@ type Props = { offer: OfferDetail }
 const PAGE_STEP = 3
 
 const isBaseRow = (price: OfferPrice) => {
+  if (!price) return false
   const rules = price.price_rules ?? []
   const extraRules = rules.filter((r) => r.attribute !== "offer_id")
   return extraRules.length === 0
@@ -24,7 +25,7 @@ export const OfferPricingSection = ({ offer }: Props) => {
   const { t } = useTranslation()
 
   const prices = (offer.prices ?? [])
-    .filter(isBaseRow)
+    .filter((p): p is OfferPrice => Boolean(p) && isBaseRow(p))
     .sort((a, b) => (a.currency_code ?? "").localeCompare(b.currency_code ?? ""))
 
   const hasPrices = prices.length > 0
@@ -43,7 +44,7 @@ export const OfferPricingSection = ({ offer }: Props) => {
             {
               actions: [
                 {
-                  permission: "offer:update",
+                  permission: "offers:edit",
                   label: t("actions.edit"),
                   icon: <CurrencyDollar />,
                   to: "pricing",

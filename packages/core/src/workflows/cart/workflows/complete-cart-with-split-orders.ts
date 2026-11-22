@@ -8,7 +8,6 @@ import {
 } from "@medusajs/framework/types"
 import {
     generateEntityId,
-    MathBN,
     Modules,
     OrderStatus,
     OrderWorkflowEvents,
@@ -23,7 +22,6 @@ import {
 } from "@medusajs/framework/workflows-sdk"
 import {
     acquireLockStep,
-    addOrderTransactionStep,
     authorizePaymentSessionStep,
     createOrdersStep,
     createRemoteLinkStep,
@@ -38,18 +36,22 @@ import { CreateOrderGroupDTO, MercurModules, SellerDTO } from "@mercurjs/types"
 import { createOrderGroupStep } from "../../order-group"
 import { OrderGroupWorkflowEvents } from "../../events"
 import {
+    getPromotionSellerIdsStep,
     mirrorLineItemOfferLinksToOrderStep,
     validateSellerCartItemsStep,
     validateSellerCartShippingStep,
 } from "../steps"
 import {
     completeCartFields,
+    isAdjustmentInSellerScope,
     prepareAdjustmentsData,
     PrepareLineItemDataInput,
     prepareLineItemData,
     prepareTaxLinesData,
+    PromotionSellerIds,
 } from "../utils"
 import { registerUsageStep } from "../../promotion"
+import { splitCapturedCartPaymentWorkflow } from "../../payment/workflows/split-order-payments"
 import { refreshOrderCommissionLinesWorkflow } from "../../commission/workflows/refresh-order-commission-lines"
 import {
     prepareOfferInventoryInput,
@@ -167,8 +169,27 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
 
             const orderStatusResult = setOrderStatus.getResult()
 
-            const { ordersToCreate, sellerOrdersMap, offerIdsByOrderId } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, orderStatusResult }, ({ cart, shippingOptionsData, orderStatusResult }) => {
+            const cartPromotionIds = transform({ cart: cartData.data }, ({ cart }) => {
+                const adjustments = [
+                    ...(cart.items ?? []).flatMap((item) => item.adjustments ?? []),
+                    ...(cart.shipping_methods ?? []).flatMap((sm) => sm.adjustments ?? []),
+                ]
+                return { promotion_ids: adjustments.map((adjustment) => adjustment.promotion_id) }
+            })
+
+            const promotionSellerIds = getPromotionSellerIdsStep(cartPromotionIds)
+
+            const { ordersToCreate, sellerOrdersMap, offerIdsByOrderId } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, orderStatusResult, promotionSellerIds }, ({ cart, shippingOptionsData, orderStatusResult, promotionSellerIds }) => {
                 const statusResult = orderStatusResult as SetOrderStatusHookResult
+                const sellerIdOfPromotion = (promotionId?: string | null) =>
+                    promotionId ? ((promotionSellerIds as PromotionSellerIds)[promotionId] ?? null) : null
+                const sellerAdjustments = <T extends { promotion_id?: string | null }>(
+                    adjustments: T[],
+                    sellerId: string
+                ) =>
+                    adjustments.filter((adjustment) =>
+                        isAdjustmentInSellerScope(sellerIdOfPromotion(adjustment.promotion_id), sellerId)
+                    )
                 const cartSellerIds = new Set<string>(
                     (cart.items ?? [])
                         .map((item: any) => item.offer?.seller_id)
@@ -220,7 +241,7 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                             unitPrice: item.unit_price,
                             isTaxInclusive: item.is_tax_inclusive,
                             taxLines: item.tax_lines ?? [],
-                            adjustments: item.adjustments ?? [],
+                            adjustments: sellerAdjustments(item.adjustments ?? [], sellerId),
                         }
                         return prepareLineItemData(input)
                     })
@@ -235,7 +256,9 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                             data: sm.data,
                             metadata: sm.metadata,
                             tax_lines: prepareTaxLinesData(sm.tax_lines ?? []),
-                            adjustments: prepareAdjustmentsData(sm.adjustments ?? []),
+                            adjustments: prepareAdjustmentsData(
+                                sellerAdjustments(sm.adjustments ?? [], sellerId)
+                            ),
                         }
                     })
 
@@ -527,13 +550,10 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                         })
                     }
 
-                    // The cart's payment collection is shared across every
-                    // split order, but Medusa's order↔payment_collection link is
-                    // one-to-one on the payment-collection side, so it cannot be
-                    // linked to more than one order. Each order already links to
-                    // the cart, and the cart links to the payment collection, so
-                    // the shared collection stays reachable per order via
-                    // `order.cart.payment_collection`.
+                    // Orders are not linked to the cart's payment collection:
+                    // Medusa allows a payment collection only one order. They
+                    // share it through the cart until the payment is captured,
+                    // when each order gets a payment collection of its own.
 
                     links.push(...Object.entries(sellerOrdersMap).map(([sellerId, orderId]) => ({
                         [Modules.ORDER]: { order_id: orderId },
@@ -597,45 +617,26 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                 id: paymentSessions![0].id,
             })
 
-            const orderTransactions = transform(
-                { payment, createdOrders },
-                ({ payment, createdOrders }) => {
-                    if (!payment?.captures?.length) {
-                        return []
-                    }
-
-                    const transactions = createdOrders.flatMap((order) => {
-                        const proportion = MathBN.div(order.total, payment.amount)
-
-                        return (payment.captures ?? []).map((capture) => {
-                            const captureAmount = capture.raw_amount ?? capture.amount
-                            const proportionalAmount = MathBN.mult(captureAmount, proportion)
-
-                            return {
-                                order_id: order.id,
-                                amount: proportionalAmount,
-                                currency_code: payment.currency_code,
-                                reference: "capture",
-                                reference_id: capture.id,
-                            }
-                        })
-                    })
-
-                    return transactions
-                }
-            )
-
             const orderIds = transform({ createdOrders }, ({ createdOrders }) => {
                 return createdOrders.map((order) => order.id)
             })
 
-            parallelize(
-                addOrderTransactionStep(orderTransactions),
-                refreshOrderCommissionLinesWorkflow.runAsStep({
-                    input: {
-                        order_ids: orderIds
-                    }
-                }))
+            // A provider that captures on authorization leaves the payment
+            // captured here; one captured later is split from the
+            // `payment.captured` subscriber.
+            const splitPaymentInput = transform({ payment, cart: cartData.data }, ({ cart }) => {
+                return { cart_id: cart.id }
+            })
+
+            splitCapturedCartPaymentWorkflow.runAsStep({
+                input: splitPaymentInput,
+            })
+
+            refreshOrderCommissionLinesWorkflow.runAsStep({
+                input: {
+                    order_ids: orderIds
+                }
+            })
 
             createHook("orderGroupCreated", {
                 order_group_id: createdOrderGroup.id,

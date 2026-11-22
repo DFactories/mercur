@@ -7,6 +7,8 @@ import {
 } from "@medusajs/framework/http"
 import { validateAndTransformQuery } from "@medusajs/framework"
 
+import { requirePermission, resolvePermissionsMiddleware } from "../utils"
+import { enforceCoreRoutePermissions } from "./core-route-permissions"
 import { adminOrderGroupsMiddlewares } from "./order-groups/middlewares"
 import { adminOrderGroupQueryConfig } from "./order-groups/query-config"
 import { AdminGetOrderGroupParams } from "./order-groups/validators"
@@ -15,6 +17,7 @@ import { adminCustomerGroupsMiddlewares } from "./customer-groups/middlewares"
 import { adminCustomersMiddlewares } from "./customers/middlewares"
 import { adminOffersMiddlewares } from "./offers/middlewares"
 import { adminOfferDraftsMiddlewares } from "./offer-drafts/middlewares"
+import { adminOfferConditionsMiddlewares } from "./offer-conditions/middlewares"
 import { adminPayoutsMiddlewares } from "./payouts/middlewares"
 import { adminSellersMiddlewares } from "./sellers/middlewares"
 import { adminMembersMiddlewares } from "./members/middlewares"
@@ -35,15 +38,7 @@ import { adminInventoryItemsMiddlewares } from "./inventory-items/middlewares"
 import { adminShippingOptionsMiddlewares } from "./shipping-options/middlewares"
 import { adminShippingProfilesMiddlewares } from "./shipping-profiles/middlewares"
 import { adminReviewsMiddlewares } from "./reviews/middlewares"
-
-// RBAC policy declarations: the marketplace resources, and the core resources on
-// the groups whose Medusa middlewares (and so Medusa's guards) this package
-// disables. See ./_policies/resources.ts.
-import { guardResources } from "./_policies/guard"
-import {
-  ADMIN_RESOURCE_PREFIXES,
-  CORE_RESOURCE_PREFIXES,
-} from "./_policies/resources"
+import { adminUsersMiddlewares } from "./users/middlewares"
 
 // Admins can scope the platform-wide products/orders lists to one seller via
 // ?seller_id=... (used by the operator panel's per-store drill-down).
@@ -84,12 +79,39 @@ const maybeApplySellerOrderFilter = (
 }
 
 export const adminMiddlewares: MiddlewareRoute[] = [
-  // RBAC declarations first: a methodless read guard per resource plus per-verb
-  // write guards, exactly as core covers its own detail routes. Before these,
-  // every admin route in this package was reachable by any authenticated admin
-  // regardless of role — the core prefixes until 2.3.1-dfactories.34.
-  ...guardResources(ADMIN_RESOURCE_PREFIXES),
-  ...guardResources(CORE_RESOURCE_PREFIXES),
+  {
+    matcher: "/admin/*",
+    middlewares: [
+      resolvePermissionsMiddleware("admin"),
+      enforceCoreRoutePermissions,
+    ],
+  },
+  // Fork routes with no middleware group of their own.
+  {
+    method: ["GET"],
+    matcher: "/admin/notification-read-state",
+    middlewares: [requirePermission("notifications", "view")],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/notification-read-state",
+    middlewares: [requirePermission("notifications", "edit")],
+  },
+  {
+    method: ["GET"],
+    matcher: "/admin/shipping-templates",
+    middlewares: [requirePermission("shipping_templates", "view")],
+  },
+  {
+    method: ["GET"],
+    matcher: "/admin/shipping-templates/:id",
+    middlewares: [requirePermission("shipping_templates", "view")],
+  },
+  {
+    method: ["POST"],
+    matcher: "/admin/shipping-templates/:id",
+    middlewares: [requirePermission("shipping_templates", "edit")],
+  },
   ...adminOrderGroupsMiddlewares,
   {
     method: ["GET"],
@@ -106,6 +128,7 @@ export const adminMiddlewares: MiddlewareRoute[] = [
   ...adminCustomersMiddlewares,
   ...adminOffersMiddlewares,
   ...adminOfferDraftsMiddlewares,
+  ...adminOfferConditionsMiddlewares,
   ...adminPayoutsMiddlewares,
   ...adminSellersMiddlewares,
   ...adminMembersMiddlewares,
@@ -139,4 +162,5 @@ export const adminMiddlewares: MiddlewareRoute[] = [
   ...adminShippingOptionsMiddlewares,
   ...adminShippingProfilesMiddlewares,
   ...adminReviewsMiddlewares,
+  ...adminUsersMiddlewares,
 ]

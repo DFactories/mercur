@@ -120,6 +120,7 @@ export const OfferActions = ({ product }: { product: OfferProductActions }) => {
       icon: <Trash />,
       label: t("actions.delete"),
       onClick: handleDelete,
+      permission: "offers:manage" as const,
     })
   }
 
@@ -128,6 +129,7 @@ export const OfferActions = ({ product }: { product: OfferProductActions }) => {
       icon: <DocumentText />,
       label: t("offers.draft.delete"),
       onClick: handleDeleteDrafts,
+      permission: "offers:manage" as const,
     })
   }
 

@@ -19,7 +19,10 @@ export const invitesQueryKeys = queryKeysFactory(INVITES_QUERY_KEY);
 export const useInvites = (
   sellerId: string,
   query?: Record<string, any>,
-  options?: UseQueryOptions<any, ClientError>,
+  options?: Omit<
+    UseQueryOptions<any, ClientError>,
+    "queryKey" | "queryFn"
+  >,
 ) => {
   const { data, ...rest } = useQuery({
     queryFn: () =>
@@ -43,6 +46,7 @@ export const useAcceptInvite = (
       auth_token: string;
       first_name?: string;
       last_name?: string;
+      additional_data?: Record<string, unknown>;
     }
   >,
 ) => {
@@ -52,6 +56,7 @@ export const useAcceptInvite = (
         invite_token: payload.invite_token,
         first_name: payload.first_name,
         last_name: payload.last_name,
+        additional_data: payload.additional_data,
         fetchOptions: {
           headers: {
             Authorization: `Bearer ${payload.auth_token}`,

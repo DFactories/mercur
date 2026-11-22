@@ -3,7 +3,7 @@ import { HttpTypes } from "@medusajs/types";
 import { Button, Container, Heading, toast, usePrompt } from "@medusajs/ui";
 import { keepPreviousData } from "@tanstack/react-query";
 import { createColumnHelper, type ColumnDef } from "@tanstack/react-table";
-import { useExtendableTable, useLinkQuery } from "@mercurjs/dashboard-shared";
+import { useExtendableTable, useLinkQuery, mergeListFilters } from "@mercurjs/dashboard-shared";
 import { Children, ReactNode, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet } from "react-router-dom";
@@ -34,7 +34,7 @@ export const CustomerGroupListTitle = () => {
 export const CustomerGroupListCreateButton = () => {
   const { t } = useTranslation();
   return (
-    <PermissionGuard resource="customer_group" operation="create">
+    <PermissionGuard permission="customer_groups:edit">
       <Link to="/customer-groups/create" data-testid="customer-group-list-create-link">
         <Button size="small" variant="secondary" data-testid="customer-group-list-create-button">
           {t("actions.create")}
@@ -109,7 +109,7 @@ export const CustomerGroupListDataTable = () => {
   const baseFilters = useCustomerGroupTableFilters();
   const { columns, filters: extFilters } = useColumns();
   const filters = useMemo(
-    () => [...baseFilters, ...(extFilters as typeof baseFilters)],
+    () => mergeListFilters(baseFilters, extFilters),
     [baseFilters, extFilters],
   );
 
@@ -150,6 +150,7 @@ export const CustomerGroupListDataTable = () => {
         action: {
           to: "/customer-groups/create",
           label: t("actions.create"),
+          permission: "customer_groups:edit",
         },
       }}
     />
@@ -226,7 +227,7 @@ const CustomerGroupActions = ({
           actions: [
             {
               icon: <PencilSquare />,
-              permission: "customer_group:update",
+              permission: "customer_groups:edit",
               label: t("actions.edit"),
               to: `/customer-groups/${group.id}/edit`,
             },
@@ -236,7 +237,7 @@ const CustomerGroupActions = ({
           actions: [
             {
               icon: <Trash />,
-              permission: "customer_group:delete",
+              permission: "customer_groups:manage",
               label: t("actions.delete"),
               onClick: handleDelete,
             },

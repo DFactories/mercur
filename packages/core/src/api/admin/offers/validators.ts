@@ -28,6 +28,7 @@ export const AdminGetOffersParams = createFindParams({
     sku: z.union([matchText(), z.array(matchText())]).optional(),
     ean: z.union([z.string(), z.array(z.string())]).optional(),
     upc: z.union([z.string(), z.array(z.string())]).optional(),
+    condition_id: z.union([z.string(), z.array(z.string())]).optional(),
     group_by_seller: booleanString().optional(),
     status: z.union([z.string(), z.array(z.string())]).optional(),
     category_id: z.union([z.string(), z.array(z.string())]).optional(),
@@ -84,6 +85,7 @@ const AdminCreateOffersBatchItem = z
     ean: z.string().min(1).transform(normalizeMatchText).nullish(),
     upc: z.string().min(1).transform(normalizeMatchText).nullish(),
     leadtime_to_ship: z.number().int().min(0).nullish(),
+    condition_id: z.string().min(1).nullish(),
     metadata: z.record(z.string(), z.unknown()).nullish(),
   })
   .strict()

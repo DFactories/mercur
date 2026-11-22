@@ -1,4 +1,3 @@
-export * from "./permissions-provider"
 export * from "./theme-provider"
 export * from './direction-provider'
 export * from './keybind-provider'

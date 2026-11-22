@@ -1,4 +1,3 @@
-import { withRbacRoleFields } from "../../utils/rbac-role-fields"
 
 export const adminSellerFields = [
   "id",
@@ -59,7 +58,7 @@ export const adminSellerQueryConfig = {
 export const adminMembersQueryConfig = {
   list: {
     get defaults() {
-      return withRbacRoleFields([
+      return ([
         "id",
         // The FK scalar, not just the expanded `member.*` object. `query.graph`
         // returns a relation's id only where it is asked for, so a caller that

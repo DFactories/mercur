@@ -2,7 +2,7 @@ import { PencilSquare, ReceiptPercent, Trash } from "@medusajs/icons";
 import { HttpTypes } from "@medusajs/types";
 import { toast, usePrompt } from "@medusajs/ui";
 import { createColumnHelper, type ColumnDef } from "@tanstack/react-table";
-import { useExtendableTable, useLinkQuery } from "@mercurjs/dashboard-shared";
+import { useExtendableTable, useLinkQuery, mergeListFilters } from "@mercurjs/dashboard-shared";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet, useNavigate } from "react-router-dom";
@@ -43,7 +43,7 @@ export const PromotionListDataTable = () => {
   const baseFilters = usePromotionTableFilters();
   const { columns, filters: extFilters } = useColumns();
   const filters = useMemo(
-    () => [...baseFilters, ...(extFilters as typeof baseFilters)],
+    () => mergeListFilters(baseFilters, extFilters),
     [baseFilters, extFilters],
   );
 
@@ -76,7 +76,11 @@ export const PromotionListDataTable = () => {
           icon: <ReceiptPercent className="text-ui-fg-subtle" />,
           title: t("promotions.list.noRecords.title"),
           message: t("promotions.list.noRecords.message"),
-          action: { to: "create", label: t("actions.create") },
+          action: {
+            to: "create",
+            label: t("actions.create"),
+            permission: "promotions:edit",
+          },
         }}
         navigateTo={(row) => `${row.original.id}`}
         defaultOrderBy="-created_at"
@@ -144,13 +148,13 @@ const PromotionActions = ({
           actions: [
             {
               icon: <PencilSquare />,
-              permission: "promotion:update",
+              permission: "promotions:edit",
               label: t("actions.edit"),
               to: `/promotions/${promotion.id}/edit`,
             },
             {
               icon: <Trash />,
-              permission: "promotion:delete",
+              permission: "promotions:manage",
               label: t("actions.delete"),
               onClick: handleDelete,
             },

@@ -25,43 +25,51 @@ export const refetchPayment = async (
 export const validateSellerPayment = async (
   scope: MedusaContainer,
   sellerId: string,
-  paymentId: string
+  paymentId: string,
+  options: { requireAllOrders?: boolean } = {}
 ) => {
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
 
-  // The payment collection is shared across all split orders of a cart, so it
-  // is not linked directly to any single order. Resolve the owning cart and
-  // check the seller owns one of that cart's orders.
+  // A payment is either an order's own, or the cart payment its orders share
+  // until it is captured, which is reachable only through the cart.
   const {
     data: [payment],
   } = await query.graph({
     entity: "payment",
     filters: { id: paymentId },
-    fields: ["id", "payment_collection.cart.id"],
+    fields: [
+      "id",
+      "payment_collection.order.id",
+      "payment_collection.cart.id",
+    ],
   })
 
-  const cartId = (
+  const paymentCollection = (
     payment as
-      | { payment_collection?: { cart?: { id?: string } | null } | null }
+      | {
+          payment_collection?: {
+            order?: { id?: string } | null
+            cart?: { id?: string } | null
+          } | null
+        }
       | undefined
-  )?.payment_collection?.cart?.id
+  )?.payment_collection
 
-  if (!cartId) {
-    throw new MedusaError(
-      MedusaError.Types.NOT_FOUND,
-      `Payment with id: ${paymentId} was not found`
-    )
+  let orderIds: string[] = []
+
+  if (paymentCollection?.order?.id) {
+    orderIds = [paymentCollection.order.id]
+  } else if (paymentCollection?.cart?.id) {
+    const { data: orderCartLinks } = await query.graph({
+      entity: "order_cart",
+      filters: { cart_id: paymentCollection.cart.id },
+      fields: ["order_id"],
+    })
+
+    orderIds = orderCartLinks
+      .map((link) => (link as { order_id?: string }).order_id)
+      .filter((id): id is string => Boolean(id))
   }
-
-  const { data: orderCartLinks } = await query.graph({
-    entity: "order_cart",
-    filters: { cart_id: cartId },
-    fields: ["order_id"],
-  })
-
-  const orderIds = orderCartLinks
-    .map((link) => (link as { order_id?: string }).order_id)
-    .filter((id): id is string => Boolean(id))
 
   if (!orderIds.length) {
     throw new MedusaError(
@@ -70,18 +78,27 @@ export const validateSellerPayment = async (
     )
   }
 
-  const {
-    data: [sellerOrder],
-  } = await query.graph({
+  const { data: orderSellers } = await query.graph({
     entity: "order_seller",
-    filters: { seller_id: sellerId, order_id: orderIds },
-    fields: ["seller_id"],
+    filters: { order_id: orderIds },
+    fields: ["order_id", "seller_id"],
   })
 
-  if (!sellerOrder) {
+  const sellerIds = orderSellers.map(
+    (link) => (link as { seller_id?: string }).seller_id
+  )
+
+  if (!sellerIds.includes(sellerId)) {
     throw new MedusaError(
       MedusaError.Types.NOT_FOUND,
       `Payment with id: ${paymentId} was not found`
+    )
+  }
+
+  if (options.requireAllOrders && sellerIds.some((id) => id !== sellerId)) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      `Payment with id: ${paymentId} is shared with other sellers' orders and can only be captured by the marketplace operator`
     )
   }
 }

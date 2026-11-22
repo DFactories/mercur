@@ -1,14 +1,13 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createProductsWorkflow } from "@medusajs/medusa/core-flows"
-import jwt from "jsonwebtoken"
 
 import {
   adminHeaders,
   createAdminUser,
 } from "../../helpers/create-admin-user"
 import { createSellerUser } from "../../helpers/create-seller-user"
+import { createRestrictedAdmin } from "../../helpers/create-restricted-admin"
 
 /**
  * REGRESSION — the admin routes this package replaces were open to every role.
@@ -30,36 +29,10 @@ medusaIntegrationTestRunner({
       let productId: string
       let sellerId: string
 
-      const restrictedAdmin = async (email: string, keys: string[]) => {
-        const userModule: any = appContainer.resolve(Modules.USER)
-        const rbac: any = appContainer.resolve("rbac")
-        const user = await userModule.createUsers({ email })
-        const role = await rbac.createRbacRoles({ name: `Role ${email}` })
-        const policies = await rbac.listRbacPolicies({})
-        for (const key of keys) {
-          const [resource, operation] = key.split(":")
-          const policy = policies.find(
-            (p: { resource: string; operation: string }) =>
-              p.resource === resource && p.operation === operation
-          )
-          expect(policy).toBeDefined()
-          await rbac.createRbacRolePolicies({ role_id: role.id, policy_id: policy.id })
-        }
-        const { jwtSecret, jwtOptions } = appContainer.resolve(
-          ContainerRegistrationKeys.CONFIG_MODULE
-        ).projectConfig.http
-        const token = jwt.sign(
-          {
-            actor_id: user.id,
-            actor_type: "user",
-            auth_identity_id: `test_ai_${user.id}`,
-            app_metadata: { roles: [role.id] },
-          },
-          jwtSecret as string,
-          { expiresIn: "1d", ...(jwtOptions ?? {}) }
-        )
-        return { headers: { authorization: `Bearer ${token}` } }
-      }
+      const restrictedAdmin = (
+        email: string,
+        grant: Record<string, "view" | "edit" | "manage">
+      ) => createRestrictedAdmin(appContainer, email, grant)
 
       const statusOf = (call: () => Promise<{ status: number }>) =>
         call()
@@ -96,7 +69,7 @@ medusaIntegrationTestRunner({
       })
 
       it("refuses every replaced group to an admin without its grant", async () => {
-        const operator = await restrictedAdmin("seller-only@test.com", ["seller:read"])
+        const operator = await restrictedAdmin("seller-only@test.com", { sellers: "view" })
 
         const calls: [string, () => Promise<{ status: number }>][] = [
           ["GET /admin/orders", () => api.get(`/admin/orders`, operator)],
@@ -130,7 +103,7 @@ medusaIntegrationTestRunner({
       })
 
       it("grants each operation separately", async () => {
-        const reader = await restrictedAdmin("product-reader@test.com", ["product:read"])
+        const reader = await restrictedAdmin("product-reader@test.com", { products: "view" })
 
         expect(await statusOf(() => api.get(`/admin/products`, reader))).toEqual(200)
         expect(await statusOf(() => api.get(`/admin/products/${productId}`, reader))).toEqual(200)

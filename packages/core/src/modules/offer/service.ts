@@ -8,7 +8,7 @@ import { Context, FindConfig } from "@medusajs/framework/types"
 import { SqlEntityManager } from "@medusajs/framework/mikro-orm/postgresql"
 import { OfferDTO } from "@mercurjs/types"
 
-import { Offer, OfferDraft } from "./models"
+import { Offer, OfferCondition, OfferDraft } from "./models"
 import {
   CreateOfferDraftInput,
   CreateOfferDraftOutcome,
@@ -36,6 +36,7 @@ export type GroupedOfferRow = OfferDTO & { offer_draft_ids?: string[] }
 class OfferModuleService extends MedusaService({
   Offer,
   OfferDraft,
+  OfferCondition,
 }) {
   @InjectManager()
   // @ts-ignore - override narrows the generated signature

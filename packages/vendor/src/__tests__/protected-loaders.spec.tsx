@@ -14,6 +14,12 @@ vi.mock("../components/authentication/protected-route", () => ({
   hasSession: session.hasSession,
 }))
 vi.mock("@mercurjs/dashboard-shared", () => ({ RoutePermissionGuard: () => null }))
+// The permission check runs inside the loader the session guard wraps, and
+// reads the member through the API client: not what these tests are about.
+vi.mock("../lib/permissions/with-permission", () => ({
+  withPermission: (loader: unknown) => loader,
+  withLoaderPermission: () => (module: unknown) => module,
+}))
 vi.mock("../components/layout/main-layout", () => ({ MainLayout: () => null }))
 vi.mock("../components/layout/public-layout", () => ({ PublicLayout: () => null }))
 vi.mock("../components/layout/settings-layout", () => ({

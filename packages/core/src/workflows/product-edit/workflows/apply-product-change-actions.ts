@@ -357,6 +357,10 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
       })),
     })
 
+    // The product's offers are already closed above (`close-removed-offers-when`),
+    // after `checkOfferedRemovalsStep` has refused a seller's delete of a product
+    // another store sells. Upstream's cascade (#1583) would close them here,
+    // after the delete and without that refusal.
     when(
       "delete-products-when",
       { buckets },

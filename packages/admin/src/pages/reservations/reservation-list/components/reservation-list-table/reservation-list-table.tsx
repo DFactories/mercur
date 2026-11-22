@@ -1,5 +1,5 @@
 import { Button, Container, Heading, Text } from "@medusajs/ui"
-import { useExtendableTable, useLinkQuery } from "@mercurjs/dashboard-shared"
+import { useExtendableTable, useLinkQuery, mergeListFilters } from "@mercurjs/dashboard-shared"
 import type { ColumnDef } from "@tanstack/react-table"
 
 import { Children, ReactNode, useMemo } from "react"
@@ -33,7 +33,7 @@ export const ReservationListTitle = () => {
 export const ReservationListCreateButton = () => {
   const { t } = useTranslation()
   return (
-    <PermissionGuard resource="reservation_item" operation="create">
+    <PermissionGuard permission="reservations:edit">
       <Button variant="secondary" size="small" asChild>
         <Link to="create">{t("actions.create")}</Link>
       </Button>
@@ -78,7 +78,7 @@ export const ReservationListDataTable = () => {
   const baseFilters = useReservationTableFilters()
   const { columns, filters: extFilters } = useColumns()
   const filters = useMemo(
-    () => [...baseFilters, ...(extFilters as typeof baseFilters)],
+    () => mergeListFilters(baseFilters, extFilters),
     [baseFilters, extFilters]
   )
 
@@ -120,6 +120,7 @@ export const ReservationListDataTable = () => {
         action: {
           to: "create",
           label: t("actions.create"),
+          permission: "reservations:edit",
         },
       }}
     />

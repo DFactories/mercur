@@ -1,3 +1,4 @@
+import { usePermissions } from "@mercurjs/dashboard-shared"
 import { useTranslation } from "react-i18next"
 import { ProductStatus } from "@mercurjs/types"
 
@@ -9,7 +10,6 @@ import {
   useProductTags,
 } from "../../../hooks/api"
 import { useProductTypes } from "../../../hooks/api/product-types"
-import { useCanFetch } from "../../../providers/permissions-provider"
 
 /**
  * Filters for the product-backed admin Offers list (SPEC-010): the
@@ -21,26 +21,29 @@ import { useCanFetch } from "../../../providers/permissions-provider"
  */
 export const useOfferTableFilters = (): Filter[] => {
   const { t } = useTranslation()
-  const canFetch = useCanFetch()
+  const { can } = usePermissions()
   const { sellers } = useSellers(
     { limit: 1000 },
-    { enabled: canFetch("seller:read") }
+    { enabled: can("sellers") },
   )
   const { product_categories } = useProductCategories(
-    { limit: 1000, fields: "id,name" },
-    { enabled: canFetch("product_category:read") }
+    {
+      limit: 1000,
+      fields: "id,name",
+    },
+    { enabled: can("product_categories") },
   )
   const { collections } = useCollections(
     { limit: 1000 },
-    { enabled: canFetch("product_collection:read") }
+    { enabled: can("product_collections") },
   )
   const { product_types } = useProductTypes(
     { limit: 1000 },
-    { enabled: canFetch("product_type:read") }
+    { enabled: can("product_types") },
   )
   const { product_tags } = useProductTags(
     { limit: 1000 },
-    { enabled: canFetch("product_tag:read") }
+    { enabled: can("product_tags") },
   )
 
   const filters: Filter[] = []

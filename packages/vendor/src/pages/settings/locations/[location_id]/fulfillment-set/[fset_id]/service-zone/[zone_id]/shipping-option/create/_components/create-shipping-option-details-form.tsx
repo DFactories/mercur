@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next"
 
 import { VendorExtendedAdminServiceZone } from "@custom-types/stock-location"
 
+import { usePermissionGate } from "@mercurjs/dashboard-shared"
+import { ConditionalTooltip } from "@components/common/conditional-tooltip"
 import { Form } from "@components/common/form"
 import { Combobox } from "@components/inputs/combobox"
 import { useShippingOptionType } from "@hooks/api/shipping-option-types"
@@ -46,7 +48,12 @@ export const CreateShippingOptionDetailsForm = ({
     form.watch("provider_id")
   )
 
-  const shippingProfiles = useShippingProfileCombobox()
+  const profilesGate = usePermissionGate("shipping_profiles:view")
+
+  const shippingProfiles = useShippingProfileCombobox(
+    undefined,
+    profilesGate.allowed
+  )
 
   // Admin-curated shipping method types. Each option shows the promised delivery
   // time (from the type's delivery link); the backend stamps that onto the
@@ -206,15 +213,26 @@ export const CreateShippingOptionDetailsForm = ({
                   <Form.Label>
                     {t("stockLocations.shippingOptions.fields.profile")}
                   </Form.Label>
-                  <Form.Control>
-                    <Combobox
-                      {...field}
-                      options={shippingProfiles.options}
-                      searchValue={shippingProfiles.searchValue}
-                      onSearchValueChange={shippingProfiles.onSearchValueChange}
-                      disabled={shippingProfiles.disabled}
-                    />
-                  </Form.Control>
+                  <ConditionalTooltip
+                    showTooltip={profilesGate.denied}
+                    content={profilesGate.tooltip}
+                  >
+                    <div>
+                      <Form.Control>
+                        <Combobox
+                          {...field}
+                          options={shippingProfiles.options}
+                          searchValue={shippingProfiles.searchValue}
+                          onSearchValueChange={
+                            shippingProfiles.onSearchValueChange
+                          }
+                          disabled={
+                            shippingProfiles.disabled || profilesGate.denied
+                          }
+                        />
+                      </Form.Control>
+                    </div>
+                  </ConditionalTooltip>
                   <Form.ErrorMessage />
                   <ShippingProfileGoodsHint shippingProfileId={field.value} />
                 </Form.Item>

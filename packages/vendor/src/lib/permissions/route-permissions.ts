@@ -5,37 +5,37 @@ import type { Permission } from "@mercurjs/dashboard-sdk"
  *
  * The route map declares the same requirement on each domain's `handle` so
  * `RoutePermissionGuard` can enforce it; this map is what lets the sidebar hide
- * the link as well.
+ * the link as well. A test keeps the two in agreement.
  *
  * Paths absent from this map are ungated — the dashboard root, and anything
  * scoped to the acting member rather than to the store (their own profile).
  */
-export const ROUTE_PERMISSIONS: Record<string, Permission> = {
-  "/orders": "order:read",
-  "/products": "product:read",
-  "/offers": "offer:read",
-  "/collections": "product_collection:read",
-  "/categories": "product_category:read",
-  "/inventory": "inventory_item:read",
-  "/reservations": "reservation_item:read",
-  "/customers": "customer:read",
-  "/customer-groups": "customer_group:read",
-  "/promotions": "promotion:read",
-  "/campaigns": "campaign:read",
-  "/price-lists": "price_list:read",
-  "/reviews": "review:read",
-  "/payouts": "payout:read",
+export const ROUTE_PERMISSIONS: Record<string, Permission | Permission[]> = {
+  "/orders": "orders:view",
+  "/products": "products:view",
+  // An offer is always shown with its master product.
+  "/offers": ["offers:view", "products:view"],
+  "/collections": "product_collections:view",
+  "/categories": "product_categories:view",
+  "/inventory": "inventory_items:view",
+  "/reservations": "reservations:view",
+  "/customers": "customers:view",
+  "/customer-groups": "customer_groups:view",
+  "/promotions": "promotions:view",
+  "/campaigns": "campaigns:view",
+  "/price-lists": "price_lists:view",
+  "/reviews": "reviews:view",
+  "/payouts": "payouts:view",
 
-  "/settings/store": "seller:read",
-  "/settings/users": "seller_member:read",
-  "/settings/locations": "stock_location:read",
-  "/settings/product-tags": "product_tag:read",
-  "/settings/product-types": "product_type:read",
-  "/settings/return-reasons": "return_reason:read",
-  "/settings/shipping-profiles": "shipping_profile:read",
-  "/settings/tax-regions": "tax_region:read",
-  "/settings/fulfillment-providers": "fulfillment_provider:read",
+  "/settings/store": "store:view",
+  "/settings/users": "members:view",
+  "/settings/locations": "stock_locations:view",
+  "/settings/product-tags": "product_tags:view",
+  "/settings/product-types": "product_types:view",
+  "/settings/return-reasons": "return_reasons:view",
+  "/settings/locations/shipping-profiles": "shipping_profiles:view",
 }
 
-export const getRoutePermission = (path: string): Permission | undefined =>
-  ROUTE_PERMISSIONS[path]
+export const getRoutePermission = (
+  path: string
+): Permission | Permission[] | undefined => ROUTE_PERMISSIONS[path]

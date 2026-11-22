@@ -74,7 +74,7 @@ export const PromotionConditionsSection = ({
               actions: [
                 {
                   icon: <PencilSquare />,
-                  permission: "promotion:update",
+                  permission: "promotions:edit",
                   label: t("actions.edit"),
                   to: `${ruleType}/edit`,
                 },
@@ -93,6 +93,7 @@ export const PromotionConditionsSection = ({
             action={{
               to: `${ruleType}/edit`,
               label: t("promotions.conditions.add"),
+              permission: "promotions:edit",
             }}
           />
         )}

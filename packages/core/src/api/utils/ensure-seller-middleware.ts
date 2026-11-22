@@ -6,40 +6,10 @@ import {
 import {
   ContainerRegistrationKeys,
   MedusaError,
-  Modules,
 } from "@medusajs/framework/utils"
-import { IRbacModuleService } from "@medusajs/types"
-import { SellerRole } from "@mercurjs/types"
-import { ensureSellerDefaultRoles } from "../../modules/seller/utils/ensure-seller-default-roles"
 import { SellerContext } from "../../types/seller-context"
 
 const SELLER_ID_HEADER = "x-seller-id"
-
-/**
- * The default roles and their bindings only ever need to be reconciled once per
- * process: policies are registered and synced at boot, and nothing removes a
- * role or a binding at runtime. Doing it on every vendor request cost three
- * queries and ~760 hydrated rows each time, and a page load fires a dozen
- * requests at once. A failed attempt is forgotten so the next request retries.
- */
-let sellerDefaultRolesReady: Promise<unknown> | null = null
-
-const ensureSellerDefaultRolesOnce = (rbacService: IRbacModuleService) => {
-  if (!sellerDefaultRolesReady) {
-    sellerDefaultRolesReady = ensureSellerDefaultRoles(rbacService).catch(
-      (error) => {
-        sellerDefaultRolesReady = null
-        throw error
-      }
-    )
-  }
-
-  return sellerDefaultRolesReady
-}
-
-export const resetSellerDefaultRolesMemo = () => {
-  sellerDefaultRolesReady = null
-}
 
 export async function ensureSellerMiddleware(
   req: AuthenticatedMedusaRequest,
@@ -63,13 +33,13 @@ export async function ensureSellerMiddleware(
   const { data: sellerMembers } = await query.graph(
     {
       entity: "seller_member",
-      // `is_owner` is READ below to decide the effective role, so it has to be
-      // selected here. Leaving it out does not error — `query.graph` returns
-      // exactly what it is asked for, so the owner bypass silently read
-      // `undefined`, took the non-owner branch, and locked an owner whose role
-      // is not Seller Administration out of their own store. That is the same
-      // omission this codebase has now been bitten by four times; the guard is
-      // the spec below, which asserts on this list rather than on a mock.
+      // `role_id` and `is_owner` are READ by the permission resolver (through
+      // `resolvePermissionsMiddleware`), so they have to be selected here.
+      // Leaving one out does not error — `query.graph` returns exactly what it
+      // is asked for, so the owner bypass would silently read `undefined`, take
+      // the non-owner branch, and lock an owner whose role is not Seller
+      // Administration out of their own store. The guard is the spec next to
+      // this file, which asserts on this list rather than on a mock.
       fields: [
         "id",
         "seller_id",
@@ -102,44 +72,6 @@ export async function ensureSellerMiddleware(
     seller_member: sellerMember,
     currency_code: sellerMember.seller.currency_code,
   } as SellerContext
-
-  /**
-   * The owner is the account, so the owner is never role-restricted.
-   *
-   * `is_owner` was not consulted here at all, while everything else in the
-   * codebase treats it as a bypass: `validate-not-owner` refuses to change an
-   * owner's role, `validate-remove-seller-member` refuses to remove their seat,
-   * and the readiness lib's `memberCanPerform` opens with
-   * `if (member.is_owner) return true`. Only the RBAC policy check disagreed.
-   *
-   * That disagreement locks an owner out of their own store. Ownership and role
-   * are assigned independently — `acceptInvitesByPhone` and
-   * `acceptMemberInviteWorkflow` both write `is_owner: owners.length === 0`
-   * alongside `role_id: invite.role_id` — so the first person invited to a
-   * store that has no owner yet becomes the owner carrying whatever role the
-   * invite named. Invite them as anything but Seller Administration and they
-   * own a store whose settings they cannot open, with no way back: their role
-   * cannot be changed, because they are the owner.
-   *
-   * That is exactly the shape of an admin-created store handed over later, and
-   * it stayed survivable only because `POST /vendor/sellers/me` was unguarded
-   * and the panel calls `/me`. Closing that hole would have turned a latent
-   * inconsistency into a lockout.
-   */
-  const effectiveRole = sellerMember.is_owner
-    ? SellerRole.SELLER_ADMINISTRATION
-    : sellerMember.role_id
-
-  if (effectiveRole) {
-    const rbacService: IRbacModuleService = req.scope.resolve(Modules.RBAC)
-
-    await ensureSellerDefaultRolesOnce(rbacService)
-
-    req.auth_context.app_metadata = {
-      ...req.auth_context.app_metadata,
-      roles: [effectiveRole],
-    }
-  }
 
   next()
 }

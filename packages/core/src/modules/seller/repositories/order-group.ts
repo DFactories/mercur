@@ -16,11 +16,108 @@ const OPERATOR_MAP = {
   $ilike: "ILIKE",
 }
 
+const SORTABLE_COLUMNS = ["display_id", "created_at", "updated_at"] as const
+
+// SQL twin of `getLastPaymentStatus` in workflows/order-group/utils, applied
+// to the collections `resolveOrderPaymentCollections` picks for an order: its
+// own collections when the cart payment was split into them, otherwise the
+// shared cart collection. Keep the three in sync.
+const ORDER_PAYMENT_STATUS_JOIN = `
+  LEFT JOIN currency fo_currency ON fo_currency.code = fo.currency_code
+  CROSS JOIN LATERAL (
+    WITH own AS (
+      SELECT pc.amount, pc.captured_amount, pc.refunded_amount, pc.status
+      FROM order_payment_collection opc
+      JOIN payment_collection pc
+        ON pc.id = opc.payment_collection_id AND pc.deleted_at IS NULL
+      WHERE opc.order_id = fo.id AND opc.deleted_at IS NULL
+    ),
+    cart_pc AS (
+      SELECT pc.amount, pc.captured_amount, pc.refunded_amount, pc.status,
+        COALESCE(pc.metadata->>'split_order_collections', '') = 'true' AS is_split
+      FROM order_cart oc
+      JOIN cart_payment_collection cpc
+        ON cpc.cart_id = oc.cart_id AND cpc.deleted_at IS NULL
+      JOIN payment_collection pc
+        ON pc.id = cpc.payment_collection_id AND pc.deleted_at IS NULL
+      WHERE oc.order_id = fo.id AND oc.deleted_at IS NULL
+      LIMIT 1
+    ),
+    resolved AS (
+      SELECT amount, captured_amount, refunded_amount, status FROM own
+      WHERE NOT EXISTS (SELECT 1 FROM cart_pc WHERE NOT is_split)
+      UNION ALL
+      SELECT amount, captured_amount, refunded_amount, status FROM cart_pc
+      WHERE NOT (is_split AND EXISTS (SELECT 1 FROM own))
+    ),
+    scored AS (
+      SELECT
+        status,
+        CASE
+          WHEN captured_amount > 0 OR amount = 0 THEN
+            CASE WHEN amount - COALESCE(captured_amount, 0)
+              <= power(10::numeric, -COALESCE(fo_currency.decimal_digits, 2))
+            THEN 1 ELSE 0.5 END
+          ELSE 0
+        END AS captured,
+        CASE
+          WHEN refunded_amount > 0 THEN
+            CASE WHEN amount - refunded_amount
+              <= power(10::numeric, -COALESCE(fo_currency.decimal_digits, 2))
+            THEN 1 ELSE 0.5 END
+          ELSE 0
+        END AS refunded,
+        (status = 'captured' AND (captured_amount > 0 OR amount = 0))
+          OR (status = 'refunded' AND refunded_amount > 0) AS amount_derived
+      FROM resolved
+    ),
+    agg AS (
+      SELECT
+        COUNT(*) AS total,
+        COALESCE(SUM(captured), 0)
+          + COUNT(*) FILTER (WHERE NOT amount_derived AND status = 'captured') AS captured,
+        COALESCE(SUM(refunded), 0)
+          + COUNT(*) FILTER (WHERE NOT amount_derived AND status = 'refunded') AS refunded,
+        COUNT(*) FILTER (WHERE NOT amount_derived AND status = 'requires_action') AS requires_action,
+        COUNT(*) FILTER (WHERE NOT amount_derived AND status = 'authorized') AS authorized,
+        COUNT(*) FILTER (WHERE NOT amount_derived AND status = 'canceled') AS canceled,
+        COUNT(*) FILTER (WHERE NOT amount_derived AND status = 'awaiting') AS awaiting
+      FROM scored
+    )
+    SELECT CASE
+      WHEN requires_action > 0 THEN 'requires_action'
+      WHEN refunded > 0 THEN
+        CASE WHEN refunded = captured THEN 'refunded' ELSE 'partially_refunded' END
+      WHEN captured > 0 THEN
+        CASE WHEN captured = total - canceled THEN 'captured' ELSE 'partially_captured' END
+      WHEN authorized > 0 THEN
+        CASE WHEN authorized = total - canceled THEN 'authorized' ELSE 'partially_authorized' END
+      WHEN canceled > 0 AND canceled = total THEN 'canceled'
+      WHEN awaiting > 0 THEN 'awaiting'
+      ELSE 'not_paid'
+    END AS payment_status
+    FROM agg
+  ) fo_payment
+`
+
+// Operators search by the numbers they see: the group shown as `#G258` in the
+// list and the order `#264` quoted in customer and seller emails.
+const parseDisplayIdSearch = (search: string): number | undefined => {
+  const match = /^#?g?(\d{1,9})$/i.exec(search)
+  return match ? Number(match[1]) : undefined
+}
+
+const normalizeDirection = (value: unknown): "ASC" | "DESC" | undefined => {
+  if (typeof value !== "string") {
+    return undefined
+  }
+  const upper = value.toUpperCase()
+  return upper.startsWith("ASC") ? "ASC" : upper.startsWith("DESC") ? "DESC" : undefined
+}
+
 export class OrderGroupRepository extends DALUtils.mikroOrmBaseRepositoryFactory(
   OrderGroup
 ) {
-  
-
   private parseFilterValue(
     column: string,
     value: any,
@@ -73,6 +170,8 @@ export class OrderGroupRepository extends DALUtils.mikroOrmBaseRepositoryFactory
 
     const params: any[] = []
     const whereClauses: string[] = ["og.deleted_at IS NULL"]
+    const orderParams: any[] = []
+    const orderClauses: string[] = []
 
     if (filters.id) {
       const ids = Array.isArray(filters.id) ? filters.id : [filters.id]
@@ -104,8 +203,19 @@ export class OrderGroupRepository extends DALUtils.mikroOrmBaseRepositoryFactory
         ? filters.seller_id
         : [filters.seller_id]
       const placeholders = sellerIds.map(() => "?").join(",")
-      whereClauses.push(`oso.seller_id IN (${placeholders})`)
-      params.push(...sellerIds)
+      orderClauses.push(`fo_seller.seller_id IN (${placeholders})`)
+      orderParams.push(...sellerIds)
+    }
+
+    let needsPaymentStatus = false
+    if (filters.payment_status) {
+      const paymentStatuses = Array.isArray(filters.payment_status)
+        ? filters.payment_status
+        : [filters.payment_status]
+      const placeholders = paymentStatuses.map(() => "?").join(",")
+      orderClauses.push(`fo_payment.payment_status IN (${placeholders})`)
+      orderParams.push(...paymentStatuses)
+      needsPaymentStatus = true
     }
 
     if (filters.status) {
@@ -113,8 +223,8 @@ export class OrderGroupRepository extends DALUtils.mikroOrmBaseRepositoryFactory
         ? filters.status
         : [filters.status]
       const placeholders = statuses.map(() => "?").join(",")
-      whereClauses.push(`o.status IN (${placeholders})`)
-      params.push(...statuses)
+      orderClauses.push(`fo.status IN (${placeholders})`)
+      orderParams.push(...statuses)
     }
 
     if (filters.sales_channel_id) {
@@ -122,8 +232,8 @@ export class OrderGroupRepository extends DALUtils.mikroOrmBaseRepositoryFactory
         ? filters.sales_channel_id
         : [filters.sales_channel_id]
       const placeholders = salesChannelIds.map(() => "?").join(",")
-      whereClauses.push(`o.sales_channel_id IN (${placeholders})`)
-      params.push(...salesChannelIds)
+      orderClauses.push(`fo.sales_channel_id IN (${placeholders})`)
+      orderParams.push(...salesChannelIds)
     }
 
     if (filters.created_at) {
@@ -135,17 +245,49 @@ export class OrderGroupRepository extends DALUtils.mikroOrmBaseRepositoryFactory
     }
 
     if (filters.q) {
-      whereClauses.push("(og.id ILIKE ? OR og.customer_id ILIKE ?)")
-      const searchPattern = `%${filters.q}%`
+      const search = String(filters.q).trim()
+      const searchClauses = ["og.id ILIKE ?", "og.customer_id ILIKE ?"]
+      const searchPattern = `%${search}%`
       params.push(searchPattern, searchPattern)
+
+      const displayId = parseDisplayIdSearch(search)
+      if (displayId !== undefined) {
+        searchClauses.push(
+          "og.display_id = ?",
+          `EXISTS (
+            SELECT 1
+            FROM order_group_order qogo
+            JOIN "order" qo ON qo.id = qogo.order_id
+            WHERE qogo.order_group_id = og.id AND qo.display_id = ?
+          )`
+        )
+        params.push(displayId, displayId)
+      }
+
+      whereClauses.push(`(${searchClauses.join(" OR ")})`)
+    }
+
+    // Order-level filters only decide which groups match. The aggregates below
+    // must still span every order in the group, so those filters live in an
+    // EXISTS subquery instead of the join the aggregates run over.
+    if (orderClauses.length > 0) {
+      whereClauses.push(`EXISTS (
+        SELECT 1
+        FROM order_group_order fogo
+        JOIN "order" fo ON fo.id = fogo.order_id
+        LEFT JOIN order_order_seller_seller fo_seller ON fo_seller.order_id = fo.id
+        ${needsPaymentStatus ? ORDER_PAYMENT_STATUS_JOIN : ""}
+        WHERE fogo.order_group_id = og.id AND ${orderClauses.join(" AND ")}
+      )`)
+      params.push(...orderParams)
     }
 
     const orderByClauses: string[] = []
-    if (orderBy.created_at) {
-      orderByClauses.push(`og.created_at ${orderBy.created_at}`)
-    }
-    if (orderBy.updated_at) {
-      orderByClauses.push(`og.updated_at ${orderBy.updated_at}`)
+    for (const column of SORTABLE_COLUMNS) {
+      const direction = normalizeDirection(orderBy[column])
+      if (direction) {
+        orderByClauses.push(`og.${column} ${direction}`)
+      }
     }
     if (orderByClauses.length === 0) {
       orderByClauses.push("og.created_at DESC")
@@ -154,11 +296,8 @@ export class OrderGroupRepository extends DALUtils.mikroOrmBaseRepositoryFactory
     const whereClause = whereClauses.join(" AND ")
 
     const countQuery = `
-      SELECT COUNT(DISTINCT og.id) as count
+      SELECT COUNT(*) as count
       FROM order_group og
-      LEFT JOIN order_group_order ogo ON ogo.order_group_id = og.id
-      LEFT JOIN "order" o ON o.id = ogo.order_id
-      LEFT JOIN order_order_seller_seller oso ON oso.order_id = o.id
       WHERE ${whereClause}
     `
 

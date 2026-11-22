@@ -272,31 +272,14 @@ async function mintSessionToken(
     | string
     | undefined
 
-  // Mirror Medusa's generateJwtTokenForAuthIdentity: embed RBAC roles when the
-  // actor already exists (it won't on first sign-in, before seller/customer
-  // creation — which matches the emailpass register flow).
-  let roles: string[] | undefined
-  if (entityId) {
-    try {
-      const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
-      const { data } = await query.graph({
-        entity: actorType,
-        fields: ["rbac_roles.id"],
-        filters: { id: entityId },
-      })
-      const rows = data as Array<{ rbac_roles?: Array<{ id: string }> }>
-      roles = rows?.[0]?.rbac_roles?.map((r) => r.id)
-    } catch {
-      // actor type without RBAC roles (e.g. customer) — ignore
-    }
-  }
-
+  // No roles in the token: a member's role is read from their seat in the
+  // selected store on every request, and a customer has none.
   return generateJwtToken(
     {
       actor_id: entityId ?? "",
       actor_type: actorType,
       auth_identity_id: authIdentity.id ?? "",
-      app_metadata: { [entityIdKey]: entityId, roles },
+      app_metadata: { [entityIdKey]: entityId },
       user_metadata: {},
     },
     {

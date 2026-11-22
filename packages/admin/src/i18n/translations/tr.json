@@ -786,7 +786,7 @@
       "edit": {
         "header": "Kargo yapılandırması",
         "toasts": {
-          "success": "Kargo yapılandırması başarıyla güncellendi."
+          "success": "{{title}} için kargo profili başarıyla güncellendi."
         }
       },
       "create": {
@@ -3367,16 +3367,6 @@
     },
     "fields": {
       "value": "Değer"
-    }
-  },
-  "notifications": {
-    "domain": "Bildirimler",
-    "emptyState": {
-      "title": "Bildirim yok",
-      "description": "Şu anda herhangi bir bildiriminiz yok, ancak olduğunda burada görünecekler."
-    },
-    "accessibility": {
-      "description": "Mercur aktiviteleri hakkında bildirimler burada listelenecek."
     }
   },
   "errors": {

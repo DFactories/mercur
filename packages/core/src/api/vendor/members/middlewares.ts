@@ -1,6 +1,3 @@
-import { withRbacRoleFields } from "../../utils/rbac-role-fields"
-import { PolicyResource } from "../../utils/policy-resources"
-import { PolicyOperation } from "@medusajs/framework/utils"
 import {
   authenticate,
   validateAndTransformBody,
@@ -10,12 +7,16 @@ import { MiddlewareRoute } from "@medusajs/medusa"
 
 import { withHiddenPaymentDetails } from "../../utils/hide-seller-payment-details"
 
+import {
+  restrictVendorFields,
+  VENDOR_CROSS_SELLER_FIELD_SEGMENTS,
+} from "../../utils"
 import { VendorGetSellerParams } from "../sellers/validators"
 import { VendorAcceptMemberInvite, VendorUpdateMember } from "./validators"
 
 const retrieveVendorMemberMeQueryConfig = {
   get defaults() {
-    return withRbacRoleFields([
+    return ([
       "id",
       // Same flat columns as the team list configs in ../sellers/query-config.ts.
       // Kept in step deliberately: the seller-closure predicate lived in two
@@ -49,16 +50,11 @@ export const vendorMembersMiddlewares: MiddlewareRoute[] =
     method: ["GET"],
     matcher: "/vendor/members/me",
     middlewares: [
+      restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellerParams,
         retrieveVendorMemberMeQueryConfig
       ),
-    ],
-    policies: [
-      {
-        resource: PolicyResource.seller_member,
-        operation: PolicyOperation.read,
-      },
     ],
   },
   {
@@ -66,16 +62,11 @@ export const vendorMembersMiddlewares: MiddlewareRoute[] =
     matcher: "/vendor/members/me",
     middlewares: [
       validateAndTransformBody(VendorUpdateMember),
+      restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellerParams,
         retrieveVendorMemberMeQueryConfig
       ),
-    ],
-    policies: [
-      {
-        resource: PolicyResource.seller_member,
-        operation: PolicyOperation.update,
-      },
     ],
   },
   ])

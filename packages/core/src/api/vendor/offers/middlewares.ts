@@ -1,5 +1,4 @@
-import { PolicyResource } from "../../utils/policy-resources"
-import { PolicyOperation } from "@medusajs/framework/utils"
+import { requirePermission } from "../../utils"
 import {
   AuthenticatedMedusaRequest,
   MedusaNextFunction,
@@ -66,6 +65,7 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
     method: ["GET"],
     matcher: "/vendor/offers",
     middlewares: [
+      requirePermission("offers", "view"),
       validateAndTransformQuery(
         VendorGetOffersParams,
         vendorOfferQueryConfig.list
@@ -73,29 +73,18 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
       applySellerOfferFilter,
       applySpellingInsensitiveSearch("offer"),
     ],
-    policies: [
-      {
-        resource: PolicyResource.offer,
-        operation: PolicyOperation.read,
-      },
-    ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/offers",
     middlewares: [
+      requirePermission("offers", "edit"),
       validateAndTransformBody(VendorCreateOffer),
       ensureSellerCanOffer,
       validateAndTransformQuery(
         VendorGetOfferParams,
         vendorOfferQueryConfig.retrieve
       ),
-    ],
-    policies: [
-      {
-        resource: PolicyResource.offer,
-        operation: PolicyOperation.create,
-      },
     ],
   },
   {
@@ -104,6 +93,7 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
     // A row is ~0.5 KB of JSON, so a full batch outgrows the 100 KB default.
     bodyParser: { sizeLimit: VENDOR_OFFERS_BATCH_BODY_LIMIT },
     middlewares: [
+      requirePermission("offers", "edit"),
       validateAndTransformBody(VendorCreateOffersBatch),
       ensureSellerCanOffer,
       validateAndTransformQuery(
@@ -111,72 +101,47 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
         vendorOfferQueryConfig.list
       ),
     ],
-    policies: [
-      {
-        resource: PolicyResource.offer,
-        operation: PolicyOperation.create,
-      },
-    ],
   },
   {
     method: ["GET"],
     matcher: "/vendor/offers/:id",
     middlewares: [
+      requirePermission("offers", "view"),
       validateAndTransformQuery(
         VendorGetOfferParams,
         vendorOfferQueryConfig.retrieve
       ),
-    ],
-    policies: [
-      {
-        resource: PolicyResource.offer,
-        operation: PolicyOperation.read,
-      },
     ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/offers/:id",
     middlewares: [
+      requirePermission("offers", "edit"),
       validateAndTransformBody(VendorUpdateOffer),
       validateAndTransformQuery(
         VendorGetOfferParams,
         vendorOfferQueryConfig.retrieve
       ),
     ],
-    policies: [
-      {
-        resource: PolicyResource.offer,
-        operation: PolicyOperation.update,
-      },
-    ],
   },
   {
     method: ["DELETE"],
     matcher: "/vendor/offers/:id",
-    middlewares: [],
-    policies: [
-      {
-        resource: PolicyResource.offer,
-        operation: PolicyOperation.delete,
-      },
+    middlewares: [
+      requirePermission("offers", "manage"),
     ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/offers/:id/inventory-items/batch",
     middlewares: [
+      requirePermission("offers", "edit"),
       validateAndTransformBody(VendorBatchOfferInventoryItems),
       validateAndTransformQuery(
         VendorGetOfferParams,
         vendorOfferQueryConfig.retrieve
       ),
-    ],
-    policies: [
-      {
-        resource: PolicyResource.offer,
-        operation: PolicyOperation.update,
-      },
     ],
   },
 ]

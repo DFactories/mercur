@@ -32,7 +32,7 @@ describe("applyMercurPatches under Jest", () => {
 
         const register = jest.spyOn(WorkflowManager, "register")
 
-        applyMercurPatches({ logger: { info: () => {}, warn: () => {} } })
+        applyMercurPatches({ logger: { info: () => {}, warn: () => {}, debug: () => {} } })
 
         const reRegistered = register.mock.calls
             .map(([id]) => id)

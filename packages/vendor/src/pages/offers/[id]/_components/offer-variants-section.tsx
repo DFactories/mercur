@@ -231,13 +231,14 @@ const useColumns = ({
                   actions: [
                     {
                       icon: <PencilSquare />,
-                      permission: "offer:update",
+                      permission: "offers:edit",
                       label: t("actions.edit"),
                       onClick: () => onEdit(row.original.id),
                     },
                     inventoryItemId
                       ? {
                           icon: <Buildings />,
+                          permission: "inventory_items:view",
                           label: t("offers.detail.goToInventoryItem"),
                           to: `/inventory/${inventoryItemId}`,
                         }
@@ -254,7 +255,7 @@ const useColumns = ({
                   actions: [
                     {
                       icon: <Trash />,
-                      permission: "offer:delete",
+                      permission: "offers:manage",
                       label: t("actions.delete"),
                       onClick: () =>
                         onDelete(row.original.id, skuOf(row.original)),
@@ -459,11 +460,14 @@ export const OfferVariantsSection = ({
               {
                 actions: [
                   {
+                    permission: "offers:edit",
                     label: t("offers.actions.edit_prices"),
                     icon: <CurrencyDollar />,
                     to: "edit-price",
                   },
                   {
+                    permission: ["offers:edit", "inventory_items:edit"],
+                    requireAll: true,
                     label: t("offers.actions.edit_stock_levels"),
                     icon: <Buildings />,
                     to: "edit-stock",

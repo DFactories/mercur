@@ -17,7 +17,10 @@ type ProfileRow = {
  * profile (`id=`) and the list pages instead of repeating its first page. `q`
  * is not forwarded: `shipping_profile` declares no searchable field.
  */
-export const useShippingProfileCombobox = (defaultValue?: string) =>
+export const useShippingProfileCombobox = (
+  defaultValue?: string,
+  enabled = true
+) =>
   useComboboxData({
     queryFn: ({
       id,
@@ -46,4 +49,5 @@ export const useShippingProfileCombobox = (defaultValue?: string) =>
         value: (profile.shipping_profile?.id ?? profile.id) as string,
       })),
     defaultValue,
+    enabled,
   })

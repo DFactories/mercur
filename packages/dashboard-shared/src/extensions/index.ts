@@ -16,7 +16,16 @@ export {
   type ExtensionProviderProps,
 } from "./context"
 export { WidgetZone, type WidgetZoneProps } from "./widget-zone"
-export { applyNavOverrides, type CoreNavItem } from "./nav"
+export { useWidgetTabs, type WidgetTab, type WidgetTabs } from "./use-widget-tabs"
+export {
+  applyNavOverrides,
+  applyNavGroups,
+  groupNavItems,
+  type NavItemGroup,
+  type CoreNavItem,
+  type NavGroup,
+  type NavGroupItem,
+} from "./nav"
 export {
   FormExtensionZone,
   type FormExtensionZoneProps,
@@ -36,6 +45,7 @@ export {
   type UseExtendableTableProps,
   type ExtendableTable,
 } from "./use-extendable-table"
+export { mergeListFilters } from "./list-filters"
 export { withLinkFields, linkFields, getLinkQuery, useLinkQuery } from "./links"
 export {
   createFormHelper,

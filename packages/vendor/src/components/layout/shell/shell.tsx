@@ -21,7 +21,15 @@ import { useSidebar } from "../../../providers/sidebar-provider"
 import { useMe } from "../../../hooks/api"
 import { ProgressBar } from "../../common/progress-bar"
 
-export const Shell = ({ children }: PropsWithChildren) => {
+type ShellProps = PropsWithChildren<{
+  /**
+   * Whether the collapsed desktop sidebar shrinks to an icon rail. Sidebars
+   * without icons hide completely instead.
+   */
+  rail?: boolean
+}>
+
+export const Shell = ({ children, rail = true }: ShellProps) => {
   const globalShortcuts = useGlobalShortcuts()
   const navigation = useNavigation()
 
@@ -33,7 +41,7 @@ export const Shell = ({ children }: PropsWithChildren) => {
         <NavigationBar loading={loading} />
         <div>
           <MobileSidebarContainer>{children}</MobileSidebarContainer>
-          <DesktopSidebarContainer>{children}</DesktopSidebarContainer>
+          <DesktopSidebarContainer rail={rail}>{children}</DesktopSidebarContainer>
         </div>
         <div className="flex h-screen w-full flex-col overflow-auto">
           <Topbar />
@@ -171,7 +179,7 @@ const Breadcrumbs = () => {
 }
 
 const ToggleSidebar = () => {
-  const { toggle } = useSidebar()
+  const { toggle, state } = useSidebar()
 
   return (
     <div>
@@ -180,6 +188,7 @@ const ToggleSidebar = () => {
         variant="transparent"
         onClick={() => toggle("desktop")}
         size="small"
+        aria-expanded={state === "expanded"}
       >
         <SidebarLeft className="text-ui-fg-muted rtl:rotate-180" />
       </IconButton>
@@ -205,22 +214,35 @@ const Topbar = () => {
         <Breadcrumbs />
       </div>
       <div className="flex items-center justify-end gap-x-3">
+        <WidgetZone id="topbar" />
         {TopbarActions && <TopbarActions />}
       </div>
     </div>
   )
 }
 
-const DesktopSidebarContainer = ({ children }: PropsWithChildren) => {
-  const { desktop } = useSidebar()
+const DesktopSidebarContainer = ({
+  children,
+  rail,
+}: PropsWithChildren<{ rail: boolean }>) => {
+  const { state } = useSidebar()
 
   return (
     <div
-      className={clx("hidden h-screen w-[220px] border-e", {
-        "lg:flex": desktop,
-      })}
+      data-state={state}
+      className={clx(
+        "group/sidebar hidden h-screen w-[220px] shrink-0 overflow-x-hidden border-e lg:flex",
+        "transition-[width] duration-200 ease-sidebar motion-reduce:transition-none",
+        rail
+          ? "data-[state=collapsed]:w-[52px]"
+          : "data-[state=collapsed]:w-0 data-[state=collapsed]:border-e-0"
+      )}
     >
-      {children}
+      {rail ? (
+        children
+      ) : (
+        <div className="flex w-[220px] shrink-0">{children}</div>
+      )}
     </div>
   )
 }

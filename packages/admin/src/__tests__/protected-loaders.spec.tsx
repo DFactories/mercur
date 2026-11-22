@@ -16,6 +16,12 @@ vi.mock("@components/authentication/route-permission-guard", () => ({
   RoutePermissionGuard: () => null,
 }))
 vi.mock("@mercurjs/dashboard-shared", () => ({ RoutePermissionGuard: () => null }))
+// The permission wrappers read `me` through the client; what is under test
+// here is the session wait, so they hand the loader back as it is.
+vi.mock("../lib/permissions/with-permission", () => ({
+  withPermission: (loader: unknown) => loader,
+  withLoaderPermission: () => (module: unknown) => module,
+}))
 vi.mock("@components/layout/main-layout", () => ({ MainLayout: () => null }))
 vi.mock("@components/layout/public-layout", () => ({ PublicLayout: () => null }))
 vi.mock("@components/layout/settings-layout", () => ({

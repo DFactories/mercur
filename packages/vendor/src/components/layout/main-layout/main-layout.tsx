@@ -5,16 +5,25 @@ import {
   CreditCardRefresh,
   EllipsisHorizontal,
   MagnifyingGlass,
+  MinusMini,
   Plus,
   ReceiptPercent,
   ShoppingCart,
-  StarSolid,
+  Star,
   Tag,
   Users,
 } from "@medusajs/icons";
 import components from "virtual:mercur/components";
-import { Avatar, Divider, DropdownMenu, Text, clx } from "@medusajs/ui";
-import { useMemo } from "react";
+import {
+  Avatar,
+  Divider,
+  DropdownMenu,
+  IconButton,
+  Text,
+  clx,
+} from "@medusajs/ui";
+import { Fragment, useMemo } from "react";
+import { Collapsible as RadixCollapsible } from "radix-ui";
 import { useTranslation } from "react-i18next";
 
 import { Skeleton } from "../../common/skeleton";
@@ -24,11 +33,18 @@ import { Shell } from "../../layout/shell";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useMe, useSelectSeller, useSellers } from "../../../hooks/api";
 import { useSearch } from "../../../providers/search-provider";
+import {
+  SIDEBAR_MENU_CONTENT,
+  SIDEBAR_RAIL_FADE,
+  useSidebarMenuPlacement,
+} from "../../../providers/sidebar-provider";
 import { UserMenu } from "../user-menu";
 import { useDocumentDirection } from "../../../hooks/use-document-direction";
 import menuItemsModule from "virtual:mercur/menu-items";
 import {
   applyNavOverrides,
+  groupNavItems,
+  type NavItemGroup,
   useExtension,
   usePermissions,
   type CoreNavItem,
@@ -38,7 +54,7 @@ import {
   getMenuItemsByType,
   getNestedMenuItems,
 } from "../../../utils/routes";
-import { getRoutePermission } from "../../../lib/permissions/route-permissions";
+import { canReachRoute } from "../../../lib/permissions/can-reach-route";
 
 const navId = (to: string) => to.replace(/^\//, "");
 
@@ -84,18 +100,18 @@ const addNestedItems = (
   return [...(items ?? []), ...nestedNavItems];
 };
 
-const MainSidebar = () => {
+type SidebarRoute = Omit<INavItem, "pathname"> & { group?: string };
+
+const useSidebarRoutes = () => {
   const coreRoutes = useCoreRoutes();
-  const navOverrides = useExtension().getNavOverrides();
-  const { hasAnyPermission, hasAllPermissions, hasPermission } =
-    usePermissions();
+  const extension = useExtension();
+  const navOverrides = extension.getNavOverrides();
+  const permissions = usePermissions();
+  const { hasAnyPermission, hasAllPermissions } = permissions;
 
   // Hides links the actor can't open. `RoutePermissionGuard` is what actually
   // refuses the route; this only keeps the sidebar honest.
-  const canReach = ({ to }: { to: string }) => {
-    const permission = getRoutePermission(to);
-    return !permission || hasPermission(permission);
-  };
+  const canReach = ({ to }: { to: string }) => canReachRoute(permissions, to);
 
   const visibleMenuItems = useMemo(
     () =>
@@ -129,12 +145,40 @@ const MainSidebar = () => {
         to: item.path,
         icon: Icon ? <Icon /> : undefined,
         translationNs: item.translationNs,
+        group: item.group,
         items: addNestedItems(item.path, visibleMenuItems),
       };
     });
 
+  const groupById = new Map<string, string | undefined>(
+    navOverrides.map((o) => [o.id, o.group]),
+  );
+
+  return groupNavItems<SidebarRoute>(
+    [
+      ...routesWithNested.map((route) => ({
+        ...route,
+        group: groupById.get(route.id),
+      })),
+      ...customRoutesWithNested,
+    ],
+    extension.getNavGroups(),
+  );
+};
+
+// First sidebar entry the actor can open, in sidebar order. Falls back to the
+// profile page, which needs no permission.
+export const useLandingRoute = () => {
+  const { ungrouped, groups } = useSidebarRoutes();
+  const first = [...ungrouped, ...groups.flatMap((group) => group.items)][0];
+  return first?.to ?? "/settings/profile";
+};
+
+const MainSidebar = () => {
+  const { ungrouped, groups } = useSidebarRoutes();
+
   return (
-    <aside className="flex flex-1 flex-col justify-between overflow-y-auto">
+    <aside className="flex flex-1 flex-col justify-between overflow-y-auto overflow-x-hidden">
       <div className="flex flex-1 flex-col">
         <div className="bg-ui-bg-subtle sticky top-0">
           <Header />
@@ -146,13 +190,18 @@ const MainSidebar = () => {
           <div className="flex flex-1 flex-col">
             <nav className="flex flex-col gap-y-1 py-3">
               <Searchbar />
-              {routesWithNested.map((route) => {
-                return <NavItem key={route.to} {...route} />;
-              })}
-              {customRoutesWithNested.map((route) => (
+              {ungrouped.map((route) => (
                 <NavItem key={route.to} {...route} />
               ))}
             </nav>
+            {groups.map((group) => (
+              <Fragment key={group.id}>
+                <div className="px-3">
+                  <Divider variant="dashed" />
+                </div>
+                <SidebarGroup group={group} />
+              </Fragment>
+            ))}
           </div>
           <UtilitySection />
         </div>
@@ -162,6 +211,50 @@ const MainSidebar = () => {
         </div> */}
       </div>
     </aside>
+  );
+};
+
+const SidebarGroup = ({ group }: { group: NavItemGroup<SidebarRoute> }) => {
+  const { t } = useTranslation(group.translationNs);
+
+  return (
+    <RadixCollapsible.Root
+      defaultOpen
+      className="py-3"
+      data-testid={`sidebar-group-${group.id}`}
+    >
+      <div className="px-3">
+        <div
+          className={clx(
+            "flex h-7 items-center justify-between overflow-hidden whitespace-nowrap px-2 text-ui-fg-muted",
+            SIDEBAR_RAIL_FADE,
+          )}
+        >
+          <Text size="small" leading="compact">
+            {group.translationNs ? t(group.label) : group.label}
+          </Text>
+          <RadixCollapsible.Trigger asChild>
+            <IconButton
+              size="2xsmall"
+              variant="transparent"
+              className="static"
+              data-testid={`sidebar-group-${group.id}-toggle`}
+            >
+              <MinusMini className="text-ui-fg-muted" />
+            </IconButton>
+          </RadixCollapsible.Trigger>
+        </div>
+      </div>
+      <RadixCollapsible.Content>
+        <div className="pt-0.5">
+          <nav className="flex flex-col gap-y-1">
+            {group.items.map((route) => (
+              <NavItem key={route.to} {...route} />
+            ))}
+          </nav>
+        </div>
+      </RadixCollapsible.Content>
+    </RadixCollapsible.Root>
   );
 };
 
@@ -240,6 +333,7 @@ export const Header = () => {
   const { t } = useTranslation();
   const { seller_member, isPending, isError, error } = useMe();
   const direction = useDocumentDirection();
+  const menuPlacement = useSidebarMenuPlacement("start");
   const name = seller_member?.seller.name;
   const fallback = seller_member?.seller?.name?.slice(0, 1).toUpperCase();
 
@@ -266,7 +360,7 @@ export const Header = () => {
           ) : (
             <Skeleton className="h-6 w-6 rounded-md" />
           )}
-          <div className="block overflow-hidden text-start">
+          <div className={clx("block overflow-hidden whitespace-nowrap text-start", SIDEBAR_RAIL_FADE)}>
             {name ? (
               <Text
                 size="small"
@@ -280,10 +374,10 @@ export const Header = () => {
               <Skeleton className="h-[9px] w-[120px]" />
             )}
           </div>
-          <EllipsisHorizontal className="text-ui-fg-muted" />
+          <EllipsisHorizontal className={clx("text-ui-fg-muted", SIDEBAR_RAIL_FADE)} />
         </DropdownMenu.Trigger>
         {isLoaded && (
-          <DropdownMenu.Content className="w-[var(--radix-dropdown-menu-trigger-width)] min-w-0">
+          <DropdownMenu.Content {...menuPlacement} className={SIDEBAR_MENU_CONTENT}>
             <div className="flex items-center gap-x-3 px-2 py-1">
               <Avatar variant="squared" size="small" fallback={fallback} />
               <div className="flex flex-col overflow-hidden">
@@ -397,7 +491,7 @@ export const useCoreRoutes = (): Omit<INavItem, "pathname">[] => {
       to: "/payouts",
     },
     {
-      icon: <StarSolid />,
+      icon: <Star />,
       label: t("reviews.domain"),
       to: "/reviews",
     },
@@ -413,18 +507,18 @@ const Searchbar = () => {
       <button
         onClick={toggleSearch}
         className={clx(
-          "bg-ui-bg-subtle text-ui-fg-subtle flex w-full items-center gap-x-2.5 rounded-md px-2 py-1 outline-none",
+          "bg-ui-bg-subtle text-ui-fg-subtle flex w-full items-center gap-x-2.5 rounded-md px-2 py-1 outline-none transition-[padding] duration-200 ease-sidebar motion-reduce:transition-none group-data-[state=collapsed]/sidebar:px-1",
           "hover:bg-ui-bg-subtle-hover",
           "focus-visible:shadow-borders-focus",
         )}
       >
-        <MagnifyingGlass />
-        <div className="flex-1 text-start">
+        <MagnifyingGlass className="shrink-0" />
+        <div className={clx("flex-1 whitespace-nowrap text-start", SIDEBAR_RAIL_FADE)}>
           <Text size="small" leading="compact" weight="plus">
             {t("app.search.label")}
           </Text>
         </div>
-        <Text size="small" leading="compact" className="text-ui-fg-muted">
+        <Text size="small" leading="compact" className={clx("text-ui-fg-muted", SIDEBAR_RAIL_FADE)}>
           ⌘K
         </Text>
       </button>

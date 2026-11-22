@@ -11,9 +11,8 @@ import {
 } from "../../../../modules/shipping-option-type-delivery"
 
 // `:id` is the shipping_option_type id. Mounted under /admin/shipping-templates
-// (a Mercur-owned path) rather than /admin/shipping-option-types/* so it is not
-// subject to Medusa's core RBAC permission guard on that resource — it only
-// requires admin authentication, like the other /admin Mercur routes.
+// (a Mercur-owned path) rather than /admin/shipping-option-types/*, and guarded
+// by its own permission, `shipping_templates` (declared in ../../middlewares.ts).
 
 /**
  * GET /admin/shipping-templates/:id

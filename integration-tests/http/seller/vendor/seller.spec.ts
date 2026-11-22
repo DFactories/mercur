@@ -5,8 +5,9 @@ import {
   createAdminUser,
 } from "../../../helpers/create-admin-user"
 import { createSellerUser } from "../../../helpers/create-seller-user"
-import { createSellerDefaultsWorkflow } from "@mercurjs/core/workflows"
 import { SellerRole } from "@mercurjs/types"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { createProductsWorkflow } from "@mercurjs/core/workflows"
 
 jest.setTimeout(50000)
 
@@ -29,7 +30,6 @@ medusaIntegrationTestRunner({
       })
 
       beforeEach(async () => {
-        await createSellerDefaultsWorkflow(appContainer).run()
         await createAdminUser(dbConnection, adminHeaders, appContainer)
 
         const resultA = await createSellerUser(appContainer, {
@@ -942,6 +942,18 @@ medusaIntegrationTestRunner({
           expect(sm.member).toBeDefined()
         })
 
+        it("should return role_id for each member by default", async () => {
+          const response = await api.get(
+            `/vendor/sellers/${sellerA.id}/members`,
+            headersA
+          )
+
+          expect(response.status).toEqual(200)
+          for (const sm of response.data.seller_members) {
+            expect(sm.role_id).toEqual(SellerRole.SELLER_ADMINISTRATION)
+          }
+        })
+
         it("should have owner member with is_owner true", async () => {
           const response = await api.get(
             `/vendor/sellers/${sellerA.id}/members`,
@@ -1157,7 +1169,7 @@ medusaIntegrationTestRunner({
           expect(sm).toHaveProperty("id")
           expect(sm).toHaveProperty("is_owner")
           expect(sm).toHaveProperty("member")
-          expect(sm).toHaveProperty("rbac_role")
+          expect(sm).toHaveProperty("member_id")
         })
 
         it("should return different members for different users", async () => {
@@ -1193,6 +1205,88 @@ medusaIntegrationTestRunner({
           )
           expect(responseA.data.seller_member.is_owner).toBe(true)
           expect(responseB.data.seller_member.is_owner).toBe(false)
+        })
+      })
+
+      describe("Cross-seller field traversal", () => {
+        // Invites go to a phone in this fork.
+        const inviteIntoSellerA = async (phone: string) => {
+          await api.post(
+            `/vendor/sellers/${sellerA.id}/members`,
+            { phone, role_id: SellerRole.SELLER_ADMINISTRATION },
+            headersA
+          )
+          const query = appContainer.resolve(ContainerRegistrationKeys.QUERY)
+          const {
+            data: [invite],
+          } = await query.graph({
+            entity: "member_invite",
+            fields: ["id", "token", "accepted"],
+            filters: { phone },
+          })
+          return invite
+        }
+
+        beforeEach(async () => {
+          await api.post(
+            `/vendor/sellers/${sellerA.id}/payment-details`,
+            { holder_name: "Alpha Owner", iban: "DE89370400440532013000" },
+            headersA
+          )
+        })
+
+        it("does not expose another seller's private relations through a shared product", async () => {
+          await inviteIntoSellerA("09120000421")
+
+          const { result } = await createProductsWorkflow(appContainer).run({
+            input: {
+              products: [
+                {
+                  title: "Shared Product",
+                  status: "published",
+                  seller_ids: [sellerA.id, sellerB.id],
+                } as any,
+              ],
+              created_by: "other-actor",
+            },
+          })
+          const productId = (result as { id: string }[])[0].id
+
+          const response = await api.get(
+            `/vendor/products/${productId}?fields=+sellers.*,+sellers.payment_details.*,+sellers.member_invites.*`,
+            headersB
+          )
+
+          expect(response.status).toEqual(200)
+          expect(response.data.product.sellers).toBeUndefined()
+          expect(JSON.stringify(response.data)).not.toContain("DE89370400440532013000")
+          expect(JSON.stringify(response.data)).not.toContain("09120000421")
+        })
+
+        it("keeps the seller's own payment details readable while blocking traversal out of it", async () => {
+          const response = await api.get(
+            `/vendor/sellers/me?fields=+customers.sellers.payment_details.*`,
+            headersA
+          )
+
+          expect(response.status).toEqual(200)
+          expect(response.data.seller.payment_details.iban).toEqual(
+            "DE89370400440532013000"
+          )
+          expect(response.data.seller.customers).toBeUndefined()
+        })
+
+        it("does not expose invite tokens on the seller's own invite list", async () => {
+          await inviteIntoSellerA("09120000422")
+
+          const response = await api.get(
+            `/vendor/sellers/${sellerA.id}/members/invites?fields=+token`,
+            headersA
+          )
+
+          expect(response.status).toEqual(200)
+          expect(response.data.member_invites).toHaveLength(1)
+          expect(response.data.member_invites[0].token).toBeUndefined()
         })
       })
 

@@ -1,12 +1,17 @@
-jest.mock("../patches", () => ({ applyMercurPatches: jest.fn() }))
+jest.mock("../patches", () => ({
+  assertPatchesDisabled: jest.fn(),
+  disabledPatchesFromEnv: jest.fn(() => []),
+  ensureMercurPatches: jest.fn(),
+}))
 jest.mock("../utils/disable-medusa-middlewares", () => ({
   disableMedusaMiddlewares: jest.fn(),
 }))
 
+import fs from "fs"
+import path from "path"
+
 import { withMercur } from "../with-mercur"
 
-// Medusa's defineConfig registers rbac itself as `disable: true` when the flag
-// is off, so only count entries that would actually load.
 const rbacModules = (config: ReturnType<typeof withMercur>) =>
   Object.values(config.modules ?? {}).filter(
     (m) =>
@@ -16,29 +21,28 @@ const rbacModules = (config: ReturnType<typeof withMercur>) =>
   )
 
 describe("withMercur", () => {
-  // Upstream leaves RBAC off unless the project asks for it (#1521). This fork
-  // forces it on: its route guards read roles, and a project that forgot the
-  // flag would run with every guard open.
-  it("turns the rbac flag and module on by default", () => {
+  it("never enables Medusa's rbac flag or module", () => {
     const config = withMercur()
 
-    expect(config.featureFlags?.rbac).toBe(true)
-    expect(rbacModules(config)).toHaveLength(1)
+    expect(config.featureFlags?.rbac).toBeFalsy()
+    expect(rbacModules(config)).toHaveLength(0)
   })
 
-  it("registers the rbac module when the flag is enabled", () => {
-    const config = withMercur({ featureFlags: { rbac: true } })
+  // What replaced "rbac on by default": the resolver is a module of the plugin
+  // withMercur always registers, so a project that configures nothing still
+  // runs with every guard closed.
+  it("always registers the plugin that carries the permission resolver", () => {
+    const config = withMercur()
 
-    expect(config.featureFlags?.rbac).toBe(true)
-    expect(rbacModules(config)).toHaveLength(1)
-  })
-
-  it("does not duplicate an rbac module the project already registers", () => {
-    const config = withMercur({
-      featureFlags: { rbac: true },
-      modules: [{ resolve: "@medusajs/medusa/rbac" }],
-    })
-
-    expect(rbacModules(config)).toHaveLength(1)
+    expect(
+      (config.plugins ?? []).some(
+        (plugin) =>
+          (typeof plugin === "string" ? plugin : plugin.resolve) ===
+          "@mercurjs/core"
+      )
+    ).toBe(true)
+    expect(
+      fs.existsSync(path.join(__dirname, "../modules/permissions/index.ts"))
+    ).toBe(true)
   })
 })

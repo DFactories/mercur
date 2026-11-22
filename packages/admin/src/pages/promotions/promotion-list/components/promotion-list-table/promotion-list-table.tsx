@@ -2,7 +2,7 @@ import { PencilSquare, ReceiptPercent, Trash } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
 import { Button, Container, Heading, toast, usePrompt } from "@medusajs/ui"
 import { createColumnHelper, type ColumnDef } from "@tanstack/react-table"
-import { useExtendableTable, useLinkQuery } from "@mercurjs/dashboard-shared"
+import { useExtendableTable, useLinkQuery, mergeListFilters } from "@mercurjs/dashboard-shared"
 import { Children, ReactNode, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { Link, Outlet, useLoaderData, useNavigate } from "react-router-dom"
@@ -35,7 +35,7 @@ export const PromotionListTitle = () => {
 export const PromotionListCreateButton = () => {
   const { t } = useTranslation()
   return (
-    <PermissionGuard resource="promotion" operation="create">
+    <PermissionGuard permission="promotions:edit">
       <Button size="small" variant="secondary" asChild data-testid="promotion-list-table-create-button">
         <Link to="create">{t("actions.create")}</Link>
       </Button>
@@ -87,7 +87,7 @@ export const PromotionListDataTable = () => {
   const baseFilters = usePromotionTableFilters()
   const { columns, filters: extFilters } = useColumns()
   const filters = useMemo(
-    () => [...baseFilters, ...(extFilters as typeof baseFilters)],
+    () => mergeListFilters(baseFilters, extFilters),
     [baseFilters, extFilters]
   )
 
@@ -186,11 +186,13 @@ const PromotionActions = ({ promotion }: { promotion: HttpTypes.AdminPromotion }
           actions: [
             {
               icon: <PencilSquare />,
+              permission: "promotions:edit",
               label: t("actions.edit"),
               to: `/promotions/${promotion.id}/edit`,
             },
             {
               icon: <Trash />,
+              permission: "promotions:manage",
               label: t("actions.delete"),
               onClick: handleDelete,
             },

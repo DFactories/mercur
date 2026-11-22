@@ -151,6 +151,7 @@ export default defineNavigationConfig({
 
 - `id` targets any built-in item, top-level routes or nested children, by its stable id, typed as `NavItemId`.
 - `rank` orders an item within its parent, `hidden` removes it from the sidebar, `label` and `icon` relabel it, and `nested` re-parents it (`nested: null` promotes to top level, typed against `NavParentId`).
+- `groups` declares group headings by keyword, and an item's `group` lists it under one, in the main sidebar or the settings sidebar (settings items are targeted as `settings/<segment>`). The built-in settings groups can be reshaped by id. A custom page picks its group with `group` in its route config.
 - Navigation is a single host-owned file. Installed blocks cannot reorder the sidebar, so it stays one source of truth. It does not change custom routes, which still place themselves via `defineRouteConfig`.
 
 Walk through it in [Customize navigation](/rc/resources/tutorials/customize-navigation).
@@ -242,6 +243,7 @@ For the full walkthrough (forms, sections, and list columns), see [Extend forms 
     | `icon` | `ComponentType` | Icon component (for example from `@medusajs/icons`) |
     | `rank` | `number` | Sort order (lower numbers appear first) |
     | `nested` | `string` | Parent path for nested menu items |
+    | `group` | `string` | Sidebar group declared in `_navigation.ts` to list the item under |
     | `translationNs` | `string` | i18n namespace for the label |
     | `public` | `boolean` | If `true`, the route is accessible without authentication |
 
@@ -269,6 +271,51 @@ File paths map to URL routes automatically.
 | `src/routes/search/[*]/page.tsx` | `/search/*` | Catch-all |
 | `src/routes/(settings)/page.tsx` | Route grouping | Groups routes without adding a URL segment |
 | `src/routes/dashboard/@sidebar/page.tsx` | Parallel route | Renders alongside parent |
+
+### Adding permissions from a plugin
+
+A plugin that ships its own pages usually needs its own permission keys. Declare them on the server, then register the same keys with the dashboard SDK so pages can be guarded and hidden from navigation.
+
+**1. Define the keys on the server.** Import the definitions file once (for example from your module's `index.ts`) so the keys join the catalog:
+
+```typescript src/permissions.ts
+import { defineMercurPermissions } from "@mercurjs/core/permissions/registry"
+
+export const messagingPermissions = defineMercurPermissions([
+  { key: "messaging", group: "messaging", surface: ["vendor"], rights: ["view", "edit", "manage"] },
+])
+```
+
+Guard the plugin's API routes with the same key (`requirePermission("messaging", "view")`).
+
+**2. Register the keys with the dashboard SDK.** `PermissionKey` is built from the `PermissionKeys` interface, so augment it:
+
+```typescript src/permissions.d.ts
+declare module "@mercurjs/dashboard-sdk" {
+  interface PermissionKeys {
+    messaging: true
+  }
+}
+
+export {}
+```
+
+The key now type-checks everywhere the SDK accepts a permission:
+
+```tsx src/routes/messages/page.tsx
+import type { RouteConfig, RouteHandle } from "@mercurjs/dashboard-sdk"
+
+export const config: RouteConfig = {
+  label: "Messages",
+  permissions: ["messaging:view"],
+}
+
+export const handle: RouteHandle = {
+  permissions: "messaging:view",
+}
+```
+
+`can("messaging", "edit")` and `buildPermission("messaging", "manage")` accept it too. This only affects types: the dashboard reads the member's effective rights from the API at runtime.
 
 ## Branding
 

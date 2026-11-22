@@ -1,3 +1,4 @@
+import { useCan } from "@mercurjs/dashboard-shared";
 import { Heading, Input, Text, clx } from "@medusajs/ui";
 import { CSSProperties, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -29,9 +30,10 @@ const Root = () => {
   // columns and `/admin/members` returns `phone` — it did not until
   // core 2.3.1-dfactories.16, which is why the same lookup on the "add user"
   // form matched nobody.
+  const canViewMembers = useCan("members");
   const { members } = useMembers(
     { q: phoneValue || undefined, limit: 10 },
-    { placeholderData: (prev: any) => prev },
+    { placeholderData: (prev: any) => prev, enabled: canViewMembers },
   );
 
   const memberList = useMemo(

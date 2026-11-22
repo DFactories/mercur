@@ -1,7 +1,7 @@
 import { toast, usePrompt } from "@medusajs/ui";
 import { keepPreviousData } from "@tanstack/react-query";
 import { createColumnHelper, type ColumnDef } from "@tanstack/react-table";
-import { useExtendableTable } from "@mercurjs/dashboard-shared";
+import { useExtendableTable, mergeListFilters } from "@mercurjs/dashboard-shared";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useLoaderData } from "react-router-dom";
@@ -52,7 +52,7 @@ export const ProductListDataTable = () => {
   const baseFilters = useProductTableFilters(undefined, { mine: true });
   const { columns, filters: extFilters } = useColumns();
   const filters = useMemo(
-    () => [...baseFilters, ...(extFilters as typeof baseFilters)],
+    () => mergeListFilters(baseFilters, extFilters),
     [baseFilters, extFilters],
   );
 
@@ -106,6 +106,7 @@ export const ProductListDataTable = () => {
         action: {
           to: "create",
           label: t("actions.create"),
+          permission: "products:edit",
         },
       }}
     />
@@ -165,7 +166,7 @@ const ProductActions = ({ product }: { product: ExtendedAdminProduct }) => {
           actions: [
             {
               icon: <PencilSquare />,
-              permission: "product:update",
+              permission: "products:edit",
               label: t("actions.edit"),
               to: `/products/${product.id}/edit`,
             },
@@ -175,7 +176,7 @@ const ProductActions = ({ product }: { product: ExtendedAdminProduct }) => {
           actions: [
             {
               icon: <Trash />,
-              permission: "product:delete",
+              permission: "products:manage",
               label: t("actions.delete"),
               onClick: handleDelete,
             },

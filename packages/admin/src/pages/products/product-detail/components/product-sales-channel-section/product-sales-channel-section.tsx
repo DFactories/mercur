@@ -4,7 +4,7 @@ import { Trans, useTranslation } from "react-i18next"
 import { HttpTypes } from "@medusajs/types"
 import { ActionMenu } from "../../../../../components/common/action-menu"
 import { useSalesChannels } from "../../../../../hooks/api/sales-channels"
-import { useCanFetch } from "../../../../../providers/permissions-provider"
+import { usePermissions } from "@mercurjs/dashboard-shared"
 
 // TODO: The fetched sales channel doesn't contain all necessary info
 export const ProductSalesChannelSection = ({
@@ -12,9 +12,9 @@ export const ProductSalesChannelSection = ({
 }: {
   product: HttpTypes.AdminProduct;
 }) => {
-  const canFetch = useCanFetch()
+  const { can } = usePermissions()
   const { count } = useSalesChannels(undefined, {
-    enabled: canFetch("sales_channel:read"),
+    enabled: can("sales_channels"),
   })
   const { t } = useTranslation()
 

@@ -26,7 +26,7 @@ describe("STOCK_LOCATION_CREATE_PATH", () => {
     )
     expect(STOCK_LOCATION_CREATE_PATH).toEqual("/settings/locations/create")
     expect(routes).toMatch(
-      /path: "locations",[\s\S]*?path: "create",\s*lazy: \(\) => import\("\.\/pages\/settings\/locations\/create"\)/
+      /path: "locations",[\s\S]*?path: "create",\s*(?:handle: \{[^}]*\},\s*)?lazy: \(\) => import\("\.\/pages\/settings\/locations\/create"\)/
     )
   })
 })

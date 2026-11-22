@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import components from "virtual:mercur/components";
 
 import { ArrowUturnLeft, MinusMini } from "@medusajs/icons";
@@ -12,18 +12,30 @@ import { type INavItem, NavItem } from "@components/layout/nav-item";
 import { Shell } from "@components/layout/shell";
 import { UserMenu } from "@components/layout/user-menu";
 import menuItemsModule from "virtual:mercur/menu-items";
-import { usePermissions as useSharedPermissions } from "@mercurjs/dashboard-shared";
-import { usePermissions } from "../../../providers/permissions-provider";
-import { isNavItemVisible } from "../../../lib/nav-permissions";
+import {
+  type NavGroup,
+  type NavGroupItem,
+  applyNavGroups,
+  useExtension,
+  usePermissions,
+} from "@mercurjs/dashboard-shared";
+import { useExpandedSidebar } from "../../../providers/sidebar-provider";
 import {
   filterMenuItemsByPermissions,
   getMenuItemsByType,
 } from "../../../utils/routes";
+import { isNavItemVisible } from "../../../lib/nav-permissions";
+import { useLandingRoute } from "../main-layout/main-layout";
 
 export const SettingsLayout = () => {
-  const Sidebar = components.SettingsSidebar ? components.SettingsSidebar : SettingsSidebar;
+  useExpandedSidebar();
+
+  const Sidebar = components.SettingsSidebar
+    ? components.SettingsSidebar
+    : SettingsSidebar;
+
   return (
-    <Shell>
+    <Shell rail={false}>
       <Sidebar />
     </Shell>
   );
@@ -32,19 +44,24 @@ export const SettingsLayout = () => {
 const allMenuItems = menuItemsModule.menuItems ?? [];
 
 /**
- * Settings pages this installation added, as their own section.
- *
- * They used to be appended to the end of "General", where they were
- * indistinguishable from the platform's own settings — which is misleading in
- * both directions: an operator cannot tell which screens are theirs, and a
- * screen that disappears after an upgrade looks like a platform regression
- * rather than a missing extension.
- *
- * A menu item may declare `permissions` (upstream); the path rule in the
- * sidebar below applies to it as well.
+ * Settings pages this installation added get a section of their own unless
+ * their route config names a group: appended to "General" they were
+ * indistinguishable from the platform's own settings. The group below spells
+ * its id as a literal: `generate-extension-targets.ts` reads group ids here.
  */
-const useExtensionNavItems = (): INavItem[] => {
-  const { hasAnyPermission, hasAllPermissions } = useSharedPermissions();
+const ADVANCED_GROUP = "advanced";
+
+const navId = (to: string) => to.replace(/^\//, "");
+
+const toGroupItem = ({ label, to }: INavItem): NavGroupItem => ({
+  id: navId(to),
+  label,
+  to,
+});
+
+const useExtensionNavItems = () => {
+  const { hasAnyPermission, hasAllPermissions } = usePermissions();
+  const canReach = useCanReach();
 
   return useMemo(
     () =>
@@ -55,13 +72,16 @@ const useExtensionNavItems = (): INavItem[] => {
         }),
         "settings",
       )
-        .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
         .map((item) => ({
+          id: navId(item.path),
           label: item.label,
           to: item.path,
           translationNs: item.translationNs,
-        })),
-    [hasAnyPermission, hasAllPermissions],
+          group: item.group ?? ADVANCED_GROUP,
+          rank: item.rank,
+        }))
+        .filter(canReach),
+    [hasAnyPermission, hasAllPermissions, canReach],
   );
 };
 
@@ -163,34 +183,93 @@ const useMyAccountRoutes = (): INavItem[] => {
  * Ensure that the `from` prop is not another settings route, to avoid
  * the user getting stuck in a navigation loop.
  */
-const getSafeFromValue = (from: string) => {
+const getSafeFromValue = (from: string, landing: string) => {
   if (from.startsWith("/settings")) {
-    return "/";
+    return landing;
   }
 
   return from;
 };
 
-const SettingsSidebar = () => {
+// `RoutePermissionGuard` is what actually refuses a route; this keeps the
+// sidebar and the redirects from pointing at one the actor can't open.
+// The path map also holds what a consumer registered with
+// `registerNavPermissions`. `/settings/profile` is unmapped on purpose, so the
+// operator's own account page always survives.
+const useCanReach = () => {
+  const { hasPermission } = usePermissions();
+
+  return useCallback(
+    (item: { to: string }) => isNavItemVisible(item, hasPermission),
+    [hasPermission],
+  );
+};
+
+const useSettingsGroups = (): NavGroup[] => {
+  const { t } = useTranslation();
+  const canReach = useCanReach();
+  const extension = useExtension();
+
   const routes = useSettingRoutes();
   const developerRoutes = useDeveloperRoutes();
   const myAccountRoutes = useMyAccountRoutes();
   const extensionNavItems = useExtensionNavItems();
 
-  /**
-   * Hide the settings an operator cannot reach.
-   *
-   * Same courtesy-not-control rule as the main sidebar, with one thing that
-   * matters more here: `/settings/profile` is intentionally unmapped, so it
-   * always survives. Filtering someone out of their own account page — their
-   * password, their language — would be a lockout dressed as tidiness.
-   */
-  const { hasPermission } = usePermissions();
-  const visible = <T extends { to: string; items?: { to: string }[] }>(
-    items: T[],
-  ): T[] => items.filter((item) => isNavItemVisible(item, hasPermission));
+  return useMemo(
+    () =>
+      applyNavGroups(
+        [
+          {
+            id: "general",
+            label: t("app.nav.settings.general"),
+            items: routes.filter(canReach).map(toGroupItem),
+          },
+          {
+            id: "advanced",
+            label: t("app.nav.common.advanced"),
+            items: [],
+          },
+          {
+            id: "developer",
+            label: t("app.nav.settings.developer"),
+            items: developerRoutes.filter(canReach).map(toGroupItem),
+          },
+          {
+            id: "myAccount",
+            label: t("app.nav.settings.myAccount"),
+            items: myAccountRoutes.map(toGroupItem),
+          },
+        ],
+        extensionNavItems,
+        {
+          groups: extension.getNavGroups(),
+          items: extension.getNavOverrides(),
+        },
+      ),
+    [
+      t,
+      canReach,
+      extension,
+      routes,
+      developerRoutes,
+      myAccountRoutes,
+      extensionNavItems,
+    ],
+  );
+};
 
-  const { t } = useTranslation();
+const PROFILE_ROUTE = "/settings/profile";
+
+// Where `/settings` lands: the first settings page the actor can open, or
+// their own profile, which needs no permission.
+export const useSettingsLandingRoute = () => {
+  const routes = useSettingsGroups().flatMap((group) => group.items);
+
+  return routes.find(({ to }) => to !== PROFILE_ROUTE)?.to ?? PROFILE_ROUTE;
+};
+
+const SettingsSidebar = () => {
+  const groups = useSettingsGroups();
 
   return (
     <aside className="relative flex flex-1 flex-col justify-between overflow-y-auto">
@@ -202,35 +281,16 @@ const SettingsSidebar = () => {
       </div>
       <div className="flex flex-1 flex-col">
         <div className="flex flex-1 flex-col overflow-y-auto">
-          <RadixCollapsibleSection
-            label={t("app.nav.settings.general")}
-            items={visible(routes)}
-          />
-          {visible(extensionNavItems).length > 0 && (
-            <>
-              <div className="flex items-center justify-center px-3">
-                <Divider variant="dashed" />
-              </div>
-              <RadixCollapsibleSection
-                label={t("app.nav.common.advanced")}
-                items={visible(extensionNavItems)}
-              />
-            </>
-          )}
-          <div className="flex items-center justify-center px-3">
-            <Divider variant="dashed" />
-          </div>
-          <RadixCollapsibleSection
-            label={t("app.nav.settings.developer")}
-            items={visible(developerRoutes)}
-          />
-          <div className="flex items-center justify-center px-3">
-            <Divider variant="dashed" />
-          </div>
-          <RadixCollapsibleSection
-            label={t("app.nav.settings.myAccount")}
-            items={visible(myAccountRoutes)}
-          />
+          {groups.map((group, index) => (
+            <Fragment key={group.id}>
+              {index > 0 && (
+                <div className="flex items-center justify-center px-3">
+                  <Divider variant="dashed" />
+                </div>
+              )}
+              <RadixCollapsibleSection group={group} />
+            </Fragment>
+          ))}
         </div>
         <div className="sticky bottom-0 bg-ui-bg-subtle">
           <UserSection />
@@ -241,21 +301,22 @@ const SettingsSidebar = () => {
 };
 
 const Header = () => {
-  const [from, setFrom] = useState("/");
+  const landing = useLandingRoute();
+  const [from, setFrom] = useState<string>();
 
   const { t } = useTranslation();
   const location = useLocation();
 
   useEffect(() => {
     if (location.state?.from) {
-      setFrom(getSafeFromValue(location.state.from));
+      setFrom(getSafeFromValue(location.state.from, landing));
     }
-  }, [location]);
+  }, [location, landing]);
 
   return (
     <div className="bg-ui-bg-subtle p-3">
       <Link
-        to={from}
+        to={from ?? landing}
         replace
         className={clx(
           "flex items-center rounded-md bg-ui-bg-subtle outline-none transition-fg",
@@ -276,13 +337,10 @@ const Header = () => {
   );
 };
 
-const RadixCollapsibleSection = ({
-  label,
-  items,
-}: {
-  label: string;
-  items: INavItem[];
-}) => {
+const RadixCollapsibleSection = ({ group }: { group: NavGroup }) => {
+  const { t } = useTranslation(group.translationNs);
+  const label = group.translationNs ? t(group.label) : group.label;
+
   return (
     <RadixCollapsible.Root defaultOpen className="py-3">
       <div className="px-3">
@@ -300,7 +358,7 @@ const RadixCollapsibleSection = ({
       <RadixCollapsible.Content>
         <div className="pt-0.5">
           <nav className="flex flex-col gap-y-0.5">
-            {items.map((setting) => (
+            {group.items.map(({ id: _id, ...setting }) => (
               <NavItem key={setting.to} type="setting" {...setting} />
             ))}
           </nav>

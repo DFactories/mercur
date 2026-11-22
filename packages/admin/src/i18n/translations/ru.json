@@ -1770,7 +1770,7 @@
         "transfer": {
           "requested": "Передача заказа #{{transferId}} запрошена",
           "confirmed": "Передача заказа #{{transferId}} подтверждена",
-          "declined": "Передача отклонена"
+          "declined": "Передача заказа #{{transferId}} отклонена"
         },
         "update_order": {
           "shipping_address": "Адрес доставки обновлен",
@@ -2829,7 +2829,7 @@
         "description": "Нет пользователей, соответствующих текущим критериям фильтра."
       }
     },
-    "deleteUserSuccess": "Пользователь успешно удален",
+    "deleteUserSuccess": "Пользователь {{name}} успешно удален",
     "status": {
       "active": "Активный",
       "pending": "В обработке"
@@ -3367,16 +3367,6 @@
     },
     "fields": {
       "value": "Значение"
-    }
-  },
-  "notifications": {
-    "domain": "Уведомления",
-    "emptyState": {
-      "title": "Нет уведомлений",
-      "description": "У вас пока нет уведомлений, но когда они появятся, они будут отображаться здесь."
-    },
-    "accessibility": {
-      "description": "здесь будут перечислены уведомления о действиях Mercur."
     }
   },
   "errors": {

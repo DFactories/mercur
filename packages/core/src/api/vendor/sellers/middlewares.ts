@@ -1,4 +1,8 @@
-import { PolicyResource } from "../../utils/policy-resources"
+import {
+  requirePermission,
+  restrictVendorFields,
+  VENDOR_CROSS_SELLER_FIELD_SEGMENTS,
+} from "../../utils"
 import {
   ensureSellerIdParamMiddleware,
   ensureSellerMemberParamMiddleware,
@@ -7,13 +11,11 @@ import {
   validateAndTransformBody,
   validateAndTransformQuery,
 } from "@medusajs/framework"
-import { PolicyOperation } from "@medusajs/framework/utils"
 import { MiddlewareRoute } from "@medusajs/medusa"
 
 import { withHiddenPaymentDetails } from "../../utils/hide-seller-payment-details"
 
 import * as QueryConfig from "./query-config"
-import { Entities } from "./query-config"
 import {
   VendorCreateSellerAccount,
   VendorGetSellerParams,
@@ -40,44 +42,31 @@ export const vendorSellersMiddlewares: MiddlewareRoute[] =
     method: ["GET"],
     matcher: "/vendor/sellers/me",
     middlewares: [
+      restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellerParams,
         QueryConfig.retrieveVendorSellerQueryConfig
       ),
-    ],
-    policies: [
-      {
-        resource: PolicyResource.seller,
-        operation: PolicyOperation.read,
-      },
     ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/sellers/me",
     middlewares: [
+      requirePermission("store", "edit"),
       validateAndTransformBody(VendorUpdateSeller),
+      restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellerParams,
         QueryConfig.retrieveVendorSellerQueryConfig
       ),
     ],
-    // The same policy as `POST /vendor/sellers/:id` below, because it is the
-    // same operation: both take `VendorUpdateSeller` and both run
-    // `updateSellersWorkflow` against the caller's own seller. Only `:id`
-    // declared it, so any member of any role could make the identical change
-    // by posting to `/me` instead — and that includes the store's name, its
-    // handle, its public contact details and its `closed_from` / `closed_to`
-    // window, which removes the entire catalogue from the storefront.
-    //
-    // `/me` is also the route the vendor panel's store form actually calls, so
-    // the guarded twin was the one nobody used.
-    policies: [
-      {
-        resource: Entities.seller,
-        operation: PolicyOperation.update,
-      },
-    ],
+  },
+  {
+    method: ["POST"],
+    matcher: "/vendor/sellers/me/phone/*",
+    // Verifying the store's phone changes the store profile.
+    middlewares: [requirePermission("store", "edit")],
   },
   {
     method: ["POST"],
@@ -90,6 +79,7 @@ export const vendorSellersMiddlewares: MiddlewareRoute[] =
     method: ["GET"],
     matcher: "/vendor/sellers",
     middlewares: [
+      restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellersParams,
         QueryConfig.listVendorSellersQueryConfig
@@ -100,208 +90,152 @@ export const vendorSellersMiddlewares: MiddlewareRoute[] =
     method: ["GET"],
     matcher: "/vendor/sellers/:id",
     middlewares: [
+      requirePermission("store", "view"),
       ensureSellerIdParamMiddleware,
+      restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellerParams,
         QueryConfig.retrieveVendorSellerQueryConfig
       ),
-    ],
-    policies: [
-      {
-        resource: Entities.seller,
-        operation: PolicyOperation.read,
-      },
     ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/sellers/:id",
     middlewares: [
+      requirePermission("store", "edit"),
       ensureSellerIdParamMiddleware,
       validateAndTransformBody(VendorUpdateSeller),
+      restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellerParams,
         QueryConfig.retrieveVendorSellerQueryConfig
       ),
-    ],
-    policies: [
-      {
-        resource: Entities.seller,
-        operation: PolicyOperation.update,
-      },
     ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/sellers/:id/address",
     middlewares: [
+      requirePermission("store", "edit"),
       ensureSellerIdParamMiddleware,
       validateAndTransformBody(VendorUpsertSellerAddress),
+      restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellerParams,
         QueryConfig.retrieveVendorSellerQueryConfig
       ),
-    ],
-    policies: [
-      {
-        resource: Entities.seller,
-        operation: PolicyOperation.update,
-      },
     ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/sellers/:id/payment-details",
     middlewares: [
+      // Its own permission, NOT `store:edit`: sharing it with the store
+      // profile meant anyone allowed to type a postal code was also allowed
+      // to change the IBAN.
+      requirePermission("seller_payment_details", "edit"),
       ensureSellerIdParamMiddleware,
       validateAndTransformBody(VendorUpsertSellerPaymentDetails),
+      restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellerParams,
         QueryConfig.retrieveVendorSellerQueryConfig
       ),
-    ],
-    // Its own resource, NOT `seller:update`. Sharing that policy with the
-    // store profile meant anyone allowed to type a postal code was also
-    // allowed to change the IBAN. Seller Administration still reaches it,
-    // because that role is bound to every policy there is.
-    policies: [
-      {
-        resource: Entities.seller_payment_details,
-        operation: PolicyOperation.update,
-      },
     ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/sellers/:id/professional-details",
     middlewares: [
+      requirePermission("store", "edit"),
       ensureSellerIdParamMiddleware,
       validateAndTransformBody(VendorUpsertSellerProfessionalDetails),
+      restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellerParams,
         QueryConfig.retrieveVendorSellerQueryConfig
       ),
-    ],
-    policies: [
-      {
-        resource: Entities.seller,
-        operation: PolicyOperation.update,
-      },
     ],
   },
   {
     method: ["DELETE"],
     matcher: "/vendor/sellers/:id/professional-details",
     middlewares: [
+      requirePermission("store", "edit"),
       ensureSellerIdParamMiddleware,
+      restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellerParams,
         QueryConfig.retrieveVendorSellerQueryConfig
       ),
-    ],
-    policies: [
-      {
-        resource: Entities.seller,
-        operation: PolicyOperation.update,
-      },
     ],
   },
   {
     method: ["GET"],
     matcher: "/vendor/sellers/:id/members/me",
     middlewares: [
+      requirePermission("store", "view"),
       ensureSellerIdParamMiddleware,
+      restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellerParams,
         QueryConfig.retrieveVendorMemberQueryConfig
       ),
-    ],
-    policies: [
-      {
-        resource: Entities.seller,
-        operation: PolicyOperation.read,
-      },
     ],
   },
   {
     method: ["GET"],
     matcher: "/vendor/sellers/:id/members/invites",
     middlewares: [
+      requirePermission("members", "view"),
       ensureSellerIdParamMiddleware,
+      restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellersParams,
         QueryConfig.listVendorMemberInvitesQueryConfig
       ),
-    ],
-    policies: [
-      {
-        resource: Entities.seller_member,
-        operation: PolicyOperation.read,
-      },
     ],
   },
   {
     method: ["GET"],
     matcher: "/vendor/sellers/:id/members",
     middlewares: [
+      requirePermission("members", "view"),
       ensureSellerIdParamMiddleware,
+      restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellersParams,
         QueryConfig.listVendorMembersQueryConfig
       ),
-    ],
-    policies: [
-      {
-        resource: Entities.seller,
-        operation: PolicyOperation.read,
-      },
-      {
-        resource: Entities.seller_member,
-        operation: PolicyOperation.read,
-      },
     ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/sellers/:id/members",
     middlewares: [
+      requirePermission("members", "edit"),
       ensureSellerIdParamMiddleware,
       validateAndTransformBody(VendorInviteMember),
-    ],
-    policies: [
-      {
-        resource: Entities.seller_member,
-        operation: PolicyOperation.create,
-      },
     ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/sellers/:id/members/:member_id",
     middlewares: [
+      requirePermission("members", "edit"),
       ensureSellerIdParamMiddleware,
       ensureSellerMemberParamMiddleware,
       validateAndTransformBody(VendorUpdateMemberRole),
-    ],
-    policies: [
-      {
-        resource: Entities.seller_member,
-        operation: PolicyOperation.update,
-      },
     ],
   },
   {
     method: ["DELETE"],
     matcher: "/vendor/sellers/:id/members/:member_id",
     middlewares: [
+      requirePermission("members", "manage"),
       ensureSellerIdParamMiddleware,
       ensureSellerMemberParamMiddleware,
-    ],
-    policies: [
-      {
-        resource: Entities.seller_member,
-        operation: PolicyOperation.delete,
-      },
     ],
   },
   ])

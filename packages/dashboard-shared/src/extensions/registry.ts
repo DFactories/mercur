@@ -5,7 +5,9 @@ import type {
   CustomFieldsConfig,
   CustomFormField,
   CustomListExtension,
+  NavGroupConfig,
   NavItemOverride,
+  Permission,
   SectionAction,
 } from "@mercurjs/dashboard-sdk"
 
@@ -15,10 +17,15 @@ export type Widget = {
   Component: ComponentType<{ data?: unknown }>
   zone: string[]
   widgetId: string
+  permission?: Permission[]
+  label?: string
 }
 
 export type WidgetModule = { widgets?: Widget[] }
-export type NavigationModule = { items?: NavItemOverride[] }
+export type NavigationModule = {
+  groups?: NavGroupConfig[]
+  items?: NavItemOverride<string>[]
+}
 export type CustomFieldsModule = { configs?: CustomFieldsConfig[] }
 
 export type ResolvedFormField = { name: string; field: CustomFormField }
@@ -27,7 +34,12 @@ export type ResolvedDisplays = {
   actions: SectionAction[]
 }
 
-type ResolvedWidget = { Component: Widget["Component"]; widgetId: string }
+type ResolvedWidget = {
+  Component: Widget["Component"]
+  widgetId: string
+  permission?: Permission[]
+  label?: string
+}
 
 export type ZoneWidgets = {
   before: ResolvedWidget[]
@@ -55,7 +67,8 @@ function splitZone(zone: string): { slot: string; placement: WidgetPlacement } {
  */
 export class ExtensionRegistry {
   private widgets = new Map<string, ZoneWidgets>()
-  private navOverrides: NavItemOverride[] = []
+  private navOverrides: NavItemOverride<string>[] = []
+  private navGroups: NavGroupConfig[] = []
   private customFields: CustomFieldsConfig[] = []
 
   constructor(
@@ -67,6 +80,7 @@ export class ExtensionRegistry {
   ) {
     this.populateWidgets(input.widgets?.widgets ?? [])
     this.navOverrides = input.navigation?.items ?? []
+    this.navGroups = input.navigation?.groups ?? []
     this.customFields = input.customFields?.configs ?? []
   }
 
@@ -88,6 +102,8 @@ export class ExtensionRegistry {
         const resolved: ResolvedWidget = {
           Component: widget.Component,
           widgetId: widget.widgetId,
+          permission: widget.permission,
+          label: widget.label,
         }
         entry[placement].push(resolved)
       }
@@ -98,8 +114,12 @@ export class ExtensionRegistry {
     return this.widgets.get(slot) ?? { before: [], after: [] }
   }
 
-  getNavOverrides(): NavItemOverride[] {
+  getNavOverrides(): NavItemOverride<string>[] {
     return this.navOverrides
+  }
+
+  getNavGroups(): NavGroupConfig[] {
+    return this.navGroups
   }
 
   private configsFor(model: string): CustomFieldsConfig[] {

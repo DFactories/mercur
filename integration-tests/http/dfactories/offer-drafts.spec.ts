@@ -1,8 +1,6 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createProductsWorkflow } from "@medusajs/medusa/core-flows"
-import jwt from "jsonwebtoken"
 
 import {
   adminHeaders,
@@ -12,6 +10,7 @@ import {
 } from "../../helpers/create-admin-user"
 import { createSellerUser } from "../../helpers/create-seller-user"
 import { createShippingProfile } from "../../helpers/create-shipping-profile"
+import { createRestrictedAdmin } from "../../helpers/create-restricted-admin"
 
 /**
  * Offer drafts — "store X sells product Y", with no price or stock yet,
@@ -143,36 +142,10 @@ medusaIntegrationTestRunner({
       const getDraft = async (id: string) =>
         (await api.get(`/admin/offer-drafts/${id}`, adminHeaders)).data.offer_draft
 
-      const restrictedAdmin = async (email: string, keys: string[]) => {
-        const userModule: any = appContainer.resolve(Modules.USER)
-        const rbac: any = appContainer.resolve("rbac")
-        const user = await userModule.createUsers({ email })
-        const role = await rbac.createRbacRoles({ name: `Role ${email}` })
-        const policies = await rbac.listRbacPolicies({})
-        for (const policyKey of keys) {
-          const [resource, operation] = policyKey.split(":")
-          const policy = policies.find(
-            (p: { resource: string; operation: string }) =>
-              p.resource === resource && p.operation === operation
-          )
-          expect(policy).toBeDefined()
-          await rbac.createRbacRolePolicies({ role_id: role.id, policy_id: policy.id })
-        }
-        const { jwtSecret, jwtOptions } = appContainer.resolve(
-          ContainerRegistrationKeys.CONFIG_MODULE
-        ).projectConfig.http
-        const token = jwt.sign(
-          {
-            actor_id: user.id,
-            actor_type: "user",
-            auth_identity_id: `test_ai_${user.id}`,
-            app_metadata: { roles: [role.id] },
-          },
-          jwtSecret as string,
-          { expiresIn: "1d", ...(jwtOptions ?? {}) }
-        )
-        return { headers: { authorization: `Bearer ${token}` } }
-      }
+      const restrictedAdmin = (
+        email: string,
+        grant: Record<string, "view" | "edit" | "manage">
+      ) => createRestrictedAdmin(appContainer, email, grant)
 
       beforeEach(async () => {
         appContainer = getContainer()
@@ -259,7 +232,7 @@ medusaIntegrationTestRunner({
 
         it("is refused to an operator without offer_draft grants, who also sees no draft rows", async () => {
           const draft = await draftFor(b, product.variants[0].id)
-          const operator = await restrictedAdmin("offers-only@test.com", ["offer:read"])
+          const operator = await restrictedAdmin("offers-only@test.com", { offers: "view" })
 
           // Thunks: a request created before the previous one is awaited would
           // reject with no handler attached yet.

@@ -10,7 +10,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
  * Lists all shipping option types together with their admin-curated delivery
  * info (via the read-only `shipping_option_type.delivery` link), so the admin UI
  * can render + edit the "templates" in one call. Lives under a Mercur-owned
- * /admin path (only needs admin auth) rather than the RBAC-guarded core
+ * /admin path with its own permission (`shipping_templates`) rather than under
  * /admin/shipping-option-types.
  */
 export async function GET(

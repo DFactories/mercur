@@ -16,10 +16,9 @@ import type {
   TaxableItemDTO,
   TaxCalculationContext,
 } from "@medusajs/framework/types"
-import { hasPermission } from "@medusajs/framework"
 import { searchIdsInEverySpelling } from "./digit-insensitive-search"
 import { resolveVisibleSellerIds } from "./sellers"
-import { rbacEnabled } from "./hide-seller-payment-details"
+import { satisfiesRight } from "../../permissions"
 
 const OFFER_WRAP_FIELDS = [
   "id",
@@ -514,7 +513,7 @@ const wrapVariantsWithTaxPrices = async (
 
 /**
  * Draft rows join the grouped admin offers list only for an operator who may
- * read offer drafts; `offer:read` alone does not show them. Fails closed.
+ * view offer drafts; `offers:view` alone does not show them. Fails closed.
  */
 export const applyOfferDraftVisibility = async (
   req: OfferAwareRequest,
@@ -529,28 +528,11 @@ export const applyOfferDraftVisibility = async (
     return next()
   }
 
-  if (!rbacEnabled(req)) {
+  if (
+    req.permissions_enforced &&
+    satisfiesRight(req.permissions?.offer_drafts, "view")
+  ) {
     fields.include_drafts = true
-    return next()
-  }
-
-  const roles = (req.auth_context?.app_metadata?.roles ?? []) as string[]
-  if (!roles.length) {
-    return next()
-  }
-
-  try {
-    if (
-      await hasPermission({
-        roles,
-        actions: [{ resource: "offer_draft", operation: "read" }],
-        container: req.scope,
-      })
-    ) {
-      fields.include_drafts = true
-    }
-  } catch (error) {
-    return next(error as Error)
   }
 
   return next()

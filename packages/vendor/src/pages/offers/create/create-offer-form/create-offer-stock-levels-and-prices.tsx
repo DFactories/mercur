@@ -1,5 +1,6 @@
 import { HttpTypes } from "@medusajs/types";
 import { Alert, Text } from "@medusajs/ui";
+import { usePermissions } from "@mercurjs/dashboard-shared";
 import { useMemo } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -97,13 +98,23 @@ const Root = () => {
   const { setCloseOnEscape } = useRouteModal();
 
   const { currency_code } = useCurrentSeller();
-  const { stock_locations, isPending: isLocationsPending } = useStockLocations({
-    limit: 100,
-  });
-  const { shipping_profiles } = useShippingProfiles({ limit: 100 }) as {
+  const { can } = usePermissions();
+  // Disabled, the query stays pending: a member who may not read locations
+  // is not told to create one.
+  const { stock_locations, isPending: isLocationsPending } = useStockLocations(
+    { limit: 100 },
+    { enabled: can("stock_locations") }
+  );
+  const { shipping_profiles } = useShippingProfiles(
+    { limit: 100 },
+    { enabled: can("shipping_profiles") }
+  ) as {
     shipping_profiles?: ShippingProfileLite[];
   };
-  const { price_preferences: pricePreferences } = usePricePreferences({});
+  const { price_preferences: pricePreferences } = usePricePreferences(
+    {},
+    { enabled: can("price_preferences") }
+  );
 
   const variants = useWatch({
     control: form.control,

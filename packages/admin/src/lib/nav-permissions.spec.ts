@@ -51,22 +51,26 @@ describe("nav permissions", () => {
   })
 
   it("resolves a child path to its parent's permission, longest match winning", () => {
-    expect(permissionForPath("/orders/manage")).toBe("order:read")
+    expect(permissionForPath("/orders/manage")).toBe("orders:view")
     // /customer-groups must not be swallowed by /customers.
-    expect(permissionForPath("/customer-groups")).toBe("customer_group:read")
-    expect(permissionForPath("/customers")).toBe("customer:read")
+    expect(permissionForPath("/customer-groups")).toBe("customer_groups:view")
+    expect(permissionForPath("/customers")).toBe("customers:view")
   })
 
   it("hides a top-level entry the operator cannot reach", () => {
     expect(isNavItemVisible({ to: "/payouts" }, allowNone)).toBe(false)
-    expect(isNavItemVisible({ to: "/payouts" }, allow("payout:read"))).toBe(true)
+    expect(isNavItemVisible({ to: "/payouts" }, allow("payouts:view"))).toBe(true)
   })
 
   it("keeps a parent visible when only a child is permitted", () => {
-    // Granting `offer:read` alone must not hide Products and take Offers with it.
-    const products = { to: "/products", items: [{ to: "/offers" }] }
+    // Granting collections alone must not hide Products and take Collections
+    // with it. (Offers would not do as the example: an offer is shown with its
+    // master product, so `/offers` asks for `products:view` as well.)
+    const products = { to: "/products", items: [{ to: "/collections" }] }
 
-    expect(isNavItemVisible(products, allow("offer:read"))).toBe(true)
+    expect(isNavItemVisible(products, allow("product_collections:view"))).toBe(
+      true
+    )
     expect(isNavItemVisible(products, allowNone)).toBe(false)
   })
 
@@ -78,22 +82,29 @@ describe("nav permissions", () => {
 
   describe("consumer registration", () => {
     beforeEach(() => {
-      registerNavPermissions({ "/payout-requests": "payout_request:read" })
+      registerNavPermissions({ "/payout-requests": "payout_requests:view" })
     })
 
     it("accepts paths this package cannot know about", () => {
       // A marketplace's own screens arrive through the menu-item system and
       // their paths are not knowable here.
-      expect(permissionForPath("/payout-requests")).toBe("payout_request:read")
+      expect(permissionForPath("/payout-requests")).toBe("payout_requests:view")
       expect(
-        isNavItemVisible({ to: "/payout-requests" }, allow("payout_request:read"))
+        isNavItemVisible({ to: "/payout-requests" }, allow("payout_requests:view"))
       ).toBe(true)
       expect(isNavItemVisible({ to: "/payout-requests" }, allowNone)).toBe(false)
     })
 
+    it("refuses the old resource:operation form at registration", () => {
+      // It would otherwise hide and refuse the path for every operator.
+      expect(() =>
+        registerNavPermissions({ "/payout-requests": "payout_request:read" })
+      ).toThrow(/key:right/)
+    })
+
     it("lets a consumer override a default", () => {
-      registerNavPermissions({ "/payouts": "payout_request:read" })
-      expect(getNavPermissions()["/payouts"]).toBe("payout_request:read")
+      registerNavPermissions({ "/payouts": "payout_requests:view" })
+      expect(getNavPermissions()["/payouts"]).toBe("payout_requests:view")
     })
   })
 
@@ -135,8 +146,65 @@ describe("nav permissions", () => {
     it("hides a settings entry the operator cannot reach", () => {
       expect(isNavItemVisible({ to: "/settings/users" }, allowNone)).toBe(false)
       expect(
-        isNavItemVisible({ to: "/settings/users" }, allow("user:read"))
+        isNavItemVisible({ to: "/settings/users" }, allow("users:view"))
       ).toBe(true)
     })
+  })
+})
+
+/**
+ * The sidebar filter composed: a given operator, holding a given grant list,
+ * is shown a specific sidebar.
+ */
+describe("what the sidebar actually shows", () => {
+  const SIDEBAR = [
+    { to: "/orders" },
+    { to: "/products", items: [{ to: "/offers" }, { to: "/collections" }] },
+    { to: "/customers", items: [{ to: "/customer-groups" }] },
+    // Not /payouts: a case above re-registers it, and this module keeps state.
+    { to: "/price-lists" },
+    { to: "/settings/users" },
+    { to: "/settings/profile" },
+  ]
+
+  const render = (...granted: string[]) =>
+    SIDEBAR.filter((item) => isNavItemVisible(item, allow(...granted))).map(
+      (item) => item.to
+    )
+
+  it("shows a super admin everything", () => {
+    expect(
+      render(
+        "orders:view",
+        "products:view",
+        "offers:view",
+        "product_collections:view",
+        "customers:view",
+        "customer_groups:view",
+        "price_lists:view",
+        "users:view"
+      )
+    ).toEqual(SIDEBAR.map((i) => i.to))
+  })
+
+  it("shows an onboarding operator almost nothing", () => {
+    expect(render("store:view", "notifications:view", "sellers:view")).toEqual([
+      "/settings/profile",
+    ])
+  })
+
+  it("keeps a parent alive for the sake of one child", () => {
+    expect(render("product_collections:view")).toEqual([
+      "/products",
+      "/settings/profile",
+    ])
+  })
+
+  it("does not let /customers leak /customer-groups", () => {
+    expect(render("customers:view")).toEqual(["/customers", "/settings/profile"])
+  })
+
+  it("never hides the operator's own account, even with no permissions at all", () => {
+    expect(render()).toEqual(["/settings/profile"])
   })
 })

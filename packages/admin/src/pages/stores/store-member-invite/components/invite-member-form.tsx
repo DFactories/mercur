@@ -1,3 +1,4 @@
+import { usePermissions } from "@mercurjs/dashboard-shared";
 import { zodResolver } from "@hookform/resolvers/zod";
 import i18n from "i18next";
 import { Button, Input, Select, Text, toast } from "@medusajs/ui";
@@ -77,17 +78,24 @@ export const InviteMemberForm = () => {
 
   const phoneValue = form.watch("phone");
 
+  const { can } = usePermissions();
+  const canViewMembers = can("members");
+
   // Look up an existing member by phone so the operator can add them directly
   // instead of sending a fresh invite.
   const { members } = useMembers(
     { q: phoneValue || undefined, limit: 10 },
-    { placeholderData: (prev: any) => prev },
+    { placeholderData: (prev: any) => prev, enabled: canViewMembers },
   );
 
-  const { seller_members: currentMembers } = useSellerMembers(id!, {
-    limit: 100,
-    offset: 0,
-  });
+  const { seller_members: currentMembers } = useSellerMembers(
+    id!,
+    {
+      limit: 100,
+      offset: 0,
+    },
+    { enabled: canViewMembers },
+  );
 
   const existingMemberIds = useMemo(() => {
     const ids = new Set<string>();

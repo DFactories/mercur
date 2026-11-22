@@ -23,16 +23,21 @@ const usersQueryKeys = {
 }
 
 /**
- * Shared by `useMe` and the router's session check so both fill one cache
- * entry. A 401 is not retried: a missing session does not come back on a
- * second try, and the retry only doubled the console error and held the
+ * Shared by `useMe`, the router's session check and route loaders, so all of
+ * them fill one cache entry and every entry under the `me` key carries
+ * `permissions`. A 401 is not retried: a missing session does not come back on
+ * a second try, and the retry only doubled the console error and held the
  * redirect to /login for a second.
  */
 export const meQueryOptions = (
   query?: Omit<InferClientInput<typeof sdk.admin.users.me.query>, "$id">
 ) =>
   queryOptions({
-    queryFn: () => sdk.admin.users.me.query({ ...query }),
+    queryFn: () =>
+      sdk.admin.users.me.query({
+        ...query,
+        fields: [query?.fields, "+permissions"].filter(Boolean).join(","),
+      }),
     queryKey: usersQueryKeys.me(),
     retry: (failureCount, error) =>
       !(isClientError(error) && error.status === 401) && failureCount < 1,
@@ -121,6 +126,24 @@ export const useCreateUser = (
     mutationFn: (payload) => sdk.admin.users.mutate(payload),
     onSuccess: (data, variables, context) => {
       queryClient.invalidateQueries({ queryKey: usersQueryKeys.lists() })
+
+      options?.onSuccess?.(data, variables, context)
+    },
+    ...options,
+  })
+}
+
+export const useUpdateMe = (
+  options?: UseMutationOptions<
+    InferClientOutput<typeof sdk.admin.users.me.mutate>,
+    ClientError,
+    InferClientInput<typeof sdk.admin.users.me.mutate>
+  >
+) => {
+  return useMutation({
+    mutationFn: (payload) => sdk.admin.users.me.mutate(payload),
+    onSuccess: (data, variables, context) => {
+      queryClient.invalidateQueries({ queryKey: usersQueryKeys.all })
 
       options?.onSuccess?.(data, variables, context)
     },

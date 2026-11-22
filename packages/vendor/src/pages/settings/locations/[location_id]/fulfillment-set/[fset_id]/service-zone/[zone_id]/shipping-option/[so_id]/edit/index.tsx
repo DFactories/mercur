@@ -2,6 +2,7 @@ import { Heading } from "@medusajs/ui"
 import { useTranslation } from "react-i18next"
 import { useParams } from "react-router-dom"
 
+import { SectionNoAccess, isForbidden, useCan } from "@mercurjs/dashboard-shared"
 import { RouteDrawer } from "@components/modals"
 import { useShippingOption } from "@hooks/api/shipping-options"
 import { EditShippingOptionForm } from "./_components/edit-shipping-option-form"
@@ -12,6 +13,8 @@ const LocationServiceZoneShippingOptionEdit = () => {
 
   const { location_id, so_id } = useParams()
 
+  const canViewShippingOptions = useCan("shipping_options")
+
   // Retrieved by id. Picking it out of the list read only the list's first
   // page (20 rows), so an option past it — easy once per-cart freight options
   // accumulate — opened as "not found". The route answers 404 itself.
@@ -19,11 +22,15 @@ const LocationServiceZoneShippingOptionEdit = () => {
     shipping_option: shippingOption,
     isError,
     error,
-  } = useShippingOption(so_id!, {
-    fields: "+service_zone.fulfillment_set.type",
-  })
+  } = useShippingOption(
+    so_id!,
+    { fields: "+service_zone.fulfillment_set.type" },
+    { enabled: canViewShippingOptions }
+  )
 
-  if (isError) {
+  const isNoAccess = !canViewShippingOptions || isForbidden(error)
+
+  if (isError && !isNoAccess) {
     throw error
   }
 
@@ -42,6 +49,7 @@ const LocationServiceZoneShippingOptionEdit = () => {
           </Heading>
         </RouteDrawer.Title>
       </RouteDrawer.Header>
+      {isNoAccess && <SectionNoAccess />}
       {shippingOption && (
         <EditShippingOptionForm
           shippingOption={shippingOption}

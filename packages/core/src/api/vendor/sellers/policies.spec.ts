@@ -1,30 +1,27 @@
 import { describe, expect, it } from "vitest"
 
+import { PermissionRequirement } from "@mercurjs/types"
+
+import { getPermission } from "../../../permissions"
+import { REQUIRED_PERMISSION } from "../../utils/permissions-middleware"
 import { vendorSellersMiddlewares } from "./middlewares"
 
 /**
- * Every write to a seller account must declare an RBAC policy.
+ * Every write to a seller account must declare a permission.
  *
- * Role enforcement on vendor routes is not done by a guard in the handler — it
- * is declared as `policies` on the middleware entry, and Medusa's router wraps
- * the route with a permission check when the `rbac` feature flag is on (it is:
- * `with-mercur.ts` sets `rbac: true`, as does mp's `medusa-config.ts`). The
- * policies themselves are registered by file-system discovery of
- * `src/policies/`, not by an import, so `sellerPolicies` being referenced
- * nowhere is expected and not a sign that it is dead.
- *
- * The weakness of a declarative guard is that omitting it fails OPEN and looks
- * like nothing. That is exactly what happened: `POST /vendor/sellers/:id`
- * declared `update seller` and `POST /vendor/sellers/me` declared nothing,
- * while both take `VendorUpdateSeller` and both run `updateSellersWorkflow`
- * against the caller's own store. Any member of any role could make the
- * identical change by choosing the other URL — including editing
- * `closed_from` / `closed_to`, which hides the whole catalogue from the
- * storefront.
+ * A route is guarded by a `requirePermission` middleware on its entry. The
+ * weakness of a declarative guard is that omitting it fails OPEN and looks
+ * like nothing. That is exactly what happened once: `POST /vendor/sellers/:id`
+ * was guarded and `POST /vendor/sellers/me` declared nothing, while both take
+ * `VendorUpdateSeller` and both run `updateSellersWorkflow` against the
+ * caller's own store. Any member of any role could make the identical change
+ * by choosing the other URL — including editing `closed_from` / `closed_to`,
+ * which hides the whole catalogue from the storefront.
  *
  * So this asserts the class, not the instance: a new write route under
- * `/vendor/sellers` that forgets its policy fails here rather than in
- * production.
+ * `/vendor/sellers` that forgets its permission fails here rather than in
+ * production. (`api/__tests__/route-permissions.unit.spec.ts` asserts the same
+ * across the whole vendor API, from the route files.)
  */
 
 /**
@@ -38,11 +35,30 @@ import { vendorSellersMiddlewares } from "./middlewares"
  */
 const BOOTSTRAP_MATCHERS = ["/vendor/sellers", "/vendor/sellers/select"]
 
+const requirementsOf = (route: (typeof vendorSellersMiddlewares)[number]) =>
+  (route.middlewares ?? [])
+    .map(
+      (middleware) =>
+        (middleware as unknown as Record<symbol, PermissionRequirement | undefined>)[
+          REQUIRED_PERMISSION
+        ]
+    )
+    .filter((requirement): requirement is PermissionRequirement => !!requirement)
+    .map(({ key, right }) => `${key}:${right}`)
+
 const writeRoutes = vendorSellersMiddlewares.filter((route) => {
   const methods = (route.method ?? []) as string[]
   const mutates = methods.some((m) => m !== "GET")
   return mutates && !BOOTSTRAP_MATCHERS.includes(route.matcher as string)
 })
+
+const permissionsFor = (matcher: string) =>
+  writeRoutes
+    .filter(
+      (r) => r.matcher === matcher && ((r.method ?? []) as string[]).includes("POST")
+    )
+    .flatMap(requirementsOf)
+    .sort()
 
 describe("vendor seller write routes", () => {
   it("has write routes to check", () => {
@@ -56,28 +72,34 @@ describe("vendor seller write routes", () => {
       name: `${(route.method as string[]).join("/")} ${route.matcher}`,
       route,
     }))
-  )("$name declares a policy", ({ route }) => {
-    expect(route.policies ?? []).not.toHaveLength(0)
+  )("$name declares a permission", ({ route }) => {
+    expect(requirementsOf(route)).not.toHaveLength(0)
   })
 
   it("guards /vendor/sellers/me exactly like its /vendor/sellers/:id twin", () => {
     // The regression itself: same body, same workflow, same seller — so the
-    // same policy, or the guarded one is merely the route nobody calls.
-    const policiesFor = (matcher: string) =>
-      writeRoutes
-        .filter(
-          (r) =>
-            r.matcher === matcher &&
-            ((r.method ?? []) as string[]).includes("POST")
-        )
-        .flatMap((r) => (r.policies ?? []) as { resource: string; operation: string }[])
-        .map((p) => `${p.resource}:${p.operation}`)
-        .sort()
+    // same permission, or the guarded one is merely the route nobody calls.
+    const byId = permissionsFor("/vendor/sellers/:id")
 
-    const me = policiesFor("/vendor/sellers/me")
-    const byId = policiesFor("/vendor/sellers/:id")
+    expect(byId).toEqual(["store:edit"])
+    expect(permissionsFor("/vendor/sellers/me")).toEqual(byId)
+  })
 
-    expect(byId).not.toHaveLength(0)
-    expect(me).toEqual(byId)
+  it("guards the bank details with their own permission, not the profile's", () => {
+    // Sharing `store:edit` made "can type a postal code" and "can change where
+    // the money goes" the same grant, so no role could hold one without the
+    // other. That is what kept the assisted-onboarding operator from existing.
+    expect(permissionsFor("/vendor/sellers/:id/payment-details")).toEqual([
+      "seller_payment_details:edit",
+    ])
+  })
+
+  it("defines that permission, on both surfaces", () => {
+    // A requirement on a key nobody defined is refused for every role, the
+    // owner included: the resolver only grants what the catalog holds.
+    const definition = getPermission("seller_payment_details")
+
+    expect(definition?.surface).toEqual(["admin", "vendor"])
+    expect(definition?.rights).toEqual(["view", "edit"])
   })
 })

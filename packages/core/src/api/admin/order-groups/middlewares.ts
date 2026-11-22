@@ -1,5 +1,4 @@
-import { PolicyResource } from "../../utils/policy-resources"
-import { PolicyOperation } from "@medusajs/framework/utils"
+import { requireAnyPermission } from "../../utils"
 import {
   validateAndTransformQuery,
 } from "@medusajs/framework"
@@ -12,38 +11,35 @@ import {
   AdminGetOrderGroupsParams,
 } from "./validators"
 
+// The admin orders list is a list of order groups, so orders:view is enough
+// to read them.
+const canViewOrderGroups = requireAnyPermission([
+  { key: "orders", right: "view" },
+  { key: "order_groups", right: "view" },
+])
+
 export const adminOrderGroupsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["GET"],
     matcher: "/admin/order-groups",
     middlewares: [
+      canViewOrderGroups,
       validateAndTransformQuery(
         AdminGetOrderGroupsParams,
         adminOrderGroupQueryConfig.list
       ),
       applyOrderGroupSellerFilter,
     ],
-    policies: [
-      {
-        resource: PolicyResource.order_group,
-        operation: PolicyOperation.read,
-      },
-    ],
   },
   {
     method: ["GET"],
     matcher: "/admin/order-groups/:id",
     middlewares: [
+      canViewOrderGroups,
       validateAndTransformQuery(
         AdminGetOrderGroupParams,
         adminOrderGroupQueryConfig.retrieve
       ),
-    ],
-    policies: [
-      {
-        resource: PolicyResource.order_group,
-        operation: PolicyOperation.read,
-      },
     ],
   },
 ]

@@ -2,7 +2,7 @@ import { PencilSquare } from "@medusajs/icons"
 import { Button, Container, Heading } from "@medusajs/ui"
 import { keepPreviousData } from "@tanstack/react-query"
 import { createColumnHelper, type ColumnDef } from "@tanstack/react-table"
-import { useExtendableTable, useLinkQuery } from "@mercurjs/dashboard-shared"
+import { useExtendableTable, useLinkQuery, mergeListFilters } from "@mercurjs/dashboard-shared"
 import { ReactNode, useMemo, Children } from "react"
 import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
@@ -30,7 +30,7 @@ export const CustomerListCreateButton = () => {
   const { t } = useTranslation()
 
   return (
-    <PermissionGuard resource="customer" operation="create">
+    <PermissionGuard permission="customers:edit">
       <Link to="/customers/create" data-testid="customer-list-create-link">
         <Button size="small" variant="secondary" data-testid="customer-list-create-button">
           {t("actions.create")}
@@ -88,7 +88,7 @@ export const CustomerListDataTable = () => {
   const baseFilters = useCustomerTableFilters()
   const { columns, filters: extFilters } = useColumns()
   const filters = useMemo(
-    () => [...baseFilters, ...(extFilters as typeof baseFilters)],
+    () => mergeListFilters(baseFilters, extFilters),
     [baseFilters, extFilters]
   )
 
@@ -164,6 +164,7 @@ const CustomerActions = ({
               icon: <PencilSquare />,
               label: t("actions.edit"),
               to: `/customers/${customer.id}/edit`,
+              permission: "customers:edit",
             },
           ],
         },

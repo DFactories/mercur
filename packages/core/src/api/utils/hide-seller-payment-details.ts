@@ -1,11 +1,11 @@
-import { hasPermission } from "@medusajs/framework"
 import {
   AuthenticatedMedusaRequest,
   MedusaNextFunction,
   MedusaResponse,
   MiddlewareRoute,
 } from "@medusajs/framework/http"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+
+import { satisfiesRight } from "../../permissions"
 
 /**
  * Keep a producer's bank details out of a response the caller may not read.
@@ -28,16 +28,9 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
  * This drops the field from `req.queryConfig.fields` rather than scrubbing the
  * response, so the value is never read out of the database at all.
  *
- * On the vendor side the roles it asks about are the SELLER roles:
- * `ensureSellerMiddleware` puts the member's effective role in
- * `app_metadata.roles`, mapping an owner to Seller Administration, so an owner
- * is never filtered out of their own bank details.
- *
- * Not done with the platform's own `RBACFieldFilter`: that is gated behind the
- * `rbac_filter_fields` feature flag, which a consumer sets globally, and it
- * would then start filtering relations on every route with an `entity` in its
- * query config. A change that wide is a deployment's decision, not this
- * package's.
+ * The question is `seller_payment_details:view` on the permissions the
+ * resolver gave the request. An owner holds every permission, so an owner is
+ * never filtered out of their own bank details.
  */
 const FIELD = "payment_details"
 
@@ -54,46 +47,23 @@ const isPaymentDetailField = (field: string): boolean =>
     .split(".")
     .some((segment) => segment.replace(/^\*/, "") === FIELD)
 
-export const rbacEnabled = (req: AuthenticatedMedusaRequest): boolean => {
-  try {
-    const router = req.scope.resolve<{
-      isFeatureEnabled: (key: string) => boolean
-    }>(ContainerRegistrationKeys.FEATURE_FLAG_ROUTER)
-    return router.isFeatureEnabled("rbac")
-  } catch {
-    return false
-  }
-}
-
 export const hideSellerPaymentDetails = async (
   req: AuthenticatedMedusaRequest,
   _res: MedusaResponse,
   next: MedusaNextFunction
 ) => {
   const fields = req.queryConfig?.fields
-  if (!fields?.length || !rbacEnabled(req)) {
+  if (!fields?.length) {
     return next()
   }
 
-  const roles = (req.auth_context?.app_metadata?.roles ?? []) as string[]
-
-  // `hasPermission` answers true for an empty role list — it reads that as
-  // "rbac is not in play". Here it would mean the opposite, so ask only when
-  // there is something to ask about.
-  if (roles.length) {
-    try {
-      const allowed = await hasPermission({
-        roles,
-        actions: [{ resource: "seller_payment_details", operation: "read" }],
-        container: req.scope,
-      })
-
-      if (allowed) {
-        return next()
-      }
-    } catch (error) {
-      return next(error as Error)
-    }
+  // Fails closed: a request whose permissions were never resolved (a route
+  // reached before a store is selected) holds nothing.
+  if (
+    req.permissions_enforced &&
+    satisfiesRight(req.permissions?.seller_payment_details, "view")
+  ) {
+    return next()
   }
 
   req.queryConfig.fields = fields.filter((field) => !isPaymentDetailField(field))

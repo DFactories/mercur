@@ -1,16 +1,12 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
-import {
-  ContainerRegistrationKeys,
-  Modules,
-} from "@medusajs/framework/utils"
-import jwt from "jsonwebtoken"
 
 import {
   adminHeaders,
   createAdminUser,
 } from "../../../helpers/create-admin-user"
 import { createSellerUser } from "../../../helpers/create-seller-user"
+import { createRestrictedAdmin } from "../../../helpers/create-restricted-admin"
 
 jest.setTimeout(120000)
 
@@ -34,54 +30,10 @@ medusaIntegrationTestRunner({
       let appContainer: MedusaContainer
       let sellerId: string
 
-      /** An admin whose role grants exactly `keys`, with a matching token. */
-      const restrictedAdmin = async (email: string, keys: string[]) => {
-        const userModule: any = appContainer.resolve(Modules.USER)
-        const rbac: any = appContainer.resolve("rbac")
-
-        const user = await userModule.createUsers({
-          email,
-          first_name: "Restricted",
-          last_name: "Admin",
-        })
-
-        const role = await rbac.createRbacRoles({ name: `Role ${email}` })
-
-        // Looked up, never created: `syncRegisteredPolicies` mirrors every
-        // `definePolicies` entry into the table on boot, so a policy invented
-        // here would be a second row with the same key and would prove
-        // nothing about the real one.
-        const policies = await rbac.listRbacPolicies({})
-        for (const key of keys) {
-          const [resource, operation] = key.split(":")
-          const policy = policies.find(
-            (p: { resource: string; operation: string }) =>
-              p.resource === resource && p.operation === operation
-          )
-          expect(policy).toBeDefined()
-          await rbac.createRbacRolePolicies({
-            role_id: role.id,
-            policy_id: policy.id,
-          })
-        }
-
-        const config = appContainer.resolve(
-          ContainerRegistrationKeys.CONFIG_MODULE
-        )
-        const { jwtSecret, jwtOptions } = config.projectConfig.http
-        const token = jwt.sign(
-          {
-            actor_id: user.id,
-            actor_type: "user",
-            auth_identity_id: `test_ai_${user.id}`,
-            app_metadata: { roles: [role.id] },
-          },
-          jwtSecret as string,
-          { expiresIn: "1d", ...(jwtOptions ?? {}) }
-        )
-
-        return { headers: { authorization: `Bearer ${token}` } }
-      }
+      const restrictedAdmin = (
+        email: string,
+        grant: Record<string, "view" | "edit" | "manage">
+      ) => createRestrictedAdmin(appContainer, email, grant)
 
       beforeEach(async () => {
         appContainer = getContainer()
@@ -112,9 +64,7 @@ medusaIntegrationTestRunner({
       })
 
       it("withholds them from a role that only holds seller:read", async () => {
-        const operator = await restrictedAdmin("operator@test.com", [
-          "seller:read",
-        ])
+        const operator = await restrictedAdmin("operator@test.com", { sellers: "view" })
 
         const res = await api.get(`/admin/sellers/${sellerId}`, operator)
 
@@ -124,9 +74,7 @@ medusaIntegrationTestRunner({
       })
 
       it("withholds them from the list as well as the detail route", async () => {
-        const operator = await restrictedAdmin("lister@test.com", [
-          "seller:read",
-        ])
+        const operator = await restrictedAdmin("lister@test.com", { sellers: "view" })
 
         const res = await api.get("/admin/sellers", operator)
 
@@ -140,9 +88,7 @@ medusaIntegrationTestRunner({
       it("withholds them when they are asked for by name", async () => {
         // `+payment_details` is merged into the query config, so filtering the
         // defaults alone would leave the field one query parameter away.
-        const operator = await restrictedAdmin("asker@test.com", [
-          "seller:read",
-        ])
+        const operator = await restrictedAdmin("asker@test.com", { sellers: "view" })
 
         const res = await api.get(
           `/admin/sellers/${sellerId}?fields=%2Bpayment_details.iban`,
@@ -154,10 +100,7 @@ medusaIntegrationTestRunner({
       })
 
       it("gives them to a role that holds seller_payment_details:read", async () => {
-        const finance = await restrictedAdmin("finance@test.com", [
-          "seller:read",
-          "seller_payment_details:read",
-        ])
+        const finance = await restrictedAdmin("finance@test.com", { sellers: "view", seller_payment_details: "view" })
 
         const res = await api.get(`/admin/sellers/${sellerId}`, finance)
 

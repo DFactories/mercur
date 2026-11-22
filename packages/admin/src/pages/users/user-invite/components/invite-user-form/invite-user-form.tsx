@@ -22,7 +22,6 @@ import { Trans, useTranslation } from "react-i18next";
 import * as zod from "zod";
 import { ActionMenu } from "../../../../../components/common/action-menu/index.ts";
 import { Form } from "../../../../../components/common/form/index.ts";
-import { ListSummary } from "../../../../../components/common/list-summary/index.ts";
 import { RouteFocusModal } from "../../../../../components/modals/index.ts";
 import { _DataTable } from "../../../../../components/table/data-table/index.ts";
 import { KeyboundForm } from "../../../../../components/utilities/keybound-form/keybound-form.tsx";
@@ -36,8 +35,6 @@ import { useAssignableRoles } from "../../../../../hooks/api/rbac-roles.ts";
 import { useUserInviteTableQuery } from "../../../../../hooks/table/query/use-user-invite-table-query.tsx";
 import { useDataTable } from "../../../../../hooks/use-data-table.tsx";
 import { isFetchError } from "../../../../../lib/is-fetch-error.ts";
-import { useFeatureFlag } from "../../../../../providers/feature-flag-provider/index.tsx";
-import { usePermissions } from "@mercurjs/dashboard-shared";
 
 /**
  * A role is REQUIRED, and that is the whole point of this change.
@@ -69,11 +66,6 @@ const INVITE_URL = `${window.location.origin}${getBaseUrl()}/invite?token=`;
 
 export const InviteUserForm = () => {
   const { t } = useTranslation();
-  const isRbacEnabled = useFeatureFlag("rbac");
-  const { hasPermission } = usePermissions();
-  const canReadRbacRoles = hasPermission("rbac_role:read");
-  const showRbacRolesField = isRbacEnabled && canReadRbacRoles;
-
   const form = useForm<zod.infer<typeof InviteUserSchema>>({
     defaultValues: {
       email: "",
@@ -82,28 +74,9 @@ export const InviteUserForm = () => {
     resolver: zodResolver(InviteUserSchema),
   });
 
-  const inviteFields = useMemo(() => {
-    if (!showRbacRolesField) {
-      return undefined;
-    }
-
-    return [
-      "id",
-      "email",
-      "accepted",
-      "token",
-      "expires_at",
-      "created_at",
-      "updated_at",
-      "rbac_roles.id",
-      "rbac_roles.name",
-    ].join(",");
-  }, [showRbacRolesField]);
-
   const { raw, searchParams } = useUserInviteTableQuery({
     prefix: PREFIX,
     pageSize: PAGE_SIZE,
-    fields: inviteFields,
   });
 
   const {
@@ -114,7 +87,7 @@ export const InviteUserForm = () => {
     error,
   } = useInvites(searchParams);
 
-  const columns = useColumns({ isRbacEnabled: showRbacRolesField });
+  const columns = useColumns();
 
   const { table } = useDataTable({
     data: invites ?? [],
@@ -334,6 +307,7 @@ const InviteActions = ({ invite }: { invite: HttpTypes.AdminInvite }) => {
           actions: [
             {
               icon: <ArrowPath />,
+              permission: "users:edit",
               label: t("users.resendInvite"),
               onClick: handleResend,
             },
@@ -352,6 +326,7 @@ const InviteActions = ({ invite }: { invite: HttpTypes.AdminInvite }) => {
           actions: [
             {
               icon: <Trash />,
+              permission: "users:manage",
               label: t("actions.delete"),
               onClick: handleDelete,
             },
@@ -365,7 +340,7 @@ const InviteActions = ({ invite }: { invite: HttpTypes.AdminInvite }) => {
 
 const columnHelper = createColumnHelper<HttpTypes.AdminInvite>();
 
-const useColumns = ({ isRbacEnabled }: { isRbacEnabled: boolean }) => {
+const useColumns = () => {
   const { t } = useTranslation();
 
   return useMemo(
@@ -376,32 +351,6 @@ const useColumns = ({ isRbacEnabled }: { isRbacEnabled: boolean }) => {
           return getValue();
         },
       }),
-      ...(isRbacEnabled
-        ? [
-            columnHelper.display({
-              id: "roles",
-              header: t("roles.domain"),
-              cell: ({ row }) => {
-                const roleNames =
-                  row.original.rbac_roles?.map((role) => role.name) ?? [];
-
-                if (!roleNames.length) {
-                  return (
-                    <Text size="small" className="text-ui-fg-subtle">
-                      -
-                    </Text>
-                  );
-                }
-
-                return (
-                  <div className="flex items-center">
-                    <ListSummary inline n={1} list={roleNames} />
-                  </div>
-                );
-              },
-            }),
-          ]
-        : []),
       columnHelper.accessor("accepted", {
         header: t("fields.status"),
         cell: ({ getValue, row }) => {
@@ -476,6 +425,6 @@ const useColumns = ({ isRbacEnabled }: { isRbacEnabled: boolean }) => {
         cell: ({ row }) => <InviteActions invite={row.original} />,
       }),
     ],
-    [t, isRbacEnabled],
+    [t],
   );
 };

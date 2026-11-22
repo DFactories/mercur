@@ -13,7 +13,7 @@ import {
   RowSelectionState,
   type ColumnDef,
 } from "@tanstack/react-table";
-import { useExtendableTable } from "@mercurjs/dashboard-shared";
+import { useExtendableTable, mergeListFilters } from "@mercurjs/dashboard-shared";
 import { ReactNode, useMemo, useState, Children } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, Outlet, useLoaderData, useNavigate } from "react-router-dom";
@@ -53,7 +53,7 @@ export const ProductListCreateButton = () => {
   const { t } = useTranslation();
 
   return (
-    <PermissionGuard resource="product" operation="create">
+    <PermissionGuard permission="products:edit">
       <Button
         size="small"
         variant="secondary"
@@ -130,7 +130,7 @@ export const ProductListDataTable = () => {
   const baseFilters = useProductTableFilters();
   const { columns, filters: extFilters } = useColumns();
   const filters = useMemo(
-    () => [...baseFilters, ...(extFilters as typeof baseFilters)],
+    () => mergeListFilters(baseFilters, extFilters),
     [baseFilters, extFilters],
   );
 
@@ -187,6 +187,7 @@ export const ProductListDataTable = () => {
               );
             },
             label: t("products.bulkEdit.action"),
+            permission: "products:edit",
             shortcut: "e",
           },
           {
@@ -228,6 +229,7 @@ export const ProductListDataTable = () => {
               );
             },
             label: t("actions.delete"),
+            permission: "products:manage",
             shortcut: "d",
           },
         ]}
@@ -299,6 +301,7 @@ const ProductActions = ({ product }: { product: ProductDTO }) => {
               icon: <PencilSquare />,
               label: t("actions.edit"),
               to: `/products/${product.id}/edit`,
+              permission: "products:edit",
             },
           ],
         },
@@ -308,6 +311,7 @@ const ProductActions = ({ product }: { product: ProductDTO }) => {
               icon: <Trash />,
               label: t("actions.delete"),
               onClick: handleDelete,
+              permission: "products:manage",
             },
           ],
         },

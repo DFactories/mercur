@@ -21,18 +21,26 @@ export const membersQueryKeys = {
   me: () => [MEMBERS_QUERY_KEY, "me"],
 };
 
+// Rides along on every `me` fetch so the panel gets the actor's rights in the
+// same request instead of a follow-up one.
+const withPermissionsField = (fields: unknown) =>
+  [typeof fields === "string" ? fields : undefined, "+permissions"]
+    .filter(Boolean)
+    .join(",");
+
 /**
  * Shared by `useMe` and the router's session check so both fill one cache
- * entry. A 401 is not retried: a missing session does not come back on a
- * second try, and the retry only doubled the console error and held the
- * redirect to /login for a second.
+ * entry, `permissions` included. A 401 is not retried: a missing session does
+ * not come back on a second try, and the retry only doubled the console error
+ * and held the redirect to /login for a second.
  */
 export const meQueryOptions = (query?: Record<string, unknown>) =>
   queryOptions({
     queryFn: () =>
-      sdk.vendor.members.me.query(
-        query as Parameters<typeof sdk.vendor.members.me.query>[0],
-      ),
+      sdk.vendor.members.me.query({
+        ...query,
+        fields: withPermissionsField(query?.fields),
+      } as Parameters<typeof sdk.vendor.members.me.query>[0]),
     queryKey: query ? [...membersQueryKeys.me(), query] : membersQueryKeys.me(),
     retry: (failureCount, error) =>
       !(isClientError(error) && error.status === 401) && failureCount < 1,
@@ -80,7 +88,10 @@ export const useUpdateMe = (
 export const useSellerMembers = (
   sellerId: string,
   query?: Record<string, any>,
-  options?: UseQueryOptions<any, ClientError>,
+  options?: Omit<
+    UseQueryOptions<any, ClientError>,
+    "queryKey" | "queryFn"
+  >,
 ) => {
   const { data, ...rest } = useQuery({
     queryFn: () =>

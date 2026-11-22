@@ -1,7 +1,8 @@
 import { Outlet, useLocation } from "react-router-dom"
 
+import { usePermissions } from "@mercurjs/dashboard-shared"
+
 import { permissionForPath, routeAccess } from "../../../lib/nav-permissions"
-import { usePermissions } from "../../../providers/permissions-provider"
 import { NoAccess } from "../../utilities/no-access"
 
 /**
@@ -18,14 +19,9 @@ import { NoAccess } from "../../utilities/no-access"
  */
 export const RoutePermissionGuard = () => {
   const { pathname } = useLocation()
-  const { hasPermission, isLoading, isUnavailable } = usePermissions()
+  const { hasPermission, isLoading } = usePermissions()
 
-  const access = routeAccess({
-    pathname,
-    hasPermission,
-    isLoading,
-    isUnavailable,
-  })
+  const access = routeAccess({ pathname, hasPermission, isLoading })
 
   if (access === "pending") {
     // The layout around this has already painted; a spinner here would flash
@@ -34,7 +30,11 @@ export const RoutePermissionGuard = () => {
   }
 
   if (access === "deny") {
-    return <NoAccess permission={permissionForPath(pathname)} />
+    return (
+      <NoAccess
+        permission={[permissionForPath(pathname) ?? []].flat().join(", ")}
+      />
+    )
   }
 
   return <Outlet />

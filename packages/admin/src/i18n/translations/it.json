@@ -1430,7 +1430,7 @@
     "edit": {
       "email": {
         "title": "Modifica email",
-        "requestSuccess": "Email ordine aggiornata a {{email}}."
+        "requestSuccess": "Email aggiornata con successo."
       },
       "shippingAddress": {
         "title": "Modifica indirizzo di spedizione",
@@ -3368,16 +3368,6 @@
     },
     "fields": {
       "value": "Valore"
-    }
-  },
-  "notifications": {
-    "domain": "Notifiche",
-    "emptyState": {
-      "title": "Nessuna notifica",
-      "description": "Non hai notifiche al momento, ma una volta che ne avrai, saranno qui."
-    },
-    "accessibility": {
-      "description": "Le notifiche sulle attività di Mercur saranno elencate qui."
     }
   },
   "errors": {

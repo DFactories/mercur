@@ -1,5 +1,4 @@
-import { PolicyResource } from "../../utils/policy-resources"
-import { PolicyOperation } from "@medusajs/framework/utils"
+import { requirePermission } from "../../utils"
 import {
   AuthenticatedMedusaRequest,
   MedusaNextFunction,
@@ -188,8 +187,17 @@ const ensureVariantBelongsToProduct = async (
 export const vendorProductsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["GET"],
+    matcher: "/vendor/products/:id/preview",
+    middlewares: [
+      requirePermission("products", "view"),
+      ensureSellerCanAccess,
+    ],
+  },
+  {
+    method: ["GET"],
     matcher: "/vendor/products",
     middlewares: [
+      requirePermission("products", "view"),
       validateAndTransformQuery(
         VendorGetProductsParams,
         vendorProductQueryConfig.list
@@ -200,28 +208,17 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
       applyPendingChangeFilter,
       applyDigitInsensitiveSearch,
     ],
-    policies: [
-      {
-        resource: PolicyResource.product,
-        operation: PolicyOperation.read,
-      },
-    ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/products",
     middlewares: [
+      requirePermission("products", "edit"),
       validateAndTransformBody(VendorCreateProduct),
       validateAndTransformQuery(
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
-    ],
-    policies: [
-      {
-        resource: PolicyResource.product,
-        operation: PolicyOperation.create,
-      },
     ],
   },
 
@@ -229,23 +226,19 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     method: ["GET"],
     matcher: "/vendor/products/:id",
     middlewares: [
+      requirePermission("products", "view"),
       ensureSellerCanAccess,
       validateAndTransformQuery(
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
     ],
-    policies: [
-      {
-        resource: PolicyResource.product,
-        operation: PolicyOperation.read,
-      },
-    ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/products/:id",
     middlewares: [
+      requirePermission("products", "edit"),
       ensureSellerCanAccess,
       validateAndTransformBody(VendorUpdateProduct),
       validateAndTransformQuery(
@@ -253,22 +246,13 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
         vendorProductQueryConfig.retrieve
       ),
     ],
-    policies: [
-      {
-        resource: PolicyResource.product,
-        operation: PolicyOperation.update,
-      },
-    ],
   },
   {
     method: ["DELETE"],
     matcher: "/vendor/products/:id",
-    middlewares: [ensureSellerCanAccess],
-    policies: [
-      {
-        resource: PolicyResource.product,
-        operation: PolicyOperation.delete,
-      },
+    middlewares: [
+      requirePermission("products", "manage"),
+      ensureSellerCanAccess,
     ],
   },
 
@@ -276,31 +260,21 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/vendor/products/:id/cancel",
     middlewares: [
+      requirePermission("products", "edit"),
       ensureSellerCanAccess,
       validateAndTransformBody(VendorCancelProductChange),
-    ],
-    policies: [
-      {
-        resource: PolicyResource.product,
-        operation: PolicyOperation.update,
-      },
     ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/products/:id/submit",
     middlewares: [
+      requirePermission("products", "edit"),
       ensureSellerCanAccess,
       validateAndTransformQuery(
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
-    ],
-    policies: [
-      {
-        resource: PolicyResource.product,
-        operation: PolicyOperation.update,
-      },
     ],
   },
 
@@ -308,23 +282,19 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     method: ["GET"],
     matcher: "/vendor/products/:id/variants",
     middlewares: [
+      requirePermission("products", "view"),
       ensureSellerCanAccess,
       validateAndTransformQuery(
         VendorGetProductVariantsParams,
         vendorProductVariantQueryConfig.list
       ),
     ],
-    policies: [
-      {
-        resource: PolicyResource.product_variant,
-        operation: PolicyOperation.read,
-      },
-    ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/products/:id/variants",
     middlewares: [
+      requirePermission("products", "edit"),
       ensureSellerCanAccess,
       validateAndTransformBody(VendorAddProductVariant),
       validateAndTransformQuery(
@@ -332,35 +302,25 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
         vendorProductQueryConfig.retrieve
       ),
     ],
-    policies: [
-      {
-        resource: PolicyResource.product_variant,
-        operation: PolicyOperation.update,
-      },
-    ],
   },
 
   {
     method: ["GET"],
     matcher: "/vendor/products/:id/variants/:variant_id",
     middlewares: [
+      requirePermission("products", "view"),
       ensureSellerCanAccess,
       validateAndTransformQuery(
         VendorGetProductVariantParams,
         vendorProductVariantQueryConfig.retrieve
       ),
     ],
-    policies: [
-      {
-        resource: PolicyResource.product_variant,
-        operation: PolicyOperation.read,
-      },
-    ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/products/:id/variants/:variant_id",
     middlewares: [
+      requirePermission("products", "edit"),
       ensureSellerCanAccess,
       ensureVariantBelongsToProduct,
       validateAndTransformBody(VendorUpdateProductVariant),
@@ -369,22 +329,14 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
         vendorProductQueryConfig.retrieve
       ),
     ],
-    policies: [
-      {
-        resource: PolicyResource.product_variant,
-        operation: PolicyOperation.update,
-      },
-    ],
   },
   {
     method: ["DELETE"],
     matcher: "/vendor/products/:id/variants/:variant_id",
-    middlewares: [ensureSellerCanAccess, ensureVariantBelongsToProduct],
-    policies: [
-      {
-        resource: PolicyResource.product_variant,
-        operation: PolicyOperation.delete,
-      },
+    middlewares: [
+      requirePermission("products", "manage"),
+      ensureSellerCanAccess,
+      ensureVariantBelongsToProduct,
     ],
   },
 
@@ -392,18 +344,13 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/vendor/products/:id/attributes/batch",
     middlewares: [
+      requirePermission("products", "edit"),
       ensureSellerCanAccess,
       validateAndTransformBody(VendorBatchProductAttributes),
       validateAndTransformQuery(
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
-    ],
-    policies: [
-      {
-        resource: PolicyResource.product,
-        operation: PolicyOperation.update,
-      },
     ],
   },
 ]

@@ -1,4 +1,5 @@
 import {
+  MedusaRequest,
   MiddlewareRoute,
   authenticate,
 } from "@medusajs/framework"
@@ -15,6 +16,7 @@ import { vendorFulfillmentProvidersMiddlewares } from "./fulfillment-providers/m
 import { vendorFulfillmentSetsMiddlewares } from "./fulfillment-sets/middlewares"
 import { vendorInventoryItemsMiddlewares } from "./inventory-items/middlewares"
 import { vendorOffersMiddlewares } from "./offers/middlewares"
+import { vendorOfferConditionsMiddlewares } from "./offer-conditions/middlewares"
 import { vendorOrderEditsMiddlewares } from "./order-edits/middlewares"
 import { vendorOrdersMiddlewares } from "./orders/middlewares"
 import { vendorPaymentsMiddlewares } from "./payments/middlewares"
@@ -41,7 +43,17 @@ import { vendorShippingProfilesMiddlewares } from "./shipping-profiles/middlewar
 import { vendorStockLocationsMiddlewares } from "./stock-locations/middlewares"
 import { vendorStoresMiddlewares } from "./stores/middlewares"
 import { vendorUploadsMiddlewares } from "./uploads/middlewares"
-import { ensureSellerMiddleware, scanUnauthenticatedRoutes, unlessBaseUrl, vendorCorsMiddleware } from "../utils"
+import {
+  ensureSellerMiddleware,
+  requirePermission,
+  resolvePermissionsMiddleware,
+  resolvePluginUnauthenticatedRoutes,
+  restrictVendorFields,
+  scanUnauthenticatedRoutes,
+  unlessBaseUrl,
+  vendorCorsMiddleware,
+  VENDOR_SELLER_PRIVATE_FIELD_SEGMENTS,
+} from "../utils"
 import { vendorProductAttributesMiddlewares } from "./product-attributes/middlewares"
 import { vendorProductTagsMiddlewares } from "./product-tags/middlewares"
 
@@ -59,6 +71,11 @@ const unauthenticatedRoutes = [
 // belongs to a seller (onboarding). They authenticate through their own
 // matcher with `allowUnregistered: true`, so the catch-all must skip them.
 const sellerlessRoutes = [...unauthenticatedRoutes, /^\/vendor\/stores$/]
+
+const resolveSellerlessRoutes = async (req: MedusaRequest) => [
+  ...sellerlessRoutes,
+  ...(await resolvePluginUnauthenticatedRoutes(req)),
+]
 
 export const vendorMiddlewares: MiddlewareRoute[] = [
   {
@@ -92,17 +109,34 @@ export const vendorMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/*",
     middlewares: [
       vendorCorsMiddleware,
+      restrictVendorFields(VENDOR_SELLER_PRIVATE_FIELD_SEGMENTS),
       unlessBaseUrl(
-        sellerlessRoutes,
+        resolveSellerlessRoutes,
         authenticate("member", ["session", "bearer"], {
           allowUnregistered: false,
         })
       ),
       unlessBaseUrl(
-        sellerlessRoutes,
+        resolveSellerlessRoutes,
         ensureSellerMiddleware
       ),
+      unlessBaseUrl(
+        resolveSellerlessRoutes,
+        resolvePermissionsMiddleware("vendor")
+      ),
     ],
+  },
+  // Each member's own read state of the store's feed; the route has no
+  // middleware group of its own.
+  {
+    method: ["GET"],
+    matcher: "/vendor/notification-read-state",
+    middlewares: [requirePermission("notifications", "view")],
+  },
+  {
+    method: ["POST"],
+    matcher: "/vendor/notification-read-state",
+    middlewares: [requirePermission("notifications", "edit")],
   },
   ...vendorMembersMiddlewares,
   ...vendorCampaignsMiddlewares,
@@ -116,6 +150,7 @@ export const vendorMiddlewares: MiddlewareRoute[] = [
   ...vendorFulfillmentSetsMiddlewares,
   ...vendorInventoryItemsMiddlewares,
   ...vendorOffersMiddlewares,
+  ...vendorOfferConditionsMiddlewares,
   ...vendorOrderEditsMiddlewares,
   ...vendorOrdersMiddlewares,
   ...vendorPaymentsMiddlewares,

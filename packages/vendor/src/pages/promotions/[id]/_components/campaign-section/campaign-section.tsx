@@ -65,7 +65,7 @@ export const CampaignSection = ({
 
   const actions: Action[] = [
     {
-      permission: "promotion:update",
+      permission: "promotions:edit",
       label: t("actions.edit"),
       to: "add-to-campaign",
       icon: <PencilSquare />,
@@ -104,6 +104,7 @@ export const CampaignSection = ({
           action={{
             to: `/promotions/${id}/add-to-campaign`,
             label: t("promotions.campaignSection.addToCampaign"),
+            permission: "promotions:edit",
           }}
         />
       )}

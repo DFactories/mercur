@@ -1,16 +1,10 @@
-import { withRbacRoleFields } from "../../utils/rbac-role-fields"
-
-export enum Entities {
-  seller = "seller",
-  seller_member = "seller_member",
-  seller_payment_details = "seller_payment_details",
-}
 
 export const listVendorSellersQueryConfig = {
   get defaults() {
-    return withRbacRoleFields([
+    return ([
       "id",
       "seller.*",
+      "role_id",
     ])
   },
   defaultLimit: 50,
@@ -48,11 +42,11 @@ export const retrieveVendorSellerQueryConfig = {
 
 export const listVendorMembersQueryConfig = {
   get defaults() {
-    return withRbacRoleFields([
+    return ([
       "id",
       // `role_id` and `member_id` are the flat columns the team page actually
-      // reads. `query.graph` returns a relation's id only where it is asked for,
-      // and `rbac_role.*` is a different shape — so the store's own team table
+      // reads. `query.graph` returns a relation's id only where it is asked
+      // for, so without them the store's own team table
       // resolved `row.original.role_id` to `undefined` and rendered "-" in the
       // Role column for every teammate. An owner could not see who on their team
       // held which role, which is the one question that table exists to answer.
@@ -69,7 +63,7 @@ export const listVendorMembersQueryConfig = {
 
 export const retrieveVendorMemberQueryConfig = {
   get defaults() {
-    return withRbacRoleFields([
+    return ([
       "id",
       "member_id",
       "role_id",

@@ -1,166 +1,142 @@
 /**
- * Permission strings follow the pattern `{resource}:{operation}`, e.g.
- * `customer:read`, `product:create`, `order:*`.
+ * Permission strings follow `{key}:{right}`, e.g. `orders:view`,
+ * `products:edit`, `sellers.approval:edit`.
  *
- * The resource list mirrors the policies registered server-side — Medusa's own
- * catalog plus Mercur's (`packages/core/src/policies`). A name that is not
- * registered there is not a type error, it simply never matches a granted
- * policy, so the two are kept in sync by a test in `packages/admin`.
+ * Keys mirror the catalog declared server-side with `defineMercurPermissions`
+ * (`packages/core/src/permissions/definitions`). Rights nest:
+ * `manage` implies `edit`, `edit` implies `view`.
  */
 
-export type PermissionResource =
-    | "api_key"
-    | "campaign"
-    | "commission_line"
-    | "commission_rate"
-    | "commission_rule"
-    | "currency"
-    | "customer"
-    | "customer_address"
-    | "customer_group"
-    | "file"
-    | "fulfillment"
-    | "fulfillment_provider"
-    | "fulfillment_set"
-    | "inventory_item"
-    | "inventory_level"
-    | "invite"
-    | "member"
-    | "member_invite"
-    | "notification"
-    | "notification_setting"
-    | "offer"
-    | "offer_draft"
-    | "order"
-    | "order_change"
-    | "order_claim"
-    | "order_claim_item"
-    | "order_exchange"
-    | "order_group"
-    | "order_item"
-    | "payment"
-    | "payment_collection"
-    | "payment_method"
-    | "payment_session"
-    | "payout"
-    | "payout_account"
-    | "price"
-    | "price_list"
-    | "price_preference"
-    | "product"
-    | "product_attribute"
-    | "product_attribute_value"
-    | "product_category"
-    | "product_change"
-    | "product_collection"
-    | "product_option"
-    | "product_option_value"
-    | "product_tag"
-    | "product_type"
-    | "product_variant"
-    | "promotion"
-    | "rbac_policy"
-    | "rbac_role"
-    | "refund_reason"
-    | "region"
-    | "reservation_item"
-    | "return"
-    | "return_reason"
-    | "review"
-    | "sales_channel"
-    | "seller"
-    | "seller_member"
-    | "seller_payment_details"
-    | "service_zone"
-    | "shipping_option"
-    | "shipping_option_type"
-    | "shipping_profile"
-    | "shipping_template"
-    | "stock_location"
-    | "store"
-    | "store_locale"
-    | "tax_provider"
-    | "tax_rate"
-    | "tax_region"
-    | "translation"
-    | "translation_setting"
-    | "user"
-    | "workflow_execution"
-
-export type PermissionOperation = "read" | "create" | "update" | "delete" | "*"
-
-export type Permission = `${PermissionResource}:${PermissionOperation}`
-
-export interface UserPolicy {
-    permissions: Permission[]
+/**
+ * Registry of permission keys. Plugins add their own keys through declaration
+ * merging:
+ *
+ * @example
+ * declare module "@mercurjs/dashboard-sdk" {
+ *   interface PermissionKeys {
+ *     messaging: true
+ *   }
+ * }
+ */
+export interface PermissionKeys {
+    "sellers": true
+    "sellers.approval": true
+    "sellers.premium": true
+    "members": true
+    "members.invites": true
+    "roles": true
+    "roles.owner": true
+    "orders": true
+    "orders.refunds": true
+    "orders.returns": true
+    "orders.edits": true
+    "order_groups": true
+    "payments": true
+    "customers": true
+    "customer_groups": true
+    "products": true
+    "products.review": true
+    "product_changes": true
+    "product_categories": true
+    "product_collections": true
+    "product_types": true
+    "product_tags": true
+    "product_attributes": true
+    "offers": true
+    "inventory_items": true
+    "reservations": true
+    "stock_locations": true
+    "price_lists": true
+    "price_preferences": true
+    "promotions": true
+    "campaigns": true
+    "commission_rates": true
+    "commission_lines": true
+    "payouts": true
+    "payout_accounts": true
+    "shipping_profiles": true
+    "shipping_options": true
+    "fulfillment_sets": true
+    "regions": true
+    "tax_regions": true
+    "store": true
+    "sales_channels": true
+    "return_reasons": true
+    "refund_reasons": true
+    "users": true
+    "api_keys": true
+    "translations": true
+    "notifications": true
+    "workflow_executions": true
+    "reviews": true
+    // This fork's own (packages/core/src/permissions/definitions/marketplace.ts).
+    "offer_drafts": true
+    "shipping_templates": true
+    "notification_settings": true
+    "seller_payment_details": true
 }
 
-export interface PermissionRequirement {
-    permissions: Permission[]
-    /** If true, ALL permissions are required. Defaults to ANY. */
-    requireAll?: boolean
-    /** Optional label describing where the requirement came from. */
-    source?: string
+export type PermissionKey = Extract<keyof PermissionKeys, string>
+
+export type PermissionRight = "view" | "edit" | "manage"
+
+export type Permission = `${PermissionKey}:${PermissionRight}`
+
+/** Effective rights of the acting user, as returned by `fields=+permissions`. */
+export type PermissionMap = Partial<Record<string, PermissionRight>>
+
+export const PERMISSION_RIGHT_RANK: Record<PermissionRight, number> = {
+    view: 1,
+    edit: 2,
+    manage: 3,
 }
 
 export interface PermissionsContextValue {
-    policy: UserPolicy | null
+    /** `null` while no access-control module is enforcing permissions. */
+    permissions: PermissionMap | null
     isLoading: boolean
-    /** Whether RBAC is active. When `false`, every check resolves to `true`. */
-    isRbacEnabled: boolean
+    /** When `false`, every check resolves to `true`. */
+    isEnforced: boolean
     hasPermission: (permission: Permission) => boolean
     hasAnyPermission: (permissions: Permission[]) => boolean
     hasAllPermissions: (permissions: Permission[]) => boolean
-    can: (
-        resource: PermissionResource,
-        operation: PermissionOperation
-    ) => boolean
+    can: (key: PermissionKey, right?: PermissionRight) => boolean
 }
 
-export interface PermissionsRequirementsContextValue {
-    requiredPermissions: PermissionRequirement[]
-    registerRequiredPermissions: (
-        id: string,
-        requirement: PermissionRequirement
-    ) => void
-    unregisterRequiredPermissions: (id: string) => void
-}
-
-/**
- * Operations implied by a granted operation. Only the wildcard fans out.
- * Note that `update` does not imply `read` — grants must be explicit.
- */
-export const OPERATION_IMPLICATIONS: Record<
-    PermissionOperation,
-    PermissionOperation[]
-> = {
-    read: ["read"],
-    create: ["create"],
-    update: ["update"],
-    delete: ["delete"],
-    "*": ["read", "create", "update", "delete", "*"],
-}
-
-export function parsePermission(permission: string): {
-    resource: PermissionResource
-    operation: PermissionOperation
-} | null {
-    const parts = permission.split(":")
-    if (parts.length !== 2) {
+export function parsePermission(
+    permission: string
+): { key: PermissionKey; right: PermissionRight } | null {
+    const index = permission.lastIndexOf(":")
+    if (index <= 0) {
         return null
     }
 
-    const [resource, operation] = parts
+    const right = permission.slice(index + 1)
+    if (!(right in PERMISSION_RIGHT_RANK)) {
+        return null
+    }
 
     return {
-        resource: resource as PermissionResource,
-        operation: operation as PermissionOperation,
+        key: permission.slice(0, index) as PermissionKey,
+        right: right as PermissionRight,
     }
 }
 
 export function buildPermission(
-    resource: PermissionResource,
-    operation: PermissionOperation
+    key: PermissionKey,
+    right: PermissionRight
 ): Permission {
-    return `${resource}:${operation}` as Permission
+    return `${key}:${right}`
+}
+
+export function satisfiesPermission(
+    permissions: PermissionMap,
+    key: string,
+    right: PermissionRight
+): boolean {
+    const granted = permissions[key]
+    return (
+        !!granted &&
+        PERMISSION_RIGHT_RANK[granted] >= PERMISSION_RIGHT_RANK[right]
+    )
 }

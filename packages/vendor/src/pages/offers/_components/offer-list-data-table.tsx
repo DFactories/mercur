@@ -3,7 +3,12 @@ import { type ColumnDef } from "@tanstack/react-table"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useExtendableTable } from "@mercurjs/dashboard-shared"
+import {
+  isForbidden,
+  SectionNoAccess,
+  useExtendableTable,
+  mergeListFilters,
+} from "@mercurjs/dashboard-shared"
 
 import { _DataTable } from "../../../components/table/data-table"
 import { useDataTable } from "../../../hooks/use-data-table"
@@ -38,7 +43,7 @@ export const OfferListDataTable = () => {
   const baseFilters = useOfferTableFilters()
   const { columns, filters: extFilters } = useColumns()
   const filters = useMemo(
-    () => [...baseFilters, ...(extFilters as typeof baseFilters)],
+    () => mergeListFilters(baseFilters, extFilters),
     [baseFilters, extFilters],
   )
 
@@ -52,6 +57,9 @@ export const OfferListDataTable = () => {
   })
 
   if (isError) {
+    if (isForbidden(error)) {
+      return <SectionNoAccess />
+    }
     throw error
   }
 
@@ -83,6 +91,7 @@ export const OfferListDataTable = () => {
         action: {
           to: "create",
           label: t("offers.actions.create"),
+          permission: "offers:edit",
         },
       }}
     />

@@ -1,5 +1,4 @@
-import { PolicyResource } from "../../utils/policy-resources"
-import { PolicyOperation } from "@medusajs/framework/utils"
+import { requirePermission } from "../../utils"
 import { MiddlewareRoute } from "@medusajs/framework/http"
 import {
   validateAndTransformBody,
@@ -14,21 +13,19 @@ export const adminMembersMiddlewares: MiddlewareRoute[] = [
     method: ["GET"],
     matcher: "/admin/members",
     middlewares: [
+      requirePermission("members", "view"),
       validateAndTransformQuery(
         AdminGetMembersParams,
         adminMemberListQueryConfig.list
       ),
     ],
-    policies: [
-      {
-        resource: PolicyResource.seller_member,
-        operation: PolicyOperation.read,
-      },
-    ],
   },
   {
     method: ["POST"],
     matcher: "/admin/members/:id/phone",
-    middlewares: [validateAndTransformBody(AdminUpdateMemberPhone)],
+    middlewares: [
+      requirePermission("members", "edit"),
+      validateAndTransformBody(AdminUpdateMemberPhone),
+    ],
   },
 ]

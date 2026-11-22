@@ -1,13 +1,14 @@
 import { existsSync, realpathSync } from "fs"
 import { join } from "path"
 
+import { logger as medusaLogger } from "@medusajs/framework/logger"
+
 import { isPatchApplied, readPatchedFiles } from "./apply-patch"
 import {
   isAlreadyLoaded,
   isOverridden,
-  purgeFiles,
   registerOverrides,
-  reload,
+  replaceLoaded,
 } from "./loader"
 import { PATCHES, type PatchEntry } from "./manifest"
 import { resolvePackageCopies, type PackageCopy } from "./resolve-package-dirs"
@@ -19,9 +20,9 @@ import { isWithinRange } from "./version"
 // mutually incompatible, and none of them reach a marketplace that installed
 // `@mercurjs/core` into an existing Medusa app.
 //
-// So the diffs live in `patches/` and are applied here, from `withMercur()`,
-// which every project calls. They travel with the package version and arrive on
-// a normal upgrade.
+// So the diffs live in `patches/` and are applied as a side effect of importing
+// `@mercurjs/core` (see `register.ts`). They travel with the package version and
+// arrive on a normal upgrade.
 //
 // Patches are applied in memory, never written to `node_modules`: a boot has no
 // business mutating installed packages, workers would race doing it, and a file
@@ -32,7 +33,7 @@ const PATCH_DIR = join(__dirname, "patches")
 export type ApplyPatchesOptions = {
   /** Patch file names to skip, for adopters who need to opt out of one. */
   disabled?: string[]
-  logger?: Pick<Console, "info" | "warn">
+  logger?: Pick<typeof medusaLogger, "debug" | "warn">
 }
 
 function fail(entry: PatchEntry, copy: PackageCopy, detail: string): never {
@@ -93,10 +94,10 @@ function applyToCopy(
 
   registerOverrides(copy.dir, patched, resolveFile)
 
-  // Something required these modules before `withMercur()` ran, so the cache
-  // holds their unpatched source. Evict them and compile the patched source in
-  // their place; a workflow module re-registers itself under the same id, which
-  // is what makes the patch take effect on an already-loaded package.
+  // Something required these modules before `@mercurjs/core` was loaded, so the
+  // cache holds their unpatched source. A workflow module re-registers itself
+  // under the same id, which is what makes the patch take effect on an
+  // already-loaded package.
   //
   // Never under Jest. Jest's registry never consults the loader hook, so the
   // reload there compiled NO patched source — it only re-evaluated the file and
@@ -105,8 +106,7 @@ function applyToCopy(
   // `listShippingOptionsForCartWithPricingWorkflow` context hook stopped
   // running). Under Jest the patch comes from `jest-transformer` instead.
   if (stale.length && !process.env.JEST_WORKER_ID) {
-    purgeFiles(stale)
-    reload(copy.dir, stale)
+    replaceLoaded(copy.dir, stale)
   }
 
   return true
@@ -114,7 +114,8 @@ function applyToCopy(
 
 export function applyMercurPatches(options: ApplyPatchesOptions = {}): void {
   const disabled = new Set(options.disabled ?? [])
-  const logger = options.logger ?? console
+  const logger = options.logger ?? medusaLogger
+  const patchedPackages = new Set<string>()
 
   for (const entry of PATCHES) {
     if (disabled.has(entry.file)) {
@@ -148,16 +149,74 @@ export function applyMercurPatches(options: ApplyPatchesOptions = {}): void {
       )
     }
 
-    logger.info(
+    // Medusa's own loaders report what they registered at debug, which the
+    // default LOG_LEVEL ("http") keeps out of the console.
+    logger.debug(
       `[mercur] Applied patch "${entry.file}" to ${patchedCount} copy/copies of ` +
         `${entry.package}`
     )
 
-    // Load the patched package now rather than leaving it to Medusa: the
-    // override only bites on first require, so failing here keeps the failure
-    // next to the patch that caused it.
-    require(entry.package)
+    patchedPackages.add(entry.package)
   }
+
+  // Load the patched packages now rather than leaving it to Medusa: the
+  // override only bites on first require, so failing here keeps the failure
+  // next to the patches that caused it. Deferred until every patch is
+  // registered, because requiring a package after its first patch loads the
+  // files a later patch targets unpatched, and the package index keeps
+  // re-exporting those stale modules even after they are reloaded.
+  for (const packageName of patchedPackages) {
+    require(packageName)
+  }
+}
+
+// Keyed on the global symbol registry so that two installed copies of
+// `@mercurjs/core` — common under bun and pnpm — patch the process only once.
+const APPLIED = Symbol.for("@mercurjs/core/patches-applied")
+
+type GlobalWithPatchState = typeof globalThis & {
+  [APPLIED]?: { disabled: string[] }
+}
+
+export const DISABLED_PATCHES_ENV = "MERCUR_DISABLED_PATCHES"
+
+export function disabledPatchesFromEnv(
+  env: NodeJS.ProcessEnv = process.env
+): string[] {
+  return (env[DISABLED_PATCHES_ENV] ?? "")
+    .split(",")
+    .map((name) => name.trim())
+    .filter(Boolean)
+}
+
+export function ensureMercurPatches(options: ApplyPatchesOptions = {}): void {
+  const state = globalThis as GlobalWithPatchState
+  if (state[APPLIED]) return
+
+  applyMercurPatches(options)
+  state[APPLIED] = { disabled: options.disabled ?? [] }
+}
+
+/**
+ * Patches are applied when `@mercurjs/core` is imported, which is before
+ * `withMercur()` can see its config. A patch listed only in the config was
+ * therefore applied anyway; say so instead of letting the opt-out silently fail.
+ */
+export function assertPatchesDisabled(requested: string[] = []): void {
+  const applied = (globalThis as GlobalWithPatchState)[APPLIED]
+  if (!applied) return
+
+  const missed = requested.filter((name) => !applied.disabled.includes(name))
+  if (!missed.length) return
+
+  throw new Error(
+    `[mercur] projectConfig.mercur.disabledPatches lists ${missed
+      .map((name) => `"${name}"`)
+      .join(", ")}, but patches are applied when @mercurjs/core is imported, ` +
+      `before the config is read. Set ${DISABLED_PATCHES_ENV}="${requested.join(
+        ","
+      )}" in the process environment instead.`
+  )
 }
 
 export { PATCHES } from "./manifest"

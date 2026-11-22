@@ -386,6 +386,9 @@
         "showMore": {
           "type": "string"
         },
+        "showLess": {
+          "type": "string"
+        },
         "continue": {
           "type": "string"
         },
@@ -13741,6 +13744,9 @@
     "permissions": {
       "type": "object",
       "properties": {
+        "noAccess": {
+          "type": "string"
+        },
         "accessDenied": {
           "type": "object",
           "properties": {
@@ -13887,6 +13893,66 @@
             }
           },
           "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "richTextEditor": {
+      "type": "object",
+      "properties": {
+        "bold": {
+          "type": "string"
+        },
+        "italic": {
+          "type": "string"
+        },
+        "underline": {
+          "type": "string"
+        },
+        "strike": {
+          "type": "string"
+        },
+        "paragraph": {
+          "type": "string"
+        },
+        "heading2": {
+          "type": "string"
+        },
+        "heading3": {
+          "type": "string"
+        },
+        "bulletList": {
+          "type": "string"
+        },
+        "orderedList": {
+          "type": "string"
+        },
+        "blockquote": {
+          "type": "string"
+        },
+        "link": {
+          "type": "string"
+        },
+        "linkPlaceholder": {
+          "type": "string"
+        },
+        "removeLink": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string"
+        },
+        "uploadingImage": {
+          "type": "string"
+        },
+        "imageUploadFailed": {
+          "type": "string"
+        },
+        "undo": {
+          "type": "string"
+        },
+        "redo": {
+          "type": "string"
         }
       },
       "additionalProperties": false

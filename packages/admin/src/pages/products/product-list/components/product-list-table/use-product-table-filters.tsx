@@ -5,7 +5,7 @@ import { ProductDTO, ProductStatus } from "@mercurjs/types"
 import { useDataTableDateFilters } from "../../../../../components/data-table/helpers/general/use-data-table-date-filters"
 import { useProductTypes } from "../../../../../hooks/api/product-types"
 import { useProductTags, useProductCategories, useCollections } from "../../../../../hooks/api"
-import { useCanFetch } from "../../../../../providers/permissions-provider"
+import { usePermissions } from "@mercurjs/dashboard-shared"
 
 const filterHelper = createDataTableFilterHelper<ProductDTO>()
 
@@ -15,26 +15,26 @@ const filterHelper = createDataTableFilterHelper<ProductDTO>()
 export const useProductTableFilters = () => {
   const { t } = useTranslation()
   const dateFilters = useDataTableDateFilters()
-  const canFetch = useCanFetch()
+  const { can } = usePermissions()
 
   const { product_types } = useProductTypes(
     { limit: 1000, offset: 0 },
-    { enabled: canFetch("product_type:read") }
+    { enabled: can("product_types") }
   )
 
   const { product_tags } = useProductTags(
     { limit: 1000, offset: 0 },
-    { enabled: canFetch("product_tag:read") }
+    { enabled: can("product_tags") }
   )
 
   const { product_categories } = useProductCategories(
     { limit: 1000, offset: 0, fields: "id,name" },
-    { enabled: canFetch("product_category:read") }
+    { enabled: can("product_categories") }
   )
 
   const { collections } = useCollections(
     { limit: 1000, offset: 0 },
-    { enabled: canFetch("product_collection:read") }
+    { enabled: can("product_collections") }
   )
 
   return useMemo(() => {

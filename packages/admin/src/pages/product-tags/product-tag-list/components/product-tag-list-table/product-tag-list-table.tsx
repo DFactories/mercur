@@ -57,7 +57,7 @@ export const ProductTagListTable = () => {
     <Container className="divide-y px-0 py-0" data-testid="product-tag-list-table-container">
       <div className="flex items-center justify-between px-6 py-4" data-testid="product-tag-list-table-header">
         <Heading data-testid="product-tag-list-table-heading">{t("productTags.domain")}</Heading>
-        <PermissionGuard resource="product_tag" operation="create">
+        <PermissionGuard permission="product_tags:edit">
           <Button variant="secondary" size="small" asChild data-testid="product-tag-list-table-create-button">
             <Link to="create">{t("actions.create")}</Link>
           </Button>
@@ -100,6 +100,7 @@ const ProductTagRowActions = ({
           actions: [
             {
               icon: <PencilSquare />,
+              permission: "product_tags:edit",
               label: t("actions.edit"),
               to: `${productTag.id}/edit`,
             },
@@ -109,6 +110,7 @@ const ProductTagRowActions = ({
           actions: [
             {
               icon: <Trash />,
+              permission: "product_tags:manage",
               label: t("actions.delete"),
               onClick: handleDelete,
             },
