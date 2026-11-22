@@ -10,6 +10,7 @@ import { configManager } from "@medusajs/framework/config"
 
 import SellerRegistrationFeatureFlag from "../../../feature-flags/seller-registration"
 import ProductRequestFeatureFlag from "../../../feature-flags/product-request"
+import SplitOrderPaymentsFeatureFlag from "../../../feature-flags/split-order-payments"
 
 export default async function registerFeatureFlagsLoader({
   container: _container,
@@ -24,6 +25,12 @@ export default async function registerFeatureFlagsLoader({
 
   registerFeatureFlag({
     flag: ProductRequestFeatureFlag,
+    projectConfigFlags,
+    router: FeatureFlag,
+  })
+
+  registerFeatureFlag({
+    flag: SplitOrderPaymentsFeatureFlag,
     projectConfigFlags,
     router: FeatureFlag,
   })

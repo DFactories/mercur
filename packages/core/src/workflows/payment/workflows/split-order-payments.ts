@@ -1,4 +1,9 @@
-import { PaymentCollectionStatus, PaymentEvents } from "@medusajs/framework/utils"
+import {
+  FeatureFlag,
+  PaymentCollectionStatus,
+  PaymentEvents,
+} from "@medusajs/framework/utils"
+import { MercurFeatureFlags } from "@mercurjs/types"
 import {
   createWorkflow,
   parallelize,
@@ -55,6 +60,12 @@ type CartOrderLink = { order?: SplitOrderGroupOrder | null }
 
 const toOrders = (links: CartOrderLink[]) =>
   links.flatMap((link) => link.order ?? [])
+
+// With the flag off both workflows below plan nothing, whoever runs them: the
+// cart completion, the `payment.captured` and `order.canceled` subscribers, or
+// a project calling them directly.
+const splitEnabled = () =>
+  FeatureFlag.isFeatureEnabled(MercurFeatureFlags.SPLIT_ORDER_PAYMENTS)
 
 export const splitCapturedCartPaymentWorkflowId = "split-captured-cart-payment"
 /**
@@ -120,8 +131,10 @@ export const splitCapturedCartPaymentWorkflow = createWorkflow(
       { cartPaymentQuery, cartOrdersQuery },
       ({ cartPaymentQuery, cartOrdersQuery }) =>
         planCartPaymentSplit(
-          (cartPaymentQuery.data[0] as CartPaymentCollectionLink | undefined)
-            ?.payment_collection,
+          splitEnabled()
+            ? (cartPaymentQuery.data[0] as CartPaymentCollectionLink | undefined)
+                ?.payment_collection
+            : undefined,
           toOrders(cartOrdersQuery.data as CartOrderLink[])
         )
     )
@@ -278,8 +291,10 @@ export const voidCanceledCartPaymentWorkflow = createWorkflow(
       { cartPaymentQuery, cartOrdersQuery },
       ({ cartPaymentQuery, cartOrdersQuery }) =>
         planCartPaymentVoid(
-          (cartPaymentQuery.data[0] as CartPaymentCollectionLink | undefined)
-            ?.payment_collection,
+          splitEnabled()
+            ? (cartPaymentQuery.data[0] as CartPaymentCollectionLink | undefined)
+                ?.payment_collection
+            : undefined,
           toOrders(cartOrdersQuery.data as CartOrderLink[])
         )
     )
