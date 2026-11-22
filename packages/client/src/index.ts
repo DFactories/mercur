@@ -19,11 +19,18 @@ export type InferClientOutput<T> = T extends (...args: any[]) => Promise<infer O
 export class ClientError extends Error {
     status: number | undefined;
     statusText: string | undefined;
+    /**
+     * The API's machine-readable error code (`MedusaError.code`), when the
+     * error body carried one — e.g. `"insufficient_inventory"`. Lets a caller
+     * branch on the reason for a refusal without matching on `message`.
+     */
+    code: string | undefined;
 
-    constructor(message: string, statusText?: string, status?: number) {
+    constructor(message: string, statusText?: string, status?: number, code?: string) {
         super(message);
         this.statusText = statusText;
         this.status = status;
+        this.code = code;
     }
 }
 
@@ -154,6 +161,7 @@ export function createClient(options: ClientOptions) {
             if (response.status >= 300) {
                 const jsonError = (await response.json().catch(() => ({}))) as {
                     message?: string;
+                    code?: string;
                 };
                 const rawMessage = jsonError.message ?? response.statusText;
                 const message = errorMessageTransformer
@@ -165,7 +173,8 @@ export function createClient(options: ClientOptions) {
                 throw new ClientError(
                     message,
                     response.statusText,
-                    response.status
+                    response.status,
+                    typeof jsonError.code === "string" ? jsonError.code : undefined
                 );
             }
 

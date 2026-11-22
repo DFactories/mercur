@@ -155,8 +155,30 @@ export type ProductAttributeBatchUpdate = {
    * (exclusive axis) to remove.
    */
   remove?: string[]
+  /**
+   * The complete set of attribute value ids the product should hold for this
+   * attribute — resolved against the current selection into the same
+   * `add` / `remove` delta. Mutually exclusive with `add` / `remove`.
+   */
+  value_ids?: string[]
   /** The new free-form scalar for `text` / `unit` / `toggle` attributes. */
   value?: string | number | boolean
+}
+
+/**
+ * One attribute's selection on a product at a point in time. Recorded as
+ * `previous_value` on attribute product-change actions so a timeline of
+ * `add` / `remove` / `value` deltas can be replayed from its starting state.
+ *
+ * `value_ids` is sorted so two snapshots of the same selection compare equal
+ * regardless of link order.
+ */
+export type ProductAttributeValueSnapshot = {
+  attribute_id: string
+  /** Sorted. Every linked value id, whatever the attribute type. */
+  value_ids: string[]
+  /** The scalar for `text` / `unit` / `toggle`; `null` for select types. */
+  value: string | number | boolean | null
 }
 
 /**

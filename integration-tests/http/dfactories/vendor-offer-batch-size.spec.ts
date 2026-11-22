@@ -7,6 +7,7 @@ import {
 } from "../../helpers/create-admin-user"
 import { createSellerUser } from "../../helpers/create-seller-user"
 import { createVendorProduct } from "../../helpers/create-product"
+import { createShippingProfile } from "../../helpers/create-shipping-profile"
 
 /**
  * REGRESSION — a store can save more than 100 offers in one go.
@@ -67,11 +68,7 @@ medusaIntegrationTestRunner({
           await api.post(`/vendor/stock-locations`, { name: "Batch WH" }, headers)
         ).data.stock_location.id
         profileId = (
-          await api.post(
-            `/vendor/shipping-profiles`,
-            { name: "Batch Profile", type: "default" },
-            headers
-          )
+          { data: { shipping_profile: await createShippingProfile(getContainer(), { name: "Batch Profile", type: "default" }) } }
         ).data.shipping_profile.id
       })
 

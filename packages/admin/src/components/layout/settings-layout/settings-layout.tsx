@@ -12,9 +12,13 @@ import { type INavItem, NavItem } from "@components/layout/nav-item";
 import { Shell } from "@components/layout/shell";
 import { UserMenu } from "@components/layout/user-menu";
 import menuItemsModule from "virtual:mercur/menu-items";
+import { usePermissions as useSharedPermissions } from "@mercurjs/dashboard-shared";
 import { usePermissions } from "../../../providers/permissions-provider";
 import { isNavItemVisible } from "../../../lib/nav-permissions";
-import { getMenuItemsByType } from "../../../utils/routes";
+import {
+  filterMenuItemsByPermissions,
+  getMenuItemsByType,
+} from "../../../utils/routes";
 
 export const SettingsLayout = () => {
   const Sidebar = components.SettingsSidebar ? components.SettingsSidebar : SettingsSidebar;
@@ -26,7 +30,6 @@ export const SettingsLayout = () => {
 };
 
 const allMenuItems = menuItemsModule.menuItems ?? [];
-const customSettingsItems = getMenuItemsByType(allMenuItems, "settings");
 
 /**
  * Settings pages this installation added, as their own section.
@@ -36,14 +39,31 @@ const customSettingsItems = getMenuItemsByType(allMenuItems, "settings");
  * both directions: an operator cannot tell which screens are theirs, and a
  * screen that disappears after an upgrade looks like a platform regression
  * rather than a missing extension.
+ *
+ * A menu item may declare `permissions` (upstream); the path rule in the
+ * sidebar below applies to it as well.
  */
-const extensionNavItems: INavItem[] = customSettingsItems
-  .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
-  .map((item) => ({
-    label: item.label,
-    to: item.path,
-    translationNs: item.translationNs,
-  }));
+const useExtensionNavItems = (): INavItem[] => {
+  const { hasAnyPermission, hasAllPermissions } = useSharedPermissions();
+
+  return useMemo(
+    () =>
+      getMenuItemsByType(
+        filterMenuItemsByPermissions(allMenuItems, {
+          hasAnyPermission,
+          hasAllPermissions,
+        }),
+        "settings",
+      )
+        .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
+        .map((item) => ({
+          label: item.label,
+          to: item.path,
+          translationNs: item.translationNs,
+        })),
+    [hasAnyPermission, hasAllPermissions],
+  );
+};
 
 const useSettingRoutes = (): INavItem[] => {
   const { t } = useTranslation();
@@ -155,6 +175,7 @@ const SettingsSidebar = () => {
   const routes = useSettingRoutes();
   const developerRoutes = useDeveloperRoutes();
   const myAccountRoutes = useMyAccountRoutes();
+  const extensionNavItems = useExtensionNavItems();
 
   /**
    * Hide the settings an operator cannot reach.

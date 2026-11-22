@@ -32,8 +32,9 @@ export const lazyTranslations: Record<
   it: () => import("./it.json"),
   ja: () => import("./ja.json"),
   pl: () => import("./pl.json"),
-  ptBR: () => import("./ptBR.json"),
-  ptPT: () => import("./ptPT.json"),
+  // keyed by the language code, a BCP 47 tag since upstream #1519
+  "pt-BR": () => import("./ptBR.json"),
+  "pt-PT": () => import("./ptPT.json"),
   th: () => import("./th.json"),
   tr: () => import("./tr.json"),
   uk: () => import("./uk.json"),
@@ -41,7 +42,7 @@ export const lazyTranslations: Record<
   mk: () => import("./mk.json"),
   mn: () => import("./mn.json"),
   ar: () => import("./ar.json"),
-  zhCN: () => import("./zhCN.json"),
+  "zh-CN": () => import("./zhCN.json"),
   cs: () => import("./cs.json"),
   ru: () => import("./ru.json"),
   lt: () => import("./lt.json"),
@@ -49,7 +50,7 @@ export const lazyTranslations: Record<
   ko: () => import("./ko.json"),
   nl: () => import("./nl.json"),
   id: () => import("./id.json"),
-  zhTW: () => import("./zhTW.json"),
+  "zh-TW": () => import("./zhTW.json"),
 }
 
 export default translations;

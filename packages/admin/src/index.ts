@@ -35,3 +35,30 @@ export {
 } from './lib/nav-permissions'
 export { usePermissions } from './providers/permissions-provider'
 export { useMyPermissions } from './hooks/api/permissions'
+
+// Permissions (RBAC), upstream's shared layer. Its `usePermissions` is not
+// re-exported: that name is the hook above. Import the shared one from
+// `@mercurjs/dashboard-shared`.
+export {
+  PermissionGuard,
+  PermissionsProvider,
+  PermissionsRequirement,
+  PermissionsRequirementsProvider,
+  RequiredPermissionsSection,
+  RoutePermissionGuard,
+  useRegisterPermissions,
+  useRequiredPermissions,
+  useResourcePermissions,
+} from '@mercurjs/dashboard-shared'
+export type {
+  PermissionGuardProps,
+  PermissionsRequirementProps,
+} from '@mercurjs/dashboard-shared'
+export type {
+  Permission,
+  PermissionOperation,
+  PermissionRequirement,
+  PermissionResource,
+  RouteHandle,
+  UserPolicy,
+} from '@mercurjs/dashboard-sdk'

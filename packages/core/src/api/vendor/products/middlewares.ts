@@ -1,3 +1,5 @@
+import { PolicyResource } from "../../utils/policy-resources"
+import { PolicyOperation } from "@medusajs/framework/utils"
 import {
   AuthenticatedMedusaRequest,
   MedusaNextFunction,
@@ -37,7 +39,11 @@ import {
   VendorUpdateProduct,
   VendorUpdateProductVariant,
 } from "./validators"
-import { ContainerRegistrationKeys, promiseAll } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  MedusaError,
+  promiseAll,
+} from "@medusajs/framework/utils"
 
 const applySellerProductLinkFilter = async (
   req: AuthenticatedMedusaRequest,
@@ -154,6 +160,31 @@ const ensureSellerCanAccess = async (
   return next()
 }
 
+const ensureVariantBelongsToProduct = async (
+  req: AuthenticatedMedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+
+  const {
+    data: [variant],
+  } = await query.graph({
+    entity: "variant",
+    fields: ["id"],
+    filters: { id: req.params.variant_id, product_id: req.params.id },
+  })
+
+  if (!variant) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      `Variant with id ${req.params.variant_id} was not found`
+    )
+  }
+
+  return next()
+}
+
 export const vendorProductsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["GET"],
@@ -169,6 +200,12 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
       applyPendingChangeFilter,
       applyDigitInsensitiveSearch,
     ],
+    policies: [
+      {
+        resource: PolicyResource.product,
+        operation: PolicyOperation.read,
+      },
+    ],
   },
   {
     method: ["POST"],
@@ -179,6 +216,12 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
+    ],
+    policies: [
+      {
+        resource: PolicyResource.product,
+        operation: PolicyOperation.create,
+      },
     ],
   },
 
@@ -191,6 +234,12 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
+    ],
+    policies: [
+      {
+        resource: PolicyResource.product,
+        operation: PolicyOperation.read,
+      },
     ],
   },
   {
@@ -204,11 +253,23 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
         vendorProductQueryConfig.retrieve
       ),
     ],
+    policies: [
+      {
+        resource: PolicyResource.product,
+        operation: PolicyOperation.update,
+      },
+    ],
   },
   {
     method: ["DELETE"],
     matcher: "/vendor/products/:id",
     middlewares: [ensureSellerCanAccess],
+    policies: [
+      {
+        resource: PolicyResource.product,
+        operation: PolicyOperation.delete,
+      },
+    ],
   },
 
   {
@@ -217,6 +278,12 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       ensureSellerCanAccess,
       validateAndTransformBody(VendorCancelProductChange),
+    ],
+    policies: [
+      {
+        resource: PolicyResource.product,
+        operation: PolicyOperation.update,
+      },
     ],
   },
   {
@@ -228,6 +295,12 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
+    ],
+    policies: [
+      {
+        resource: PolicyResource.product,
+        operation: PolicyOperation.update,
+      },
     ],
   },
 
@@ -241,6 +314,12 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
         vendorProductVariantQueryConfig.list
       ),
     ],
+    policies: [
+      {
+        resource: PolicyResource.product_variant,
+        operation: PolicyOperation.read,
+      },
+    ],
   },
   {
     method: ["POST"],
@@ -252,6 +331,12 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
+    ],
+    policies: [
+      {
+        resource: PolicyResource.product_variant,
+        operation: PolicyOperation.update,
+      },
     ],
   },
 
@@ -265,23 +350,42 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
         vendorProductVariantQueryConfig.retrieve
       ),
     ],
+    policies: [
+      {
+        resource: PolicyResource.product_variant,
+        operation: PolicyOperation.read,
+      },
+    ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/products/:id/variants/:variant_id",
     middlewares: [
       ensureSellerCanAccess,
+      ensureVariantBelongsToProduct,
       validateAndTransformBody(VendorUpdateProductVariant),
       validateAndTransformQuery(
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
     ],
+    policies: [
+      {
+        resource: PolicyResource.product_variant,
+        operation: PolicyOperation.update,
+      },
+    ],
   },
   {
     method: ["DELETE"],
     matcher: "/vendor/products/:id/variants/:variant_id",
-    middlewares: [ensureSellerCanAccess],
+    middlewares: [ensureSellerCanAccess, ensureVariantBelongsToProduct],
+    policies: [
+      {
+        resource: PolicyResource.product_variant,
+        operation: PolicyOperation.delete,
+      },
+    ],
   },
 
   {
@@ -294,6 +398,12 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
+    ],
+    policies: [
+      {
+        resource: PolicyResource.product,
+        operation: PolicyOperation.update,
+      },
     ],
   },
 ]

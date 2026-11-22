@@ -231,6 +231,7 @@ const useColumns = ({
                   actions: [
                     {
                       icon: <PencilSquare />,
+                      permission: "offer:update",
                       label: t("actions.edit"),
                       onClick: () => onEdit(row.original.id),
                     },
@@ -253,6 +254,7 @@ const useColumns = ({
                   actions: [
                     {
                       icon: <Trash />,
+                      permission: "offer:delete",
                       label: t("actions.delete"),
                       onClick: () =>
                         onDelete(row.original.id, skuOf(row.original)),

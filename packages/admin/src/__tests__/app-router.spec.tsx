@@ -24,6 +24,7 @@ vi.mock("@medusajs/ui", () => ({
 }))
 vi.mock("../providers", () => ({
   DirectionProvider: passthrough,
+  FeatureFlagProvider: passthrough,
   ThemeProvider: passthrough,
 }))
 vi.mock("../components/utilities/i18n", () => ({ I18n: () => null }))

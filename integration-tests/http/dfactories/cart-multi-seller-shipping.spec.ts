@@ -13,6 +13,7 @@ import {
     generateStoreHeaders,
 } from "../../helpers/create-admin-user"
 import { createVendorProduct } from "../../helpers/create-product"
+import { createShippingProfile } from "../../helpers/create-shipping-profile"
 
 /**
  * REGRESSION — a second producer's carriage must never take the first one's
@@ -123,11 +124,7 @@ medusaIntegrationTestRunner({
                         (z: any) => z.name === `Service Zone${suffix}`
                     )
 
-                const shippingProfileResponse = await api.post(
-                    `/vendor/shipping-profiles`,
-                    { name: `Shipping Profile${suffix}`, type: "default" },
-                    headers
-                )
+                const shippingProfileResponse = { data: { shipping_profile: await createShippingProfile(getContainer(), { name: `Shipping Profile${suffix}`, type: "default" }) } }
                 const shippingProfile =
                     shippingProfileResponse.data.shipping_profile
 
@@ -297,14 +294,10 @@ medusaIntegrationTestRunner({
                 // offer uses, with a carriage on it — on production every seller
                 // option lived on exactly such a profile («مرسولات سنگین/حجیم»,
                 // twelve options, zero products).
-                const orphanProfileResponse = await api.post(
-                    `/vendor/shipping-profiles`,
-                    {
+                const orphanProfileResponse = { data: { shipping_profile: await createShippingProfile(getContainer(), {
                         name: `Orphan Profile_${Date.now()}`,
                         type: "orphan",
-                    },
-                    seller2Headers
-                )
+                    }) } }
                 orphanOption = await createShippingOption(seller2Headers, {
                     name: "Seller 2 Orphan Carriage",
                     serviceZoneId: prereq2.serviceZone.id,

@@ -193,7 +193,7 @@ export type Routes = {
             $id: typeof import("../src/api/admin/order-groups/[id]/route");
         };
         orders: typeof import("../src/api/admin/orders/route") & {
-            $id: typeof import("@medusajs/medusa/api/admin/orders/[id]/route") & {
+            $id: typeof import("../src/api/admin/orders/[id]/route") & {
                 archive: typeof import("@medusajs/medusa/api/admin/orders/[id]/archive/route");
                 cancel: typeof import("@medusajs/medusa/api/admin/orders/[id]/cancel/route");
                 changes: typeof import("@medusajs/medusa/api/admin/orders/[id]/changes/route");
@@ -567,7 +567,7 @@ export type Routes = {
     };
     hooks: {
         payment: {
-            $provider: typeof import("@medusajs/medusa/api/hooks/payment/[provider]/route");
+            $provider: typeof import("../src/api/hooks/payment/[provider]/route");
         };
         payout: typeof import("../src/api/hooks/payout/route");
     };
@@ -604,8 +604,8 @@ export type Routes = {
         orderGroups: typeof import("../src/api/store/order-groups/route") & {
             $id: typeof import("../src/api/store/order-groups/[id]/route");
         };
-        orders: typeof import("@medusajs/medusa/api/store/orders/route") & {
-            $id: typeof import("@medusajs/medusa/api/store/orders/[id]/route") & {
+        orders: typeof import("../src/api/store/orders/route") & {
+            $id: typeof import("../src/api/store/orders/[id]/route") & {
                 transfer: {
                     accept: typeof import("@medusajs/medusa/api/store/orders/[id]/transfer/accept/route");
                     cancel: typeof import("@medusajs/medusa/api/store/orders/[id]/transfer/cancel/route");
@@ -968,6 +968,11 @@ export type Routes = {
             };
         };
         notificationReadState: typeof import("../src/api/vendor/notification-read-state/route");
+        rbac: {
+            me: {
+                permissions: typeof import("../src/api/vendor/rbac/me/permissions/route");
+            };
+        };
         reviews: typeof import("../src/api/vendor/reviews/route") & {
             $id: typeof import("../src/api/vendor/reviews/[id]/route");
         };

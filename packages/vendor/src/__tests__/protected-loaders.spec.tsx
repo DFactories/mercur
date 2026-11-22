@@ -13,6 +13,7 @@ vi.mock("../components/authentication/protected-route", () => ({
   ProtectedRoute: () => null,
   hasSession: session.hasSession,
 }))
+vi.mock("@mercurjs/dashboard-shared", () => ({ RoutePermissionGuard: () => null }))
 vi.mock("../components/layout/main-layout", () => ({ MainLayout: () => null }))
 vi.mock("../components/layout/public-layout", () => ({ PublicLayout: () => null }))
 vi.mock("../components/layout/settings-layout", () => ({

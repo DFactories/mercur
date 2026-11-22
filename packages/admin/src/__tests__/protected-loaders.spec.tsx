@@ -15,6 +15,7 @@ vi.mock("@components/authentication/protected-route", () => ({
 vi.mock("@components/authentication/route-permission-guard", () => ({
   RoutePermissionGuard: () => null,
 }))
+vi.mock("@mercurjs/dashboard-shared", () => ({ RoutePermissionGuard: () => null }))
 vi.mock("@components/layout/main-layout", () => ({ MainLayout: () => null }))
 vi.mock("@components/layout/public-layout", () => ({ PublicLayout: () => null }))
 vi.mock("@components/layout/settings-layout", () => ({

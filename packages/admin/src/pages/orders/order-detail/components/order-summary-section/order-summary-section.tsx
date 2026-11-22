@@ -36,7 +36,13 @@ import {
 } from "@medusajs/ui";
 
 import type { AdminReservation } from "@medusajs/types";
-import { DisplayExtensionZone } from "@mercurjs/dashboard-shared";
+import {
+  DisplayExtensionZone,
+  isOrderActionable,
+  isOrderAwaitingAction,
+  useActionLocks,
+  WidgetZone,
+} from "@mercurjs/dashboard-shared";
 import { format } from "date-fns";
 import { ActionMenu } from "../../../../../components/common/action-menu/index.ts";
 import DisplayId from "../../../../../components/common/display-id/display-id.tsx";
@@ -201,6 +207,11 @@ const Header = ({
   orderPreview?: AdminOrderPreview;
 }) => {
   const { t } = useTranslation();
+  const lock = useActionLocks("order", order);
+  const editLock = lock("edit");
+  const returnLock = lock("return");
+  const exchangeLock = lock("exchange");
+  const claimLock = lock("claim");
 
   // is ture if there is no shipped items ATM
   const shouldDisableReturn = order.items.every(
@@ -233,8 +244,14 @@ const Header = ({
                 ),
                 to: `/orders/${order.id}/edits`,
                 icon: <PencilSquare />,
+                disabledTooltip:
+                  editLock ??
+                  (isOrderAwaitingAction(order)
+                    ? t("orders.requiresAction.actionUnavailable")
+                    : undefined),
                 disabled:
-                  order.status === "canceled" ||
+                  !!editLock ||
+                  !isOrderActionable(order) ||
                   (orderPreview?.order_change &&
                     orderPreview?.order_change?.change_type !== "edit") ||
                   (orderPreview?.order_change?.change_type === "edit" &&
@@ -248,7 +265,14 @@ const Header = ({
                 label: t("orders.returns.create"),
                 to: `/orders/${order.id}/returns`,
                 icon: <ArrowUturnLeft />,
+                disabledTooltip:
+                  returnLock ??
+                  (isOrderAwaitingAction(order)
+                    ? t("orders.requiresAction.actionUnavailable")
+                    : undefined),
                 disabled:
+                  !!returnLock ||
+                  !isOrderActionable(order) ||
                   shouldDisableReturn ||
                   isOrderEditActive ||
                   !!orderPreview?.order_change?.exchange_id ||
@@ -262,7 +286,14 @@ const Header = ({
                     : t("orders.exchanges.create"),
                 to: `/orders/${order.id}/exchanges`,
                 icon: <ArrowPath />,
+                disabledTooltip:
+                  exchangeLock ??
+                  (isOrderAwaitingAction(order)
+                    ? t("orders.requiresAction.actionUnavailable")
+                    : undefined),
                 disabled:
+                  !!exchangeLock ||
+                  !isOrderActionable(order) ||
                   shouldDisableReturn ||
                   isOrderEditActive ||
                   (!!orderPreview?.order_change?.return_id &&
@@ -277,7 +308,14 @@ const Header = ({
                     : t("orders.claims.create"),
                 to: `/orders/${order.id}/claims`,
                 icon: <ExclamationCircle />,
+                disabledTooltip:
+                  claimLock ??
+                  (isOrderAwaitingAction(order)
+                    ? t("orders.requiresAction.actionUnavailable")
+                    : undefined),
                 disabled:
+                  !!claimLock ||
+                  !isOrderActionable(order) ||
                   shouldDisableReturn ||
                   isOrderEditActive ||
                   (!!orderPreview?.order_change?.return_id &&
@@ -294,6 +332,7 @@ const Header = ({
 };
 
 const Item = ({
+  order,
   item,
   currencyCode,
   reservation,
@@ -301,6 +340,7 @@ const Item = ({
   claims,
   exchanges,
 }: {
+  order: AdminOrder;
   item: AdminOrderLineItem;
   currencyCode: string;
   reservation?: AdminReservation;
@@ -405,6 +445,7 @@ const Item = ({
                     : t("orders.reservations.notAllocatedLabel")}
                 </StatusBadge>
               )}
+              <WidgetZone id="orders.detail.item" data={{ order, item }} />
             </div>
           </div>
 
@@ -475,6 +516,7 @@ const ItemBreakdown = ({
 
         return (
           <Item
+            order={order}
             key={item.id}
             item={item}
             currencyCode={order.currency_code}

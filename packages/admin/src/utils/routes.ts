@@ -1,12 +1,13 @@
 import { ComponentType } from "react"
 import { LoaderFunction, RouteObject } from "react-router-dom"
+import type { Permission, RouteHandle } from "@mercurjs/dashboard-sdk"
 import { ErrorBoundary } from "../components/utilities/error-boundary"
 
 export type Route = {
     Component: ComponentType
     path: string
     loader?: LoaderFunction
-    handle?: object
+    handle?: RouteHandle
     isPublic?: boolean
     children?: Route[]
 }
@@ -18,6 +19,8 @@ export type MenuItem = {
     rank?: number
     nested?: string
     translationNs?: string
+    permissions?: Permission[]
+    requireAll?: boolean
 }
 
 /**
@@ -30,13 +33,35 @@ const createBranchRoute = (segment: string): RouteObject => ({
 })
 
 /**
+ * Moves a segment index page's breadcrumb onto its branch so it keeps matching
+ * on every route below. Moved rather than copied, otherwise the list page would
+ * show the domain crumb twice.
+ */
+const hoistBreadcrumb = (
+    branch: RouteObject,
+    handle: RouteHandle | undefined,
+    isIndex: boolean
+): RouteHandle | undefined => {
+    const branchHandle = branch.handle as RouteHandle | undefined
+
+    if (!isIndex || !handle?.breadcrumb || branchHandle?.breadcrumb) {
+        return handle
+    }
+
+    branch.handle = { ...branchHandle, breadcrumb: handle.breadcrumb }
+
+    const { breadcrumb: _breadcrumb, ...rest } = handle
+    return Object.keys(rest).length ? rest : undefined
+}
+
+/**
  * Creates a route object for a leaf node with its component
  * @param Component - The React component to render at this route
  */
 const createLeafRoute = (
     Component: ComponentType,
     loader?: LoaderFunction,
-    handle?: object,
+    handle?: RouteHandle,
     path: string = ""
 ): RouteObject => ({
     path,
@@ -45,7 +70,7 @@ const createLeafRoute = (
         const result: {
             Component: ComponentType
             loader?: LoaderFunction
-            handle?: object
+            handle?: RouteHandle
         } = { Component }
 
         if (loader) {
@@ -69,14 +94,14 @@ const createParallelRoute = (
     path: string,
     Component: ComponentType,
     loader?: LoaderFunction,
-    handle?: object
+    handle?: RouteHandle
 ) => ({
     path,
     async lazy() {
         const result: {
             Component: ComponentType
             loader?: LoaderFunction
-            handle?: object
+            handle?: RouteHandle
         } = { Component }
 
         if (loader) {
@@ -124,7 +149,7 @@ const addRoute = (
     Component: ComponentType,
     currentLevel: RouteObject[],
     loader?: LoaderFunction,
-    handle?: object,
+    handle?: RouteHandle,
     parallelRoutes?: Route[],
     fullPath?: string,
     componentPath?: string
@@ -150,10 +175,6 @@ const addRoute = (
     if (isComponentSegment || remainingSegments.length === 0) {
         route.children ||= []
 
-        if (handle) {
-            route.handle = handle
-        }
-
         if (loader) {
             route.loader = loader
         }
@@ -165,7 +186,12 @@ const addRoute = (
             leaf.children = processParallelRoutes(parallelRoutes, currentFullPath)
             Object.assign(route, leaf)
         } else {
-            const leaf = createLeafRoute(Component, loader)
+            // Permission keys stay on the leaf: branches are shared between sibling
+            // routes, so hoisting them would gate every route below on the index
+            // page's rules. `breadcrumb` is the exception, mirroring the hand-written
+            // settings tree in get-route-map.tsx.
+            const leafHandle = hoistBreadcrumb(route, handle, remainingSegments.length === 0)
+            const leaf = createLeafRoute(Component, loader, leafHandle)
             leaf.children = processParallelRoutes(parallelRoutes, currentFullPath)
             route.children.push(leaf)
         }
@@ -255,6 +281,31 @@ export const getMenuItemsByType = (
         }
 
         return !settingsRouteRegex.test(item.path)
+    })
+}
+
+type MenuItemPermissionCheck = {
+    hasAnyPermission: (permissions: Permission[]) => boolean
+    hasAllPermissions: (permissions: Permission[]) => boolean
+}
+
+/**
+ * Drops navigation entries the actor can't reach. Route access itself is
+ * enforced by `RoutePermissionGuard` via `handle.permissions`; this only
+ * controls visibility.
+ */
+export const filterMenuItemsByPermissions = <T extends MenuItem>(
+    menuItems: T[],
+    { hasAnyPermission, hasAllPermissions }: MenuItemPermissionCheck
+): T[] => {
+    return menuItems.filter((item) => {
+        if (!item.permissions?.length) {
+            return true
+        }
+
+        return item.requireAll
+            ? hasAllPermissions(item.permissions)
+            : hasAnyPermission(item.permissions)
     })
 }
 

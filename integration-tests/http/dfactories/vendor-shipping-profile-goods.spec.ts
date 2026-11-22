@@ -4,6 +4,7 @@ import { Modules } from "@medusajs/framework/utils"
 import { MercurModules, SellerStatus } from "@mercurjs/types"
 import { createSellerUser } from "../../helpers/create-seller-user"
 import { createVendorProduct } from "../../helpers/create-product"
+import { createShippingProfile } from "../../helpers/create-shipping-profile"
 
 /**
  * The vendor half of the shipping-profile parity rule (TECH_DEBT #104).
@@ -154,18 +155,10 @@ medusaIntegrationTestRunner({
                     sellerHeaders
                 )
 
-                const stockedProfileResponse = await api.post(
-                    `/vendor/shipping-profiles`,
-                    { name: `Stocked Profile${suffix}`, type: "default" },
-                    sellerHeaders
-                )
+                const stockedProfileResponse = { data: { shipping_profile: await createShippingProfile(getContainer(), { name: `Stocked Profile${suffix}`, type: "default" }) } }
                 stockedProfile = stockedProfileResponse.data.shipping_profile
 
-                const emptyProfileResponse = await api.post(
-                    `/vendor/shipping-profiles`,
-                    { name: `Empty Profile${suffix}`, type: "empty" },
-                    sellerHeaders
-                )
+                const emptyProfileResponse = { data: { shipping_profile: await createShippingProfile(getContainer(), { name: `Empty Profile${suffix}`, type: "empty" }) } }
                 emptyProfile = emptyProfileResponse.data.shipping_profile
 
                 const product = await createVendorProduct(api, sellerHeaders, {
@@ -242,11 +235,7 @@ medusaIntegrationTestRunner({
                     )
                 ).data.stock_location
                 const firstProfile = (
-                    await api.post(
-                        `/vendor/shipping-profiles`,
-                        { name: `First Offerer Profile ${Date.now()}`, type: "default" },
-                        first.headers
-                    )
+                    { data: { shipping_profile: await createShippingProfile(getContainer(), { name: `First Offerer Profile ${Date.now()}`, type: "default" }) } }
                 ).data.shipping_profile
                 const shared = await createVendorProduct(api, first.headers, {
                     title: "Shared Master Product",

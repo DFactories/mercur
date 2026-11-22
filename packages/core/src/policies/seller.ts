@@ -8,6 +8,8 @@ import {
 const resourceOperations: [string, string[]][] = [
   ["seller", ["read", "create", "update", "delete"]],
   ["seller_member", ["read", "create", "update", "delete"]],
+  ["member_invite", ["read", "create", "update", "delete"]],
+  ["order_group", ["read", "create", "update", "delete"]],
   /**
    * Bank details are their own resource, not part of `seller`.
    *

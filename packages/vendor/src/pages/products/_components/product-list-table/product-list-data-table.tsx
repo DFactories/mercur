@@ -165,6 +165,7 @@ const ProductActions = ({ product }: { product: ExtendedAdminProduct }) => {
           actions: [
             {
               icon: <PencilSquare />,
+              permission: "product:update",
               label: t("actions.edit"),
               to: `/products/${product.id}/edit`,
             },
@@ -174,6 +175,7 @@ const ProductActions = ({ product }: { product: ExtendedAdminProduct }) => {
           actions: [
             {
               icon: <Trash />,
+              permission: "product:delete",
               label: t("actions.delete"),
               onClick: handleDelete,
             },

@@ -11,6 +11,7 @@ import {
   generateStoreHeaders,
 } from "../../helpers/create-admin-user"
 import { createSellerUser } from "../../helpers/create-seller-user"
+import { createShippingProfile } from "../../helpers/create-shipping-profile"
 
 /**
  * Offer drafts — "store X sells product Y", with no price or stock yet,
@@ -52,11 +53,7 @@ medusaIntegrationTestRunner({
           await api.post(`/vendor/stock-locations`, { name: `${name} WH` }, headers)
         ).data.stock_location
         const profile = (
-          await api.post(
-            `/vendor/shipping-profiles`,
-            { name: `${name} Profile`, type: "default" },
-            headers
-          )
+          { data: { shipping_profile: await createShippingProfile(getContainer(), { name: `${name} Profile`, type: "default" }) } }
         ).data.shipping_profile
         return {
           id: (created.seller as { id: string }).id,

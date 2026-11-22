@@ -10,6 +10,7 @@ import {
 } from "../../helpers/create-admin-user"
 import { createSellerUser } from "../../helpers/create-seller-user"
 import { createVendorProduct } from "../../helpers/create-product"
+import { createShippingProfile } from "../../helpers/create-shipping-profile"
 
 /**
  * REGRESSION — one store's edit must not take another store's offers with it.
@@ -53,11 +54,7 @@ medusaIntegrationTestRunner({
           await api.post(`/vendor/stock-locations`, { name: `${name} WH` }, headers)
         ).data.stock_location
         const profile = (
-          await api.post(
-            `/vendor/shipping-profiles`,
-            { name: `${name} Profile`, type: "default" },
-            headers
-          )
+          { data: { shipping_profile: await createShippingProfile(getContainer(), { name: `${name} Profile`, type: "default" }) } }
         ).data.shipping_profile
         return {
           id: (created.seller as { id: string }).id,

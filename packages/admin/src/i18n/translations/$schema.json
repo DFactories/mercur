@@ -4109,6 +4109,15 @@
     "orders": {
       "type": "object",
       "properties": {
+        "requiresAction": {
+          "type": "object",
+          "properties": {
+            "actionUnavailable": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
         "group": {
           "type": "object",
           "properties": {
@@ -8997,6 +9006,18 @@
         },
         "invite": {
           "type": "string"
+        },
+        "inviteRolesTooltip": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "roles": {
+      "type": "object",
+      "properties": {
+        "domain": {
+          "type": "string"
         }
       },
       "additionalProperties": false
@@ -13713,6 +13734,159 @@
         },
         "shippingProviderNotEnabled": {
           "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "permissions": {
+      "type": "object",
+      "properties": {
+        "accessDenied": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "requiredPermission": {
+              "type": "string"
+            },
+            "action": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "requiredPermissions": {
+          "type": "object",
+          "properties": {
+            "title": {
+              "type": "string"
+            },
+            "none": {
+              "type": "string"
+            },
+            "anyOf": {
+              "type": "string"
+            },
+            "allOf": {
+              "type": "string"
+            },
+            "source": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "resources": {
+          "type": "object",
+          "properties": {
+            "customer": {
+              "type": "string"
+            },
+            "customer_group": {
+              "type": "string"
+            },
+            "order": {
+              "type": "string"
+            },
+            "product": {
+              "type": "string"
+            },
+            "product_category": {
+              "type": "string"
+            },
+            "product_collection": {
+              "type": "string"
+            },
+            "product_tag": {
+              "type": "string"
+            },
+            "product_type": {
+              "type": "string"
+            },
+            "inventory": {
+              "type": "string"
+            },
+            "reservation": {
+              "type": "string"
+            },
+            "promotion": {
+              "type": "string"
+            },
+            "campaign": {
+              "type": "string"
+            },
+            "price_list": {
+              "type": "string"
+            },
+            "region": {
+              "type": "string"
+            },
+            "store": {
+              "type": "string"
+            },
+            "user": {
+              "type": "string"
+            },
+            "rbac_role": {
+              "type": "string"
+            },
+            "rbac_policy": {
+              "type": "string"
+            },
+            "sales_channel": {
+              "type": "string"
+            },
+            "stock_location": {
+              "type": "string"
+            },
+            "shipping_profile": {
+              "type": "string"
+            },
+            "shipping_option": {
+              "type": "string"
+            },
+            "tax_region": {
+              "type": "string"
+            },
+            "api_key": {
+              "type": "string"
+            },
+            "return_reason": {
+              "type": "string"
+            },
+            "refund_reason": {
+              "type": "string"
+            },
+            "workflow": {
+              "type": "string"
+            },
+            "translation": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "actions": {
+          "type": "object",
+          "properties": {
+            "read": {
+              "type": "string"
+            },
+            "create": {
+              "type": "string"
+            },
+            "update": {
+              "type": "string"
+            },
+            "delete": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

@@ -4242,6 +4242,7 @@
       "duplicateInventoryItem": "این قلم موجودی قبلاً پیوست شده است.",
       "selectAtLeastOneVariant": "برای ادامه، حداقل یک تنوع انتخاب کنید.",
       "noPublishableRows": "برای انتشار، یک SKU اضافه کنید، یک مکان موجودی فعال کنید یا قیمتی تعیین کنید.",
+      "noPricedRows": "Enter a price for at least one variant. Variants without a price are skipped.",
       "duplicateBatchEntry": "یک قلم موجودی فقط می‌تواند در یک گروه ظاهر شود (ایجاد، به‌روزرسانی یا حذف)."
     }
   },

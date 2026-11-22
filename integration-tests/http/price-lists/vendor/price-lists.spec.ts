@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
 import { createSellerUser } from "../../../helpers/create-seller-user"
 import { createVendorProduct } from "../../../helpers/create-product"
+import { createShippingProfile } from "../../../helpers/create-shipping-profile"
 
 jest.setTimeout(50000)
 
@@ -25,11 +26,7 @@ medusaIntegrationTestRunner({
                     )
                 ).data.stock_location
                 const profile = (
-                    await api.post(
-                        `/vendor/shipping-profiles`,
-                        { name: `Profile ${variantId}`, type: "default" },
-                        headers
-                    )
+                    { data: { shipping_profile: await createShippingProfile(getContainer(), { name: `Profile ${variantId}`, type: "default" }) } }
                 ).data.shipping_profile
 
                 return (

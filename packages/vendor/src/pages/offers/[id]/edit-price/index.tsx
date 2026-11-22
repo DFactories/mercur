@@ -18,6 +18,7 @@ import { usePricePreferences } from "../../../../hooks/api/price-preferences"
 import { useProduct, productsQueryKeys } from "../../../../hooks/api/products"
 import { offerQueryKeys } from "../../../../hooks/api/offers"
 import { useCurrentSeller } from "../../../../hooks/api/sellers"
+import { castNumber } from "../../../../lib/cast-number"
 import { sdk } from "../../../../lib/client"
 import { queryClient } from "../../../../lib/query-client"
 import { OFFER_PRODUCT_DETAIL_FIELDS } from "../../common/constants"
@@ -27,7 +28,7 @@ type EditPriceRow = {
   offer_id: string
   variant_title: string
   product_thumbnail?: string | null
-  prices: Record<string, number | "">
+  prices: Record<string, number | string>
 }
 
 type FormValues = { rows: EditPriceRow[] }
@@ -44,11 +45,12 @@ type PriceProduct = HttpTypes.AdminProduct & {
  * backend now rejects a non-positive amount outright, which turned the same
  * mistake into a half-saved grid — see `collectPriceRows`.
  */
-const parsePrice = (v: number | "" | undefined | null): number | null => {
+const parsePrice = (v: number | string | undefined | null): number | null => {
   if (v === "" || v === null || v === undefined) {
     return null
   }
-  const parsed = Number(v)
+  // castNumber: a decimal comma is a decimal point (upstream #1520).
+  const parsed = castNumber(v)
   return Number.isFinite(parsed) ? parsed : null
 }
 

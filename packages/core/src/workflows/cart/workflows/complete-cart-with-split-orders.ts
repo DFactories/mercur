@@ -60,6 +60,14 @@ type CompleteCartWithSplitOrdersWorkflowInput = {
     cart_id: string
 }
 
+export type SetOrderStatusHookResult =
+    | {
+          status?: OrderStatus
+          /** Keyed by seller id; takes precedence over `status`. */
+          status_by_seller_id?: Record<string, OrderStatus>
+      }
+    | undefined
+
 // All three are read as SECONDS: `retentionTime` by the workflow engine,
 // `timeout` and `ttl` by `acquireLockStep`. In milliseconds a stored execution
 // was kept for 8 years, a second completion waited 8 hours for the lock, and
@@ -114,6 +122,15 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
             cart: cartData.data,
         })
 
+        /**
+         * Decides the initial status of the orders this cart splits into, e.g.
+         * `REQUIRES_ACTION` when a seller must accept an order before fulfilment.
+         * Returning nothing keeps `PENDING`.
+         */
+        const setOrderStatus = createHook("setOrderStatus", {
+            cart: cartData.data,
+        })
+
         const createdOrderGroup = when("create-order-group", { orderGroupId }, ({ orderGroupId }) => {
             return !orderGroupId
         }).then(() => {
@@ -148,7 +165,10 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                 }
             )
 
-            const { ordersToCreate, sellerOrdersMap, offerIdsByOrderId } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data }, ({ cart, shippingOptionsData }) => {
+            const orderStatusResult = setOrderStatus.getResult()
+
+            const { ordersToCreate, sellerOrdersMap, offerIdsByOrderId } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, orderStatusResult }, ({ cart, shippingOptionsData, orderStatusResult }) => {
+                const statusResult = orderStatusResult as SetOrderStatusHookResult
                 const cartSellerIds = new Set<string>(
                     (cart.items ?? [])
                         .map((item: any) => item.offer?.seller_id)
@@ -259,12 +279,17 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                     }
 
                     const orderId = generateEntityId(undefined, 'order')
+                    const status =
+                        statusResult?.status_by_seller_id?.[sellerId] ??
+                        statusResult?.status ??
+                        OrderStatus.PENDING
+
                     ordersToCreate.push({
                         id: orderId,
                         region_id: cart.region?.id,
                         customer_id: cart.customer?.id,
                         sales_channel_id: cart.sales_channel_id,
-                        status: OrderStatus.PENDING,
+                        status,
                         email: cart.email,
                         currency_code: cart.currency_code,
                         locale: cart.locale,
@@ -629,7 +654,7 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
         })
 
         return new WorkflowResponse(result, {
-            hooks: [validate],
+            hooks: [validate, setOrderStatus],
         })
     }
 )

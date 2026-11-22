@@ -58,13 +58,13 @@
   },
   "devDependencies": {
     "cors": "^2.8.5",
-    "@medusajs/core-flows": "2.18.0",
-    "@medusajs/cli": "2.18.0",
-    "@medusajs/framework": "2.18.0",
-    "@medusajs/icons": "2.18.0",
-    "@medusajs/medusa": "2.18.0",
-    "@medusajs/test-utils": "2.18.0",
-    "@medusajs/ui": "4.1.19",
+    "@medusajs/core-flows": "2.20.1",
+    "@medusajs/cli": "2.20.1",
+    "@medusajs/framework": "2.20.1",
+    "@medusajs/icons": "2.20.1",
+    "@medusajs/medusa": "2.20.1",
+    "@medusajs/test-utils": "2.20.1",
+    "@medusajs/ui": "4.2.3",
     "@mercurjs/types": "2.3.1-dfactories.3",
     "@swc/core": "^1.7.28",
     "@types/cors": "^2.8.17",
@@ -80,29 +80,29 @@
     "tsx": "^4.19.2",
     "typescript": "5.9.3",
     "yalc": "^1.0.0-pre.53",
-    "@medusajs/types": "2.18.0",
+    "@medusajs/types": "2.20.1",
     "multer": "^2.0.2",
     "jsonwebtoken": "^9.0.2",
     "@mercurjs/cli": "2.3.1-dfactories.0",
     "vitest": "4.1.10"
   },
   "peerDependencies": {
-    "@medusajs/admin-sdk": ">=2.18.0",
-    "@medusajs/cli": ">=2.18.0",
-    "@medusajs/framework": ">=2.18.0",
-    "@medusajs/icons": ">=2.18.0",
-    "@medusajs/medusa": ">=2.18.0",
-    "@medusajs/test-utils": ">=2.18.0",
+    "@medusajs/admin-sdk": ">=2.20.1",
+    "@medusajs/cli": ">=2.20.1",
+    "@medusajs/framework": ">=2.20.1",
+    "@medusajs/icons": ">=2.20.1",
+    "@medusajs/medusa": ">=2.20.1",
+    "@medusajs/test-utils": ">=2.20.1",
     "express": "^4.21.0"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
-    "http-proxy-middleware": "^3.0.3",
     "@orama/orama": "^3.1.18",
     "pkg-dir": "4",
     "resolve-cwd": "^3.0.0",
-    "zod": "4.4.3"
+    "zod": "4.4.3",
+    "http-proxy-middleware": "^3.0.3"
   }
 }

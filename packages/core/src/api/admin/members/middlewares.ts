@@ -1,3 +1,5 @@
+import { PolicyResource } from "../../utils/policy-resources"
+import { PolicyOperation } from "@medusajs/framework/utils"
 import { MiddlewareRoute } from "@medusajs/framework/http"
 import {
   validateAndTransformBody,
@@ -16,6 +18,12 @@ export const adminMembersMiddlewares: MiddlewareRoute[] = [
         AdminGetMembersParams,
         adminMemberListQueryConfig.list
       ),
+    ],
+    policies: [
+      {
+        resource: PolicyResource.seller_member,
+        operation: PolicyOperation.read,
+      },
     ],
   },
   {

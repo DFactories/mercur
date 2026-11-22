@@ -5,7 +5,11 @@ import customFields from "virtual:mercur/custom-fields";
 import { HelmetProvider } from "react-helmet-async";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ExtensionProvider } from "@mercurjs/dashboard-shared";
-import { DirectionProvider, ThemeProvider } from "./providers";
+import {
+  DirectionProvider,
+  FeatureFlagProvider,
+  ThemeProvider,
+} from "./providers";
 import { I18nProvider, Toaster, TooltipProvider } from "@medusajs/ui";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { I18n } from "./components/utilities/i18n";
@@ -41,19 +45,21 @@ export default function App() {
       <HelmetProvider>
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
-            <ExtensionProvider
-              widgets={widgets}
-              navigation={navigation}
-              customFields={customFields}
-            >
-              <I18n />
-              <DirectionProvider>
-                <I18nProvider>
-                  <RouterProvider router={getRouter()} />
-                </I18nProvider>
-              </DirectionProvider>
-              <Toaster />
-            </ExtensionProvider>
+            <FeatureFlagProvider>
+              <ExtensionProvider
+                widgets={widgets}
+                navigation={navigation}
+                customFields={customFields}
+              >
+                <I18n />
+                <DirectionProvider>
+                  <I18nProvider>
+                    <RouterProvider router={getRouter()} />
+                  </I18nProvider>
+                </DirectionProvider>
+                <Toaster />
+              </ExtensionProvider>
+            </FeatureFlagProvider>
           </ThemeProvider>
         </QueryClientProvider>
       </HelmetProvider>

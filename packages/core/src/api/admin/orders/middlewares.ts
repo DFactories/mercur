@@ -1,3 +1,5 @@
+import { PolicyOperation } from "@medusajs/framework/utils"
+import { PolicyResource } from "../../utils/policy-resources"
 import {
   AuthenticatedMedusaRequest,
   maybeApplyLinkFilter,
@@ -53,6 +55,12 @@ export const adminOrdersMiddlewares: MiddlewareRoute[] = [
       validateAndTransformQuery(AdminGetOrdersParams, listTransformQueryConfig),
       maybeApplySellerOrderFilter,
       applySpellingInsensitiveSearch("order"),
+    ],
+    policies: [
+      {
+        resource: PolicyResource.order,
+        operation: PolicyOperation.read,
+      },
     ],
   },
 ]

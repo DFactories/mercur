@@ -1,17 +1,12 @@
-import {
-  MiddlewareRoute,
-} from "@medusajs/framework/http"
-import {
-  validateAndTransformBody,
-  validateAndTransformQuery,
-} from "@medusajs/framework"
+import { PolicyResource } from "../../utils/policy-resources"
+import { PolicyOperation } from "@medusajs/framework/utils"
+import { MiddlewareRoute } from "@medusajs/framework/http"
+import { validateAndTransformQuery } from "@medusajs/framework"
 
 import { vendorShippingProfileQueryConfig } from "./query-config"
 import {
-  VendorCreateShippingProfile,
   VendorGetShippingProfileParams,
   VendorGetShippingProfilesParams,
-  VendorUpdateShippingProfile,
 } from "./validators"
 
 export const vendorShippingProfilesMiddlewares: MiddlewareRoute[] = [
@@ -23,19 +18,12 @@ export const vendorShippingProfilesMiddlewares: MiddlewareRoute[] = [
         VendorGetShippingProfilesParams,
         vendorShippingProfileQueryConfig.list
       ),
-      // NOTE: no seller link-filter here. The GET handler returns the seller's
-      // own profiles UNION the global (admin-curated) profiles — see route.ts.
     ],
-  },
-  {
-    method: ["POST"],
-    matcher: "/vendor/shipping-profiles",
-    middlewares: [
-      validateAndTransformBody(VendorCreateShippingProfile),
-      validateAndTransformQuery(
-        VendorGetShippingProfileParams,
-        vendorShippingProfileQueryConfig.retrieve
-      ),
+    policies: [
+      {
+        resource: PolicyResource.shipping_profile,
+        operation: PolicyOperation.read,
+      },
     ],
   },
   {
@@ -47,21 +35,11 @@ export const vendorShippingProfilesMiddlewares: MiddlewareRoute[] = [
         vendorShippingProfileQueryConfig.retrieve
       ),
     ],
-  },
-  {
-    method: ["POST"],
-    matcher: "/vendor/shipping-profiles/:id",
-    middlewares: [
-      validateAndTransformBody(VendorUpdateShippingProfile),
-      validateAndTransformQuery(
-        VendorGetShippingProfileParams,
-        vendorShippingProfileQueryConfig.retrieve
-      ),
+    policies: [
+      {
+        resource: PolicyResource.shipping_profile,
+        operation: PolicyOperation.read,
+      },
     ],
-  },
-  {
-    method: ["DELETE"],
-    matcher: "/vendor/shipping-profiles/:id",
-    middlewares: [],
   },
 ]

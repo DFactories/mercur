@@ -34,8 +34,13 @@ import {
   Tooltip,
 } from "@medusajs/ui"
 
-import { DisplayExtensionZone, WidgetZone } from "@mercurjs/dashboard-shared"
+import {
+  DisplayExtensionZone,
+  useActionLocks,
+  WidgetZone,
+} from "@mercurjs/dashboard-shared"
 import { ActionMenu } from "@components/common/action-menu"
+import { isOrderAwaitingAction } from "@mercurjs/dashboard-shared"
 import {
   useOrderCommissionLines,
   useOrderPreview,
@@ -236,8 +241,17 @@ const Header = ({
   orderPreview?: AdminOrderPreview
 }) => {
   const { t } = useTranslation()
+  const lock = useActionLocks("order", order)
+  const editLock = lock("edit")
+  const returnLock = lock("return")
+  const exchangeLock = lock("exchange")
+  const claimLock = lock("claim")
 
-  const isCanceled = !!order.canceled_at
+  const isAwaitingAction = isOrderAwaitingAction(order)
+  const isLocked = !!order.canceled_at || isAwaitingAction
+  const awaitingActionTooltip = isAwaitingAction
+    ? t("orders.requiresAction.actionUnavailable")
+    : undefined
   const returnOutOfPolicy = isOutsidePolicyWindow(order, RETURN_POLICY_DAYS)
   const exchangeOutOfPolicy = isOutsidePolicyWindow(
     order,
@@ -255,7 +269,7 @@ const Header = ({
     orderChange?.change_type === "edit" && orderChange?.status === "pending"
 
   const editDisabled =
-    isCanceled ||
+    isLocked ||
     (!!orderChange && orderChange.change_type !== "edit") ||
     (orderChange?.change_type === "edit" && orderChange?.status === "requested")
 
@@ -288,7 +302,8 @@ const Header = ({
                     : "orders.edits.create"
                 ),
                 to: "edit",
-                disabled: editDisabled,
+                disabled: editDisabled || !!editLock,
+                disabledTooltip: editLock ?? awaitingActionTooltip,
                 icon: <PencilSquare />,
               },
             ],
@@ -299,15 +314,19 @@ const Header = ({
                 label: t("orders.returns.create"),
                 to: "returns/create",
                 disabled:
-                  isCanceled ||
+                  isLocked ||
                   returnOutOfPolicy ||
                   shouldDisableReturn ||
-                  returnDisabledByChange,
-                disabledTooltip: returnOutOfPolicy
-                  ? t("orders.returns.outOfPolicy", {
-                      days: RETURN_POLICY_DAYS,
-                    })
-                  : undefined,
+                  returnDisabledByChange ||
+                  !!returnLock,
+                disabledTooltip:
+                  returnLock ??
+                  awaitingActionTooltip ??
+                  (returnOutOfPolicy
+                    ? t("orders.returns.outOfPolicy", {
+                        days: RETURN_POLICY_DAYS,
+                      })
+                    : undefined),
                 icon: <ArrowUturnLeft />,
               },
               {
@@ -317,15 +336,19 @@ const Header = ({
                     : t("orders.exchanges.create"),
                 to: "exchanges/create",
                 disabled:
-                  isCanceled ||
+                  isLocked ||
                   exchangeOutOfPolicy ||
                   shouldDisableReturn ||
-                  exchangeDisabledByChange,
-                disabledTooltip: exchangeOutOfPolicy
-                  ? t("orders.exchanges.outOfPolicy", {
-                      days: EXCHANGE_POLICY_DAYS,
-                    })
-                  : undefined,
+                  exchangeDisabledByChange ||
+                  !!exchangeLock,
+                disabledTooltip:
+                  exchangeLock ??
+                  awaitingActionTooltip ??
+                  (exchangeOutOfPolicy
+                    ? t("orders.exchanges.outOfPolicy", {
+                        days: EXCHANGE_POLICY_DAYS,
+                      })
+                    : undefined),
                 icon: <ArrowPath />,
               },
               {
@@ -335,15 +358,19 @@ const Header = ({
                     : t("orders.claims.create"),
                 to: "claims/create",
                 disabled:
-                  isCanceled ||
+                  isLocked ||
                   claimOutOfPolicy ||
                   shouldDisableReturn ||
-                  claimDisabledByChange,
-                disabledTooltip: claimOutOfPolicy
-                  ? t("orders.claims.outOfPolicy", {
-                      days: CLAIM_POLICY_DAYS,
-                    })
-                  : undefined,
+                  claimDisabledByChange ||
+                  !!claimLock,
+                disabledTooltip:
+                  claimLock ??
+                  awaitingActionTooltip ??
+                  (claimOutOfPolicy
+                    ? t("orders.claims.outOfPolicy", {
+                        days: CLAIM_POLICY_DAYS,
+                      })
+                    : undefined),
                 icon: <ExclamationCircle />,
               },
             ],
@@ -355,11 +382,13 @@ const Header = ({
 }
 
 const Item = ({
+  order,
   item,
   currencyCode,
   returns,
   reservation,
 }: {
+  order: HttpTypes.AdminOrder
   item: AdminOrderLineItem
   currencyCode: string
   returns: ReturnWithReason[]
@@ -445,6 +474,7 @@ const Item = ({
                     : t("orders.reservations.notAllocatedLabel")}
                 </StatusBadge>
               )}
+              <WidgetZone id="orders.detail.item" data={{ order, item }} />
             </div>
           </div>
 
@@ -491,6 +521,7 @@ const ItemBreakdown = ({
       {order.items?.map((item) => {
         return (
           <Item
+            order={order}
             key={item.id}
             item={item}
             currencyCode={order.currency_code}

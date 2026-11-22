@@ -5,6 +5,7 @@ import {
 } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createSellerUser } from "../../helpers/create-seller-user"
+import { createShippingProfile } from "../../helpers/create-shipping-profile"
 
 /**
  * A shipping option may only stand on things its seller may use.
@@ -18,8 +19,9 @@ import { createSellerUser } from "../../helpers/create-seller-user"
  * The same question, asked of every id a vendor can send on these routes:
  *
  *   - `service_zone_id` on create: must belong to a warehouse of the caller;
- *   - `shipping_profile_id` on create and on update: the caller's own profile
- *     or a global one (no seller link), never another seller's;
+ *   - `shipping_profile_id` on create and on update: a profile that exists.
+ *     Profiles are the operator's shared catalogue (upstream #1498), so there
+ *     is no "another seller's profile" left to refuse;
  *   - a rule id on `/:id/rules/batch`: must be a rule of the option in the URL;
  *   - `GET /vendor/fulfillment-sets/:id/service-zones/:zone_id`: the zone must
  *     be a zone of that fulfillment set.
@@ -80,11 +82,7 @@ medusaIntegrationTestRunner({
                 )
 
                 const profile = (
-                    await api.post(
-                        `/vendor/shipping-profiles`,
-                        { name: `Profile${suffix}`, type: "default" },
-                        headers
-                    )
+                    { data: { shipping_profile: await createShippingProfile(getContainer(), { name: `Profile${suffix}`, type: "default" }) } }
                 ).data.shipping_profile
 
                 return { fulfillmentSet, serviceZone, profile }
@@ -160,13 +158,13 @@ medusaIntegrationTestRunner({
                 expect(await optionsOnZone(ownerGround.serviceZone.id)).toHaveLength(0)
             })
 
-            it("refuses another seller's shipping profile on create", async () => {
+            it("refuses a shipping profile that does not exist on create", async () => {
                 const created = await api
                     .post(
                         `/vendor/shipping-options`,
                         optionBody(
                             intruderGround.serviceZone.id,
-                            ownerGround.profile.id
+                            "sp_does_not_exist"
                         ),
                         intruderHeaders
                     )
@@ -178,7 +176,7 @@ medusaIntegrationTestRunner({
                 ).toHaveLength(0)
             })
 
-            it("refuses another seller's shipping profile on update", async () => {
+            it("refuses a shipping profile that does not exist on update", async () => {
                 const own = await api.post(
                     `/vendor/shipping-options`,
                     optionBody(
@@ -192,7 +190,7 @@ medusaIntegrationTestRunner({
                 const updated = await api
                     .post(
                         `/vendor/shipping-options/${own.data.shipping_option.id}`,
-                        { shipping_profile_id: ownerGround.profile.id },
+                        { shipping_profile_id: "sp_does_not_exist" },
                         intruderHeaders
                     )
                     .catch((e: any) => e.response)
@@ -202,7 +200,7 @@ medusaIntegrationTestRunner({
                 expect(stored.shipping_profile_id).toEqual(intruderGround.profile.id)
             })
 
-            it("accepts a global shipping profile on create and on update", async () => {
+            it("accepts the operator's shipping profile on create and on update", async () => {
                 const fulfillmentModule = appContainer.resolve<IFulfillmentModuleService>(
                     Modules.FULFILLMENT
                 )

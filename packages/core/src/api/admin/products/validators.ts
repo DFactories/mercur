@@ -400,9 +400,15 @@ const BatchAttributeUpdate = z
       .array(z.union([matchText(), z.object({ value: matchText() }).strict()]))
       .optional(),
     remove: z.array(z.string()).optional(),
+    value_ids: z.array(z.string()).optional(),
     value: BatchAttributeScalar.optional(),
   })
   .strict()
+  .refine((v) => !v.value_ids || (!v.add && !v.remove), {
+    message:
+      "value_ids replaces the whole selection and cannot be combined with add or remove",
+    path: ["value_ids"],
+  })
 
 const BatchProductAttributes = z.object({
   add: z.array(BatchAttributeAdd).optional(),

@@ -10,7 +10,12 @@ import { INavItem, NavItem } from "../nav-item";
 import { Shell } from "../shell";
 import { UserMenu } from "../user-menu";
 import menuItemsModule from "virtual:mercur/menu-items";
-import { getMenuItemsByType } from "../../../utils/routes";
+import { usePermissions } from "@mercurjs/dashboard-shared";
+import {
+  filterMenuItemsByPermissions,
+  getMenuItemsByType,
+} from "../../../utils/routes";
+import { getRoutePermission } from "../../../lib/permissions/route-permissions";
 
 export const SettingsLayout = () => {
   const Sidebar = components.SettingsSidebar ? components.SettingsSidebar : SettingsSidebar;
@@ -22,17 +27,32 @@ export const SettingsLayout = () => {
 };
 
 const allMenuItems = menuItemsModule.menuItems ?? [];
-const customSettingsItems = getMenuItemsByType(allMenuItems, "settings");
-const extensionNavItems: INavItem[] = customSettingsItems
-  .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
-  .map((item) => ({
-    label: item.label,
-    to: item.path,
-    translationNs: item.translationNs,
-  }));
+
+const useExtensionNavItems = (): INavItem[] => {
+  const { hasAnyPermission, hasAllPermissions } = usePermissions();
+
+  return useMemo(
+    () =>
+      getMenuItemsByType(
+        filterMenuItemsByPermissions(allMenuItems, {
+          hasAnyPermission,
+          hasAllPermissions,
+        }),
+        "settings",
+      )
+        .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
+        .map((item) => ({
+          label: item.label,
+          to: item.path,
+          translationNs: item.translationNs,
+        })),
+    [hasAnyPermission, hasAllPermissions],
+  );
+};
 
 const useSettingRoutes = (): INavItem[] => {
   const { t } = useTranslation();
+  const extensionNavItems = useExtensionNavItems();
 
   return useMemo(
     () => [
@@ -62,7 +82,7 @@ const useSettingRoutes = (): INavItem[] => {
       },
       ...extensionNavItems,
     ],
-    [t],
+    [t, extensionNavItems],
   );
 };
 
@@ -79,7 +99,16 @@ const getSafeFromValue = (from: string) => {
 };
 
 const SettingsSidebar = () => {
-  const generalRoutes = useSettingRoutes();
+  const { hasPermission } = usePermissions();
+
+  // Hides links the actor can't open. `RoutePermissionGuard` is what actually
+  // refuses the route; this only keeps the sidebar honest.
+  const canReach = ({ to }: INavItem) => {
+    const permission = getRoutePermission(to);
+    return !permission || hasPermission(permission);
+  };
+
+  const generalRoutes = useSettingRoutes().filter(canReach);
 
   const { t } = useTranslation();
 

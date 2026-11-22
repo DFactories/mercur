@@ -5,6 +5,7 @@ import { MercurModules } from "@mercurjs/types"
 import { adminHeaders, createAdminUser } from "../../helpers/create-admin-user"
 import { createVendorProduct } from "../../helpers/create-product"
 import { createSellerUser } from "../../helpers/create-seller-user"
+import { createShippingProfile } from "../../helpers/create-shipping-profile"
 
 /**
  * A list search finds the same rows whichever keyboard typed it.
@@ -111,11 +112,7 @@ medusaIntegrationTestRunner({
           await api.post(`/vendor/stock-locations`, { name: "WH" }, seller.headers)
         ).data.stock_location
         const profile = (
-          await api.post(
-            `/vendor/shipping-profiles`,
-            { name: "Profile", type: "default" },
-            seller.headers
-          )
+          { data: { shipping_profile: await createShippingProfile(getContainer(), { name: "Profile", type: "default" }) } }
         ).data.shipping_profile
         const product = await createVendorProduct(api, seller.headers, {
           title: "کیسه زباله",

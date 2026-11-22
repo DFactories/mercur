@@ -10,6 +10,7 @@ import {
 } from "@medusajs/framework/utils"
 import { MercurModules, SellerStatus } from "@mercurjs/types"
 import { createSellerUser } from "../../../helpers/create-seller-user"
+import { createShippingProfile } from "../../../helpers/create-shipping-profile"
 import {
     createVendorProduct,
     assignProductsToSeller,
@@ -100,13 +101,9 @@ medusaIntegrationTestRunner({
                     )
                 }
 
-                const shippingProfile = (
-                    await api.post(
-                        `/vendor/shipping-profiles`,
-                        { name: `${opts.name} Profile ${tag}`, type: "default" },
-                        headers
-                    )
-                ).data.shipping_profile
+                const shippingProfile = await createShippingProfile(appContainer, {
+                    name: `${opts.name} Profile ${tag}`,
+                })
 
                 const offer = (
                     await api.post(

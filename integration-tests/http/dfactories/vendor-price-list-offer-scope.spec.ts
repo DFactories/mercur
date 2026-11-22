@@ -13,6 +13,7 @@ import {
   generatePublishableKey,
   generateStoreHeaders,
 } from "../../helpers/create-admin-user"
+import { createShippingProfile } from "../../helpers/create-shipping-profile"
 
 /**
  * REGRESSION — a seller's price list may only price that seller's own offers.
@@ -91,11 +92,7 @@ medusaIntegrationTestRunner({
           created.headers
         )
         const profile = (
-          await api.post(
-            `/vendor/shipping-profiles`,
-            { name: `${name} Profile`, type: "default" },
-            created.headers
-          )
+          { data: { shipping_profile: await createShippingProfile(getContainer(), { name: `${name} Profile`, type: "default" }) } }
         ).data.shipping_profile
 
         return {

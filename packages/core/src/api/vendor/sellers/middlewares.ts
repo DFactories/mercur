@@ -1,3 +1,4 @@
+import { PolicyResource } from "../../utils/policy-resources"
 import {
   ensureSellerIdParamMiddleware,
   ensureSellerMemberParamMiddleware,
@@ -43,6 +44,12 @@ export const vendorSellersMiddlewares: MiddlewareRoute[] =
         VendorGetSellerParams,
         QueryConfig.retrieveVendorSellerQueryConfig
       ),
+    ],
+    policies: [
+      {
+        resource: PolicyResource.seller,
+        operation: PolicyOperation.read,
+      },
     ],
   },
   {

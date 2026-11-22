@@ -21,6 +21,7 @@ import {
   paymentProviderFallback,
   paymentProviderLabelKey,
 } from "@lib/payment-provider-label"
+import { isOrderActionable } from "@mercurjs/dashboard-shared"
 import { useDate } from "@hooks/use-date"
 
 type PaymentRefund = {
@@ -146,6 +147,7 @@ const PaymentRow = ({
   const isFullyRefunded =
     refundedAmount > 0 && refundedAmount >= (payment.amount as number)
   const canRefund =
+    isOrderActionable(order) &&
     !!payment.captured_at && !payment.canceled_at && !isFullyRefunded
 
   return (

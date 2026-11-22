@@ -8,6 +8,7 @@ import { useSearchParams } from "react-router-dom";
 import { RouteFocusModal, useRouteModal } from "../../../../components/modals";
 import { TabbedForm } from "../../../../components/tabbed-form/tabbed-form";
 import { useBulkCreateOffers } from "../../../../hooks/api/offers";
+import { castNumber } from "../../../../lib/cast-number";
 import { useProducts } from "../../../../hooks/api/products";
 import { useCurrentSeller } from "../../../../hooks/api/sellers";
 import { useStockLocations } from "../../../../hooks/api/stock-locations";
@@ -28,9 +29,9 @@ const DEFAULTS: CreateOfferFormValues = {
   variants: [],
 };
 
-const numericOrZero = (v: number | "" | undefined | null): number => {
+const numericOrZero = (v: number | string | undefined | null): number => {
   if (v === "" || v === null || v === undefined) return 0;
-  return Number(v) || 0;
+  return castNumber(v) || 0;
 };
 
 const attachErrorToRow = (
@@ -181,6 +182,9 @@ export const CreateOfferForm = () => {
       return;
     }
 
+    // The rows are the ones the producer ticked (`isRowOffered`), not the ones
+    // that happen to carry a price as upstream v2.3.5 reads them (#1522): a
+    // ticked row without a price is an error here, never a silent skip.
     const offeredIndexes = variants
       .map((row, index) => (isRowOffered(row) ? index : -1))
       .filter((index) => index >= 0);
