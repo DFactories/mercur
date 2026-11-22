@@ -58,3 +58,6 @@ docs/specs/
 .env.bak
 
 .playwright-mcp/
+
+# files the upload specs write while they run
+integration-tests/static/
