@@ -5,25 +5,25 @@ import {
   MedusaResponse,
 } from "@medusajs/framework/http"
 import { MiddlewareRoute } from "@medusajs/medusa"
-import { sellerVisibilityFilters } from "../../utils/sellers"
 
 import * as QueryConfig from "./query-config"
 import { StoreGetSellersParams, StoreGetSellerParams } from "./validators"
+import { storeSellerVisibilityFilter } from "../../utils/sellers"
 
 function applySellerOpenFilters(
   req: MedusaRequest,
   _res: MedusaResponse,
   next: MedusaNextFunction
 ) {
-  // One shared definition of "visible", so this route and the offer/product
-  // routes can never answer the question differently — they used to hold two
-  // copies of the predicate and both copies were wrong the same way.
-  const { status, $or } = sellerVisibilityFilters()
+  // One shared definition of "visible" (utils/sellers.ts), so this route and
+  // the offer/product routes can never answer the question differently.
+  const { status, $and } = storeSellerVisibilityFilter(new Date())
 
   req.filterableFields.status ??= status
-
-  req.filterableFields.$and ??= []
-    ; (req.filterableFields.$and as any[]).push({ $or })
+  req.filterableFields.$and = [
+    ...((req.filterableFields.$and as unknown[] | undefined) ?? []),
+    ...$and,
+  ]
 
   next()
 }

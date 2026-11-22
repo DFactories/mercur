@@ -4,8 +4,12 @@ import { AuthHero } from "../layout/auth-hero";
 
 type WizardPreviewProps = {
   currentStep: number;
+  /** Labels of the wizard's steps, in order. */
+  steps: string[];
 };
 
-export const WizardPreview = ({ currentStep }: WizardPreviewProps) => {
-  return <AuthHero variant="onboarding" currentStep={currentStep} />;
+export const WizardPreview = ({ currentStep, steps }: WizardPreviewProps) => {
+  return (
+    <AuthHero variant="onboarding" currentStep={currentStep} steps={steps} />
+  );
 };

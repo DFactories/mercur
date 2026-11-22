@@ -1,6 +1,13 @@
 import { configManager } from "@medusajs/framework/config"
-import { Context, DAL, FindConfig, InternalModuleDeclaration } from "@medusajs/framework/types"
 import {
+  Context,
+  DAL,
+  FindConfig,
+  InternalModuleDeclaration,
+  ModulesSdkTypes,
+} from "@medusajs/framework/types"
+import {
+  EmitEvents,
   generateJwtToken,
   InjectManager,
   isValidHandle,
@@ -22,7 +29,7 @@ import {
   MemberInvite,
   OrderGroup,
 } from "./models"
-import { OrderGroupRepository } from "./repositories"
+import { OrderGroupRepository, SellerStatisticsRepository } from "./repositories"
 import {
   describeMemberIdentity,
   findMemberByIdentity,
@@ -31,7 +38,22 @@ import {
   type MemberIdentity,
 } from "./utils/member-identity"
 import { withoutImplicitHandleChange } from "./utils/seller-handle"
-import { MemberDTO, MemberInviteDTO, OrderGroupDTO, SellerDTO, SellerModuleOptions } from "@mercurjs/types"
+import {
+  ISellerModuleService,
+  MemberDTO,
+  MemberInviteDTO,
+  OrderGroupDTO,
+  SellerDTO,
+  SellerModuleOptions,
+  SellerStatisticsInput,
+  SellerStatisticsOutput,
+  SellerStatus,
+} from "@mercurjs/types"
+
+type SellerInput = Record<string, unknown> & {
+  name?: string
+  handle?: string | null
+}
 
 const DEFAULT_INVITE_VALID_DURATION_SECONDS = 60 * 60 * 24 * 7 // 7 days
 
@@ -46,7 +68,9 @@ type CreateMemberInviteInput = MemberIdentity & {
 
 type InjectedDependencies = {
   orderGroupRepository: OrderGroupRepository
+  sellerStatisticsRepository: SellerStatisticsRepository
   baseRepository: DAL.RepositoryService
+  sellerService: ModulesSdkTypes.IMedusaInternalService<typeof Seller>
 }
 
 class SellerModuleService extends MedusaService({
@@ -58,20 +82,31 @@ class SellerModuleService extends MedusaService({
   SellerMember,
   MemberInvite,
   OrderGroup,
-}) {
+}) implements ISellerModuleService {
   protected readonly orderGroupRepository_: OrderGroupRepository
+  protected readonly sellerStatisticsRepository_: SellerStatisticsRepository
   protected readonly baseRepository_: DAL.RepositoryService
+  protected readonly sellerService_: ModulesSdkTypes.IMedusaInternalService<
+    typeof Seller
+  >
   protected readonly options_: SellerModuleOptions
 
   constructor(
-    { orderGroupRepository, baseRepository }: InjectedDependencies,
+    {
+      orderGroupRepository,
+      sellerStatisticsRepository,
+      baseRepository,
+      sellerService,
+    }: InjectedDependencies,
     protected readonly moduleDeclaration?: InternalModuleDeclaration,
   ) {
     // @ts-ignore
     // eslint-disable-next-line prefer-rest-params
     super(...arguments)
     this.orderGroupRepository_ = orderGroupRepository
+    this.sellerStatisticsRepository_ = sellerStatisticsRepository
     this.baseRepository_ = baseRepository
+    this.sellerService_ = sellerService
 
     const opts = (moduleDeclaration?.options as SellerModuleOptions) ?? {}
     this.options_ = {
@@ -83,13 +118,72 @@ class SellerModuleService extends MedusaService({
     }
   }
 
-  @InjectTransactionManager()
-  // @ts-ignore
+  @InjectManager()
+  async getStatistics(
+    _input: SellerStatisticsInput = {},
+    @MedusaContext() sharedContext: Context = {},
+  ): Promise<SellerStatisticsOutput> {
+    const rows = await this.sellerStatisticsRepository_.countByStatus(sharedContext)
+
+    const by_status = Object.fromEntries(
+      Object.values(SellerStatus).map((status) => [status, 0]),
+    ) as Record<SellerStatus, number>
+    let premium = 0
+    for (const row of rows) {
+      by_status[row.status as SellerStatus] = Number(row.count)
+      premium += Number(row.premium ?? 0)
+    }
+
+    return {
+      total: Object.values(by_status).reduce((sum, count) => sum + count, 0),
+      premium,
+      by_status,
+    }
+  }
+
+  // Entity events are only queued when the context carries a message aggregator,
+  // so overrides of generated methods need @EmitEvents to emit seller.seller.*.
+  @InjectManager()
+  @EmitEvents()
+  // @ts-expect-error
   async createSellers<T extends any | any[]>(
     data: T,
-    sharedContext?: Context,
+    @MedusaContext() sharedContext: Context = {},
   ): Promise<T extends any[] ? SellerDTO[] : SellerDTO> {
-    const input = (Array.isArray(data) ? data : [data]).map((seller) => {
+    const sellers = await this.sellerService_.create(
+      this.prepareSellerInput_(data),
+      sharedContext,
+    )
+    const result = await this.baseRepository_.serialize<SellerDTO[]>(sellers)
+    return (Array.isArray(data) ? result : result[0]) as any
+  }
+
+  @InjectManager()
+  @EmitEvents()
+  // @ts-expect-error
+  async updateSellers<T extends any | any[]>(
+    data: T,
+    @MedusaContext() sharedContext: Context = {},
+  ): Promise<T extends any[] ? SellerDTO[] : SellerDTO> {
+    // No name-derived handle here — that is `createSellers`' job only. See
+    // `withoutImplicitHandleChange`.
+    const input = ((Array.isArray(data) ? data : [data]) as SellerInput[]).map(
+      (seller) => {
+        this.validateSellerData_(seller)
+        return withoutImplicitHandleChange(seller)
+      },
+    )
+    const sellers = await this.sellerService_.update(input, sharedContext)
+    const result = await this.baseRepository_.serialize<SellerDTO[]>(sellers)
+    // One seller in, one seller out — as the signature promises and as
+    // `createSellers` already does.
+    return (Array.isArray(data) ? result : result[0]) as any
+  }
+
+  /** A new store's input: validated, and given a handle from its name. */
+  protected prepareSellerInput_(data: unknown) {
+    const input = (Array.isArray(data) ? data : [data]) as SellerInput[]
+    return input.map((seller) => {
       this.validateSellerData_(seller)
 
       if (!seller.handle && seller.name) {
@@ -98,29 +192,6 @@ class SellerModuleService extends MedusaService({
 
       return seller
     })
-
-    const result = await super.createSellers(input, sharedContext)
-    return (Array.isArray(data) ? result : result[0]) as any
-  }
-
-  @InjectTransactionManager()
-  // @ts-ignore
-  async updateSellers<T extends any | any[]>(
-    data: T,
-    sharedContext?: Context,
-  ): Promise<T extends any[] ? SellerDTO[] : SellerDTO> {
-    // No name-derived handle here — that is `createSellers`' job only. See
-    // `withoutImplicitHandleChange`.
-    const input = (Array.isArray(data) ? data : [data]).map((seller) => {
-      this.validateSellerData_(seller)
-      return withoutImplicitHandleChange(seller)
-    })
-
-    // @ts-ignore
-    const result = await super.updateSellers(input, sharedContext)
-    // One seller in, one seller out — as the signature promises and as
-    // `createSellers` already does. It used to return a one-element array.
-    return (Array.isArray(data) ? result : result[0]) as any
   }
 
   /**
@@ -245,6 +316,10 @@ class SellerModuleService extends MedusaService({
     })
   }
 
+  protected hashInviteToken(token: string): string {
+    return crypto.createHash("sha256").update(token).digest("hex")
+  }
+
   @InjectTransactionManager()
   // @ts-ignore
   async createMemberInvites<T extends any | any[]>(
@@ -322,30 +397,40 @@ class SellerModuleService extends MedusaService({
       }
     }
 
+    const rawTokens = new Map<string, string>()
     const input = inviteList.map((invite) => {
       const id = invite.id ?? `meminv_${crypto.randomUUID()}`
+      const token = this.generateInviteToken_(
+        {
+          id,
+          email: invite.email ?? null,
+          phone: invite.phone ?? null,
+          seller_name: sellerMap.get(invite.seller_id) ?? "",
+          // Resolved through either identity. On the phone path this was
+          // always `false`, so the accept page routed a person who already
+          // had an account into sign-up and tried to mint a second one.
+          existing_member: !!findMember(invite),
+        },
+        validDuration,
+      )
+      // Only the hash is stored; the raw token goes back to the caller once.
+      rawTokens.set(id, token)
+
       return {
         ...invite,
         id,
-        token: this.generateInviteToken_(
-          {
-            id,
-            email: invite.email ?? null,
-            phone: invite.phone ?? null,
-            seller_name: sellerMap.get(invite.seller_id) ?? "",
-            // Resolved through either identity. On the phone path this was
-            // always `false`, so the accept page routed a person who already
-            // had an account into sign-up and tried to mint a second one.
-            existing_member: !!findMember(invite),
-          },
-          validDuration,
-        ),
+        token_hash: this.hashInviteToken(token),
         accepted: invite.accepted ?? false,
         expires_at: invite.expires_at ?? new Date(Date.now() + validDuration * 1000),
       }
     })
 
-    const result = await super.createMemberInvites(input, sharedContext)
+    const created = await super.createMemberInvites(input, sharedContext)
+    const result = created.map((invite) => ({
+      ...invite,
+      token: rawTokens.get(invite.id),
+    }))
+
     return (Array.isArray(data) ? result : result[0]) as any
   }
 
@@ -371,6 +456,18 @@ class SellerModuleService extends MedusaService({
       {},
       sharedContext,
     ) as MemberInviteDTO
+
+    const presented = Buffer.from(this.hashInviteToken(token))
+    const stored = Buffer.from(invite.token_hash ?? "")
+    if (
+      presented.length !== stored.length ||
+      !crypto.timingSafeEqual(presented, stored)
+    ) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "Invalid invite token"
+      )
+    }
 
     if (invite.accepted) {
       throw new MedusaError(

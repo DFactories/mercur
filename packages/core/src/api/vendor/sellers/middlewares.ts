@@ -18,6 +18,7 @@ import { withHiddenPaymentDetails } from "../../utils/hide-seller-payment-detail
 import * as QueryConfig from "./query-config"
 import {
   VendorCreateSellerAccount,
+  VendorGetSellerHandleAvailabilityParams,
   VendorGetSellerParams,
   VendorGetSellersParams,
   VendorInviteMember,
@@ -40,8 +41,20 @@ export const vendorSellersMiddlewares: MiddlewareRoute[] =
   },
   {
     method: ["GET"],
+    matcher: "/vendor/sellers/handle-availability",
+    middlewares: [
+      validateAndTransformQuery(VendorGetSellerHandleAvailabilityParams, {}),
+    ],
+  },
+  {
+    method: ["GET"],
     matcher: "/vendor/sellers/me",
     middlewares: [
+      // Upstream takes payment and professional details off this route
+      // because it has no permission gate there. In this fork every route of
+      // this file hides the bank details from a member who does not hold
+      // `seller_payment_details` (withHiddenPaymentDetails), and the panel's
+      // store page reads them here, so they stay.
       restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetSellerParams,

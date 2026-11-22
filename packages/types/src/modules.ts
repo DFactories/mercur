@@ -17,4 +17,5 @@ export enum MercurModules {
     SEARCH = "search",
     PROMOTION_COST = "promotion_cost",
     REVIEW = "review",
+    TELEMETRY = "telemetry",
 }

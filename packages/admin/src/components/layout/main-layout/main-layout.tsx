@@ -159,6 +159,7 @@ const useSidebarRoutes = () => {
         icon: item.icon ? <item.icon /> : undefined,
         translationNs: item.translationNs,
         group: item.group ?? ADVANCED_GROUP,
+        type: "extension" as const,
         items: addNestedItems(item.path, visibleMenuItems),
       })),
   );

@@ -1,12 +1,17 @@
 import { HttpTypes } from "@medusajs/types";
 import { Alert, Text } from "@medusajs/ui";
-import { usePermissions } from "@mercurjs/dashboard-shared";
-import { useMemo } from "react";
+import { ColumnDef } from "@tanstack/react-table";
+import {
+  useExtendableGrid,
+  usePermissions,
+} from "@mercurjs/dashboard-shared";
+import { useCallback, useMemo } from "react";
 import { useFormContext, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import {
+  createDataGridExtensionColumn,
   createDataGridHelper,
   createDataGridLocationStockColumns,
   createDataGridPriceColumns,
@@ -16,9 +21,10 @@ import { Thumbnail } from "../../../../components/common/thumbnail";
 import { useRouteModal } from "../../../../components/modals";
 import { defineTabMeta } from "../../../../components/tabbed-form/types";
 import { usePricePreferences } from "../../../../hooks/api/price-preferences";
-import { useCurrentSeller } from "../../../../hooks/api/sellers";
+import { useOfferConditions } from "../../../../hooks/api/offer-conditions";
 import { useShippingProfiles } from "../../../../hooks/api/shipping-profiles";
 import { useStockLocations } from "../../../../hooks/api/stock-locations";
+import { useSellerCurrencies } from "../../common/use-seller-currencies";
 import { CreateOfferFormValues, isRowOffered, OfferVariantRow } from "./schema";
 import {
   needsStockLocation,
@@ -26,6 +32,7 @@ import {
 } from "./stock-location-notice";
 
 type ShippingProfileLite = { id: string; name?: string | null };
+type OfferConditionLite = { id: string; label: string };
 
 /**
  * The grid interleaves a non-editable product "group" row above each
@@ -92,12 +99,16 @@ const PickVariantsHint = () => {
     </Text>
   );
 };
+const LOCKED_COLUMN_IDS = ["title"];
+
+const rowPath = (row: GridRow) =>
+  isGroup(row) ? null : `variants.${row.__formIndex}`;
 
 const Root = () => {
   const form = useFormContext<CreateOfferFormValues>();
   const { setCloseOnEscape } = useRouteModal();
 
-  const { currency_code } = useCurrentSeller();
+  const { currencies, regions } = useSellerCurrencies();
   const { can } = usePermissions();
   // Disabled, the query stays pending: a member who may not read locations
   // is not told to create one.
@@ -111,11 +122,11 @@ const Root = () => {
   ) as {
     shipping_profiles?: ShippingProfileLite[];
   };
+  const { offer_conditions } = useOfferConditions();
   const { price_preferences: pricePreferences } = usePricePreferences(
     {},
     { enabled: can("price_preferences") }
   );
-
   const variants = useWatch({
     control: form.control,
     name: "variants",
@@ -138,13 +149,30 @@ const Root = () => {
     return rows;
   }, [variants]);
 
-  const columns = useColumns({
-    currencyCode: currency_code,
+  const baseColumns = useColumns({
+    currencies,
     stockLocations: stock_locations as
       | HttpTypes.AdminStockLocation[]
       | undefined,
     shippingProfiles: shipping_profiles ?? [],
+    offerConditions: offer_conditions ?? [],
     pricePreferences,
+    regions,
+  });
+
+  const createColumn = useCallback(
+    createDataGridExtensionColumn<GridRow, CreateOfferFormValues>,
+    []
+  );
+
+  const columns = useExtendableGrid<GridRow>({
+    model: "offer",
+    zone: "create",
+    tab: "stockLevelsAndPrices",
+    columns: baseColumns as ColumnDef<GridRow, unknown>[],
+    lockedColumnIds: LOCKED_COLUMN_IDS,
+    getRowPath: rowPath,
+    createColumn,
   });
 
   return (
@@ -167,19 +195,23 @@ const Root = () => {
 };
 
 type ColumnArgs = {
-  currencyCode?: string;
+  currencies?: string[];
   stockLocations?: HttpTypes.AdminStockLocation[];
   shippingProfiles?: ShippingProfileLite[];
+  offerConditions?: OfferConditionLite[];
   pricePreferences?: HttpTypes.AdminPricePreference[];
+  regions?: HttpTypes.AdminRegion[];
 };
 
 const columnHelper = createDataGridHelper<GridRow, CreateOfferFormValues>();
 
 const useColumns = ({
-  currencyCode,
+  currencies = [],
   stockLocations = [],
   shippingProfiles = [],
+  offerConditions = [],
   pricePreferences = [],
+  regions = [],
 }: ColumnArgs) => {
   const { t } = useTranslation();
 
@@ -188,7 +220,13 @@ const useColumns = ({
       value: p.id,
       label: p.name ?? p.id,
     }));
-    const currencies = currencyCode ? [currencyCode] : [];
+    const conditionOptions = offerConditions.map((c) => ({
+      value: c.id,
+      label: c.label,
+    }));
+    const cellCurrencies = Array.from(
+      new Set([...currencies, ...regions.map((r) => r.currency_code)])
+    );
 
     return [
       columnHelper.column({
@@ -287,6 +325,48 @@ const useColumns = ({
             />
           ),
       }),
+      columnHelper.column({
+        id: "condition",
+        name: t("offers.fields.condition"),
+        header: t("offers.fields.condition"),
+        field: (context) => {
+          const row = context.row.original;
+          return isGroup(row) ? null : `variants.${row.__formIndex}.condition_id`;
+        },
+        type: "select",
+        cell: (context) =>
+          isLocked(context.row.original) ? (
+            <DataGrid.ReadonlyCell context={context} />
+          ) : (
+            <DataGrid.SelectCell
+              context={context}
+              options={conditionOptions}
+              placeholder=""
+            />
+          ),
+      }),
+      columnHelper.column({
+        id: "leadtime_to_ship",
+        name: t("offers.fields.leadtime"),
+        header: t("offers.fields.leadtime"),
+        field: (context) => {
+          const row = context.row.original;
+          return isGroup(row)
+            ? null
+            : `variants.${row.__formIndex}.leadtime_to_ship`;
+        },
+        type: "number",
+        cell: (context) =>
+          isLocked(context.row.original) ? (
+            <DataGrid.ReadonlyCell context={context} />
+          ) : (
+            <DataGrid.NumberCell
+              context={context}
+              min={0}
+              placeholder={t("offers.fields.storeDefault")}
+            />
+          ),
+      }),
       ...createDataGridLocationStockColumns<GridRow, CreateOfferFormValues>({
         stockLocations,
         isReadyOnly: (context) => isLocked(context.row.original),
@@ -306,15 +386,32 @@ const useColumns = ({
         getFieldName: (context, value) => {
           const row = context.row.original;
           if (isGroup(row)) return null;
-          if (context.column.id?.startsWith("currency_prices")) {
-            return `variants.${row.__formIndex}.prices.${value}`;
-          }
-          return null;
+          return `variants.${row.__formIndex}.prices.${value}`;
         },
         t,
       }),
+      ...createDataGridPriceColumns<GridRow, CreateOfferFormValues>({
+        currencies: cellCurrencies,
+        regions,
+        pricePreferences,
+        isReadyOnly: (context) => isLocked(context.row.original),
+        getFieldName: (context, value) => {
+          const row = context.row.original;
+          if (isGroup(row)) return null;
+          return `variants.${row.__formIndex}.region_prices.${value}`;
+        },
+        t,
+      }).filter((column) => column.id?.startsWith("region_prices")),
     ];
-  }, [t, currencyCode, stockLocations, shippingProfiles, pricePreferences]);
+  }, [
+    t,
+    currencies,
+    stockLocations,
+    shippingProfiles,
+    offerConditions,
+    pricePreferences,
+    regions,
+  ]);
 };
 
 Root._tabMeta = defineTabMeta<CreateOfferFormValues>({

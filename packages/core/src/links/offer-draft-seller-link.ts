@@ -7,7 +7,12 @@ export default defineLink(
     linkable: OfferModule.linkable.offerDraft,
     field: "seller_id",
   },
-  SellerModule.linkable.seller,
+  // Named apart from the offer's own `seller`: since upstream made
+  // offer ↔ seller a writable link, `seller` is a field alias of the whole
+  // offer service, and a relationship of the same name on any of its entities
+  // stops the query engine at boot ("Conflict configuration for service
+  // "offer"").
+  { linkable: SellerModule.linkable.seller, alias: "draft_seller" },
   {
     readOnly: true,
   }

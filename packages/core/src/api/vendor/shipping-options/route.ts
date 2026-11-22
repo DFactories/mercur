@@ -13,6 +13,7 @@ import {
   getTypeDeliveryDays,
   refetchShippingOption,
 } from "./helpers"
+import { validateSellerRegionPrices } from "../regions/helpers"
 import { VendorCreateShippingOptionType } from "./validators"
 
 export const GET = async (
@@ -49,6 +50,12 @@ export const POST = async (
     sellerId,
     req.validatedBody.service_zone_id
   )
+  await validateSellerRegionPrices(
+    req.scope,
+    sellerId,
+    req.validatedBody.prices ?? []
+  )
+
   await validateSellerOrGlobalShippingProfile(
     req.scope,
     sellerId,

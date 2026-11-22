@@ -3869,8 +3869,7 @@
       "pending": "En attente",
       "processing": "En cours de traitement",
       "paid": "Payé",
-      "failed": "Échec",
-      "canceled": "Annulé"
+      "failed": "Échec"
     }
   },
   "translations": {
@@ -3961,7 +3960,7 @@
   },
   "register": {
     "title": "Rejoignez {{name}} !",
-    "hint": "Saisissez vos informations et créez un mot de passe pour configurer votre compte administrateur.",
+    "hint": "Saisissez vos informations et créez un mot de passe pour configurer le compte de votre boutique.",
     "companyName": "Nom de l'entreprise",
     "confirmPassword": "Confirmer le mot de passe",
     "signUp": "S'inscrire",

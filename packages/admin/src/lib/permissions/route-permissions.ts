@@ -13,6 +13,7 @@ import type { Permission } from "@mercurjs/dashboard-sdk"
 export const ROUTE_PERMISSIONS: Record<string, Permission | Permission[]> = {
   "/orders": "orders:view",
   "/products": "products:view",
+  "/products/inbox": ["product_changes:view", "products:view"],
   // An offer is always shown with its master product.
   "/offers": ["offers:view", "products:view"],
   "/collections": "product_collections:view",
@@ -41,6 +42,7 @@ export const ROUTE_PERMISSIONS: Record<string, Permission | Permission[]> = {
   "/settings/shipping-option-types": "shipping_options:view",
   "/settings/return-reasons": "return_reasons:view",
   "/settings/refund-reasons": "refund_reasons:view",
+  "/settings/offer-conditions": "offers:view",
   "/settings/tax-regions": "tax_regions:view",
   "/settings/publishable-api-keys": "api_keys:view",
   "/settings/secret-api-keys": "api_keys:view",

@@ -55,6 +55,7 @@ export const GET = async (
     fields: req.queryConfig.fields,
     filters,
     pagination: req.queryConfig.pagination,
+    withDeleted: req.queryConfig.withDeleted || "deleted_at" in filters,
   })
 
   res.json({

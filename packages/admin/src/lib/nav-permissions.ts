@@ -36,6 +36,8 @@ const registered: Record<string, Required> = {
   ...ROUTE_PERMISSIONS,
   // A page of this fork; upstream's map does not know it.
   "/settings/notifications": "notifications:view",
+  // In the sidebar since v2.4.1; upstream's map has only its parent.
+  "/payout-accounts": "payouts:view",
 }
 
 /**

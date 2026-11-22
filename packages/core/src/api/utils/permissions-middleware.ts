@@ -76,14 +76,12 @@ async function resolveAdminRoles(
   }
 
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
-  const { data } = await query.graph(
-    {
-      entity: "auth_identity",
-      fields: ["id", "app_metadata"],
-      filters: { id: authIdentityId },
-    },
-    { cache: { enable: true } }
-  )
+  // Not cached: a role taken away must stop working on the very next request.
+  const { data } = await query.graph({
+    entity: "auth_identity",
+    fields: ["id", "app_metadata"],
+    filters: { id: authIdentityId },
+  })
   const stored = data[0]?.app_metadata?.roles
 
   return Array.isArray(stored) ? (stored as string[]) : []

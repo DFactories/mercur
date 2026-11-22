@@ -9,6 +9,7 @@ import {
   updateOffersWorkflow,
 } from "../../../../workflows/offer"
 import { refetchOffer, validateSellerOffer } from "../helpers"
+import { validateSellerRegionPrices } from "../../regions/helpers"
 import { VendorUpdateOfferType } from "../validators"
 
 export const GET = async (
@@ -40,9 +41,18 @@ export const POST = async (
 
   const { additional_data, ...update } = req.validatedBody
 
+  if (update.prices) {
+    await validateSellerRegionPrices(
+      req.scope,
+      req.seller_context!.seller_id,
+      update.prices
+    )
+  }
+
   await updateOffersWorkflow(req.scope).run({
     input: {
       offers: [{ id, ...update }],
+      updated_by: req.auth_context.actor_id,
       additional_data,
     },
   })

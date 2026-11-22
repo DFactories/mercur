@@ -13,6 +13,7 @@ import { adminOfferQueryConfig } from "./query-config"
 import {
   AdminCreateOffersBatch,
   AdminGetOfferParams,
+  AdminGetOfferStatisticsParams,
   AdminGetOffersParams,
 } from "./validators"
 import { applySpellingInsensitiveSearch } from "../../utils/digit-insensitive-search"
@@ -47,6 +48,14 @@ export const adminOffersMiddlewares: MiddlewareRoute[] = [
         AdminGetOffersParams,
         adminOfferQueryConfig.list
       ),
+    ],
+  },
+  {
+    method: ["GET"],
+    matcher: "/admin/offers/statistics",
+    middlewares: [
+      requirePermission("offers", "view"),
+      validateAndTransformQuery(AdminGetOfferStatisticsParams, {}),
     ],
   },
   {

@@ -34,6 +34,10 @@ export {
   isNavItemVisible,
 } from './lib/nav-permissions'
 
+// Upstream's feedback box in the topbar posts to upstream's server. It is off
+// until a project calls this, before it renders `App`.
+export { enableFeedback } from './lib/feedback'
+
 // Permissions
 export {
   PermissionGuard,

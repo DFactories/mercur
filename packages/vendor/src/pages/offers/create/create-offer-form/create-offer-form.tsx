@@ -1,5 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useCan } from "@mercurjs/dashboard-shared";
+import {
+  buildScopedAdditionalData,
+  useCan,
+  useExtension,
+} from "@mercurjs/dashboard-shared";
 import { Button, toast } from "@medusajs/ui";
 import { useEffect, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -8,22 +12,27 @@ import { useSearchParams } from "react-router-dom";
 
 import { RouteFocusModal, useRouteModal } from "../../../../components/modals";
 import { TabbedForm } from "../../../../components/tabbed-form/tabbed-form";
+import { useOfferConditions } from "../../../../hooks/api/offer-conditions";
 import { useBulkCreateOffers } from "../../../../hooks/api/offers";
 import { castNumber } from "../../../../lib/cast-number";
 import { useProducts } from "../../../../hooks/api/products";
-import { useCurrentSeller } from "../../../../hooks/api/sellers";
 import { useStockLocations } from "../../../../hooks/api/stock-locations";
+import { useSellerCurrencies } from "../../common/use-seller-currencies";
 import { CreateOfferCatalogueTab } from "./create-offer-catalogue";
 import { CreateOfferStockLevelsAndPricesTab } from "./create-offer-stock-levels-and-prices";
 import {
+  buildCreateOfferSchema,
   CreateOfferFormValues,
-  CreateOfferSchema,
+  GRID_COLUMN_IDS,
   isRowOffered,
   OfferVariantRow,
   variantRowHasPrice,
 } from "./schema";
 import { includesVariant, readOfferCreatePrefill } from "./prefill";
 import { submitInChunks } from "./submit-in-chunks";
+
+const GRID_ZONE = "create";
+const GRID_TAB = "stockLevelsAndPrices";
 
 const DEFAULTS: CreateOfferFormValues = {
   selected_product_ids: [],
@@ -71,27 +80,48 @@ export const CreateOfferForm = () => {
   // ./prefill). Read once: the selection is the producer's from then on.
   const [searchParams] = useSearchParams();
   const [prefill] = useState(() => readOfferCreatePrefill(searchParams));
+  const extension = useExtension();
+  const rowAdditionalData = useMemo(
+    () =>
+      buildScopedAdditionalData(extension, {
+        model: "offer",
+        zone: GRID_ZONE,
+        tabs: [GRID_TAB],
+        exactTab: true,
+        builtInFieldIds: GRID_COLUMN_IDS,
+      }),
+    [extension],
+  );
+  const schema = useMemo(
+    () => buildCreateOfferSchema(rowAdditionalData.schema),
+    [rowAdditionalData],
+  );
+  const rowAdditionalDataDefaults = rowAdditionalData.defaults;
   const form = useForm<CreateOfferFormValues>({
     defaultValues: {
       ...DEFAULTS,
       selected_product_ids: prefill.productId ? [prefill.productId] : [],
     },
-    resolver: zodResolver(CreateOfferSchema),
+    resolver: zodResolver(schema),
   });
 
   const { mutateAsync: bulkCreateOffers } = useBulkCreateOffers();
-  const { currency_code } = useCurrentSeller();
+  const { currencies, regions } = useSellerCurrencies();
   const canViewLocations = useCan("stock_locations");
   const { stock_locations } = useStockLocations(
     { limit: 100 },
     { enabled: canViewLocations }
   );
 
+  const { offer_conditions } = useOfferConditions();
+  const defaultConditionId = offer_conditions?.[0]?.id ?? "";
+
   const locationIds = (stock_locations ?? []).map((l) => l.id);
 
   const selectedProductIds = form.watch("selected_product_ids") ?? [];
   const selectedProductIdsKey = selectedProductIds.join(",");
   const locationsKey = locationIds.join(",");
+  const currenciesKey = currencies.join(",");
 
   // Fetch the selected products with their variants — the stock & prices
   // tab fans each product out to one row per variant (SPEC-009).
@@ -110,9 +140,9 @@ export const CreateOfferForm = () => {
   useEffect(() => {
     const locIds = locationsKey ? locationsKey.split(",") : [];
 
-    const emptyPrices: Record<string, number | ""> = currency_code
-      ? { [currency_code]: "" }
-      : {};
+    const emptyPrices: Record<string, number | ""> = Object.fromEntries(
+      (currenciesKey ? currenciesKey.split(",") : []).map((code) => [code, ""]),
+    );
     const emptyInventory = locIds.reduce<
       Record<
         string,
@@ -145,6 +175,7 @@ export const CreateOfferForm = () => {
             // A row this form already saved stays locked even if the refetch
             // has not caught up, so a retry never sends it twice.
             already_offered: alreadyOffered || previous.already_offered === true,
+            condition_id: previous.condition_id || defaultConditionId,
             prices: { ...emptyPrices, ...(previous.prices ?? {}) },
             inventory: { ...emptyInventory, ...(previous.inventory ?? {}) },
           });
@@ -161,8 +192,12 @@ export const CreateOfferForm = () => {
           already_offered: alreadyOffered,
           sku: variant.sku ?? "",
           shipping_profile_id: "",
+          condition_id: defaultConditionId,
+          leadtime_to_ship: "",
           prices: { ...emptyPrices },
+          region_prices: {},
           inventory: { ...emptyInventory },
+          additional_data: { ...rowAdditionalDataDefaults },
         });
       }
     }
@@ -174,8 +209,10 @@ export const CreateOfferForm = () => {
   }, [
     selectedProductIdsKey,
     fetchedProducts,
-    currency_code,
+    currenciesKey,
     locationsKey,
+    defaultConditionId,
+    rowAdditionalDataDefaults,
     form,
     prefill,
   ]);
@@ -187,9 +224,14 @@ export const CreateOfferForm = () => {
       return;
     }
 
+    if (!currencies.length) {
+      toast.error(t("offers.validation.noCurrencies"));
+      return;
+    }
+
     // The rows are the ones the producer ticked (`isRowOffered`), not the ones
-    // that happen to carry a price as upstream v2.3.5 reads them (#1522): a
-    // ticked row without a price is an error here, never a silent skip.
+    // that happen to carry a price as upstream reads them (#1522): a ticked
+    // row without a price is an error here, never a silent skip.
     const offeredIndexes = variants
       .map((row, index) => (isRowOffered(row) ? index : -1))
       .filter((index) => index >= 0);
@@ -229,8 +271,8 @@ export const CreateOfferForm = () => {
         hasValidationError = true;
       }
 
-      if (currency_code && !variantRowHasPrice(row, currency_code)) {
-        form.setError(`variants.${i}.prices.${currency_code}`, {
+      if (!variantRowHasPrice(row, currencies)) {
+        form.setError(`variants.${i}.prices.${currencies[0]}`, {
           type: "manual",
           message: t("offers.validation.priceRequired"),
         });
@@ -250,13 +292,27 @@ export const CreateOfferForm = () => {
       }));
 
     const items = rows.map(({ row, index, sku }) => {
-      const prices: { amount: number; currency_code: string }[] = [];
-      if (currency_code) {
-        // Guaranteed positive by the validation loop above; the backend
-        // rejects anything else outright.
+      // One price per currency the store's regions use, and one per region
+      // where the producer typed a regional price (upstream #1665). A blank
+      // cell is no price; the validation loop above has made sure at least one
+      // cell of the row is positive, and the backend rejects anything else.
+      const prices: {
+        amount: number;
+        currency_code: string;
+        rules?: Record<string, string>;
+      }[] = [];
+      for (const code of currencies) {
+        const amount = numericOrZero(row.prices?.[code]);
+        if (amount <= 0) continue;
+        prices.push({ amount, currency_code: code });
+      }
+      for (const region of regions) {
+        const amount = numericOrZero(row.region_prices?.[region.id]);
+        if (amount <= 0) continue;
         prices.push({
-          amount: numericOrZero(row.prices?.[currency_code]),
-          currency_code,
+          amount,
+          currency_code: region.currency_code,
+          rules: { region_id: region.id },
         });
       }
 
@@ -275,6 +331,10 @@ export const CreateOfferForm = () => {
           sku,
           variant_id: row.variant_id,
           shipping_profile_id: row.shipping_profile_id,
+          ...(row.condition_id ? { condition_id: row.condition_id } : {}),
+          ...(row.leadtime_to_ship !== "" && row.leadtime_to_ship !== undefined
+            ? { leadtime_to_ship: Number(row.leadtime_to_ship) }
+            : {}),
           prices,
           inventory_items: [
             {
@@ -282,6 +342,9 @@ export const CreateOfferForm = () => {
               stock_levels,
             },
           ],
+          ...(row.additional_data && Object.keys(row.additional_data).length
+            ? { additional_data: row.additional_data }
+            : {}),
         },
       };
     });

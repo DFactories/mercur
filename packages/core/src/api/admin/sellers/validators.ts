@@ -9,6 +9,7 @@ import { booleanString } from "@medusajs/medusa/api/utils/common-validators/comm
 import { AdditionalData } from "@medusajs/framework/types"
 
 import { iranMobileField, optionalIranMobileField } from "../../utils/phone"
+import { httpUrl } from "../../utils/http-url"
 
 export type AdminGetSellerParamsType = z.infer<typeof AdminGetSellerParams>
 export const AdminGetSellerParams = createSelectParams()
@@ -26,8 +27,10 @@ export const AdminGetSellersParams = createFindParams({
     email: z.string().optional(),
     status: z.union([z.string(), z.array(z.string())]).optional(),
     is_premium: booleanString().optional(),
+    region_id: z.union([z.string(), z.array(z.string())]).optional(),
     created_at: createOperatorMap().optional(),
     updated_at: createOperatorMap().optional(),
+    deleted_at: createOperatorMap().optional(),
   })
 )
 
@@ -60,15 +63,15 @@ export const CreateSeller = z.object({
   // operator cannot save a number that can never receive the code.
   phone: optionalIranMobileField(),
   description: z.string().nullable().optional(),
-  logo: z.string().url().nullable().optional(),
-  banner: z.string().url().nullable().optional(),
-  website_url: z.string().nullable().optional(),
+  logo: httpUrl.nullable().optional(),
+  banner: httpUrl.nullable().optional(),
+  website_url: httpUrl.nullable().optional(),
   external_id: z.string().nullable().optional(),
   currency_code: z.string(),
   status: z.string().optional(),
   status_reason: z.string().nullable().optional(),
   is_premium: z.boolean().optional(),
-  default_leadtime_to_ship: z.number().int().min(0).optional(),
+  default_leadtime_to_ship: z.number().int().min(0).nullable().optional(),
   closed_from: z.coerce.date().nullable().optional(),
   closed_to: z.coerce.date().nullable().optional(),
   closure_note: z.string().nullable().optional(),
@@ -95,6 +98,7 @@ export const CreateSeller = z.object({
     .refine((m) => !!m.email || !!m.phone, {
       message: "Either member.email or member.phone is required.",
     }),
+  region_ids: z.array(z.string()).optional(),
 })
 export const AdminCreateSeller = WithAdditionalData(CreateSeller)
 
@@ -105,14 +109,12 @@ export const UpdateSeller = z.object({
   email: z.string().email().optional(),
   phone: optionalIranMobileField(),
   description: z.string().nullable().optional(),
-  logo: z.string().url().nullable().optional(),
-  banner: z.string().url().nullable().optional(),
-  website_url: z.string().nullable().optional(),
+  logo: httpUrl.nullable().optional(),
+  banner: httpUrl.nullable().optional(),
+  website_url: httpUrl.nullable().optional(),
   external_id: z.string().nullable().optional(),
-  status: z.string().optional(),
-  status_reason: z.string().nullable().optional(),
   is_premium: z.boolean().optional(),
-  default_leadtime_to_ship: z.number().int().min(0).optional(),
+  default_leadtime_to_ship: z.number().int().min(0).nullable().optional(),
   closed_from: z.coerce.date().nullable().optional(),
   closed_to: z.coerce.date().nullable().optional(),
   closure_note: z.string().nullable().optional(),

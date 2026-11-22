@@ -3869,8 +3869,7 @@
       "pending": "保留中",
       "processing": "処理中",
       "paid": "支払い済み",
-      "failed": "失敗",
-      "canceled": "キャンセル済み"
+      "failed": "失敗"
     }
   },
   "translations": {
@@ -3961,7 +3960,7 @@
   },
   "register": {
     "title": "{{name}} に参加しましょう！",
-    "hint": "管理者アカウントを設定するために、詳細を入力しパスワードを作成してください。",
+    "hint": "ストアアカウントを設定するために、詳細を入力しパスワードを作成してください。",
     "companyName": "会社名",
     "confirmPassword": "パスワード（確認）",
     "signUp": "登録する",

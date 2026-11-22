@@ -115,6 +115,7 @@ const LoginForm = () => {
         onSuccess: () => {
           const email = form.getValues("email");
           setIsRedirecting(true);
+          sessionStorage.setItem("mercur_onboarding_email", email);
           setTimeout(() => {
             navigate("/store-select", {
               replace: true,

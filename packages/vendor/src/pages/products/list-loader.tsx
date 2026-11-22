@@ -18,6 +18,7 @@ export const productListLoader = async () => {
     limit: PAGE_SIZE,
     offset: 0,
     mine: true,
+    order: "-created_at",
     fields,
   } as Parameters<typeof sdk.vendor.products.query>[0]);
 };

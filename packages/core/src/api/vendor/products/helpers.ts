@@ -8,8 +8,13 @@ import { ProductChangeActionType, ProductStatus } from "@mercurjs/types"
 
 export const getSellerOwnedProductIds = async (
   scope: MedusaContainer,
-  sellerId: string
+  sellerId: string,
+  productIds?: string[]
 ): Promise<string[]> => {
+  if (productIds && !productIds.length) {
+    return []
+  }
+
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
 
   const { data: actions } = await query.graph({
@@ -18,11 +23,11 @@ export const getSellerOwnedProductIds = async (
     filters: {
       action: ProductChangeActionType.PRODUCT_ADD,
       product_change: { created_by: sellerId },
+      ...(productIds ? { product_id: productIds } : {}),
     },
   })
 
-  return actions
-    .map(action => action.product_id)
+  return actions.map((action) => action.product_id)
 }
 
 /**
@@ -136,35 +141,45 @@ export const getSellerUnpublishedProductIds = async (
 /**
  * Product ids that are restricted (have at least one `product_seller` row) but
  * NOT assigned to this seller — i.e. restricted to other sellers, so they must
- * be hidden from this seller's product list.
+ * be hidden from this seller's product list. Pass `productIds` to scope the
+ * check to a known set; without it only the rows of other sellers are read.
  */
 export const getProductIdsRestrictedFromSeller = async (
   scope: MedusaContainer,
-  sellerId: string
+  sellerId: string,
+  productIds?: string[]
 ): Promise<string[]> => {
+  if (productIds && !productIds.length) {
+    return []
+  }
+
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+  const productScope = productIds ? { product_id: productIds } : {}
 
-  const { data: links } = await query.graph({
-    entity: "product_seller",
-    fields: ["product_id", "seller_id"],
-  })
+  const [{ data: otherSellerLinks }, { data: ownLinks }] = await promiseAll([
+    query.graph({
+      entity: "product_seller",
+      fields: ["product_id"],
+      filters: { seller_id: { $ne: sellerId }, ...productScope },
+    }),
+    query.graph({
+      entity: "product_seller",
+      fields: ["product_id"],
+      filters: { seller_id: sellerId, ...productScope },
+    }),
+  ])
 
-  const assigned = new Set<string>()
+  const assigned = new Set(
+    (ownLinks as { product_id: string | null }[]).map((link) => link.product_id)
+  )
   const restricted = new Set<string>()
-  for (const link of links as {
-    product_id: string | null
-    seller_id: string | null
-  }[]) {
-    if (!link.product_id) {
-      continue
-    }
-    restricted.add(link.product_id)
-    if (link.seller_id === sellerId) {
-      assigned.add(link.product_id)
+  for (const link of otherSellerLinks as { product_id: string | null }[]) {
+    if (link.product_id && !assigned.has(link.product_id)) {
+      restricted.add(link.product_id)
     }
   }
 
-  return Array.from(restricted).filter((id) => !assigned.has(id))
+  return Array.from(restricted)
 }
 
 /**
@@ -214,23 +229,6 @@ const productNotFound = (productId: string) =>
     MedusaError.Types.NOT_FOUND,
     `Product with id ${productId} was not found`
   )
-
-export const getProductStatus = async (
-  scope: MedusaContainer,
-  productId: string
-): Promise<{ id: string; status: string } | undefined> => {
-  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
-
-  const {
-    data: [product],
-  } = await query.graph({
-    entity: "product",
-    fields: ["id", "status"],
-    filters: { id: productId },
-  })
-
-  return product
-}
 
 export const ensureSellerOwnsProduct = async (
   scope: MedusaContainer,
@@ -451,5 +449,115 @@ export const ensureSellerCanOfferOnVariants = async (
       MedusaError.Types.NOT_FOUND,
       `Product variant with id ${refused} was not found`
     )
+  }
+}
+
+type ChangeRequestCandidate = {
+  id: string
+  product_id: string
+  message: string | null
+  requested_at: string | Date
+}
+
+/**
+ * Attaches the operator's open change request to each product. A request
+ * stays open while it is the most recent change on the product: the next
+ * change, whoever writes it, closes it.
+ */
+export const enrichProductChangeRequests = async (
+  scope: MedusaContainer,
+  products: Array<{ id: string; change_request?: unknown }>
+): Promise<void> => {
+  for (const product of products) {
+    product.change_request = null
+  }
+  if (!products.length) {
+    return
+  }
+
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+  const productIds = products.map((product) => product.id)
+
+  const { data: requestActions } = await query.graph({
+    entity: "product_change_action",
+    fields: [
+      "product_id",
+      "product_change.id",
+      "product_change.external_note",
+      "product_change.created_at",
+    ],
+    filters: {
+      action: ProductChangeActionType.CHANGE_REQUESTED,
+      product_id: productIds,
+    },
+  })
+
+  const candidates = new Map<string, ChangeRequestCandidate>()
+  for (const action of requestActions as Array<{
+    product_id: string
+    product_change?: {
+      id: string
+      external_note: string | null
+      created_at: string | Date
+    } | null
+  }>) {
+    const change = action.product_change
+    if (!change) {
+      continue
+    }
+    const current = candidates.get(action.product_id)
+    if (
+      !current ||
+      new Date(change.created_at) > new Date(current.requested_at)
+    ) {
+      candidates.set(action.product_id, {
+        id: change.id,
+        product_id: action.product_id,
+        message: change.external_note,
+        requested_at: change.created_at,
+      })
+    }
+  }
+
+  if (!candidates.size) {
+    return
+  }
+
+  const earliest = Array.from(candidates.values()).reduce(
+    (min, c) => (new Date(c.requested_at) < min ? new Date(c.requested_at) : min),
+    new Date(8640000000000000)
+  )
+
+  const { data: laterChanges } = await query.graph({
+    entity: "product_change",
+    fields: ["product_id", "created_at"],
+    filters: {
+      product_id: Array.from(candidates.keys()),
+      created_at: { $gt: earliest },
+    },
+  })
+
+  for (const change of laterChanges as Array<{
+    product_id: string
+    created_at: string | Date
+  }>) {
+    const candidate = candidates.get(change.product_id)
+    if (
+      candidate &&
+      new Date(change.created_at) > new Date(candidate.requested_at)
+    ) {
+      candidates.delete(change.product_id)
+    }
+  }
+
+  for (const product of products) {
+    const candidate = candidates.get(product.id)
+    if (candidate) {
+      product.change_request = {
+        id: candidate.id,
+        message: candidate.message,
+        requested_at: candidate.requested_at,
+      }
+    }
   }
 }

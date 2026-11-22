@@ -10,6 +10,7 @@ import {
 } from "@medusajs/icons";
 import { useTranslation } from "react-i18next";
 
+import { useFeatureFlag } from "../../../providers/feature-flag-provider";
 import { INavItem } from "../nav-item";
 
 /**
@@ -22,6 +23,7 @@ import { INavItem } from "../nav-item";
  */
 export const useCoreRoutes = (): Omit<INavItem, "pathname">[] => {
   const { t } = useTranslation();
+  const inboxEnabled = useFeatureFlag("product_request");
 
   return [
     {
@@ -41,6 +43,9 @@ export const useCoreRoutes = (): Omit<INavItem, "pathname">[] => {
       label: t("products.domain"),
       to: "/products",
       items: [
+        ...(inboxEnabled
+          ? [{ label: t("products.inbox.domain"), to: "/products/inbox" }]
+          : []),
         {
           label: t("offers.domain"),
           to: "/offers",
@@ -113,6 +118,12 @@ export const useCoreRoutes = (): Omit<INavItem, "pathname">[] => {
       icon: <CreditCardRefresh />,
       label: t("payouts.domain"),
       to: "/payouts",
+      items: [
+        {
+          label: t("payoutAccounts.domain"),
+          to: "/payout-accounts",
+        },
+      ],
     },
   ];
 };

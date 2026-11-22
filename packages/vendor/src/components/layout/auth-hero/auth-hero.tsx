@@ -5,7 +5,7 @@ import { motion, type Variants } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 
-import { TOTAL_STEPS, WIZARD_STEPS } from "../../onboarding-wizard/constants";
+import { WIZARD_STEPS } from "../../onboarding-wizard/constants";
 
 // DFACTORIES (isolated): animated "glowy waves" marketing aside that replaces
 // the static onboarding illustration on every auth/onboarding screen. Kept in
@@ -103,9 +103,14 @@ type AuthHeroProps = {
   variant?: HeroVariant;
   /** 0-based active step (onboarding only). */
   currentStep?: number;
+  /**
+   * Labels of the wizard's steps, in order (onboarding only). The wizard can
+   * be given extra steps by an extension, so it says which ones it has.
+   */
+  steps?: string[];
 };
 
-export const AuthHero = ({ variant, currentStep = 0 }: AuthHeroProps) => {
+export const AuthHero = ({ variant, currentStep = 0, steps }: AuthHeroProps) => {
   const location = useLocation();
   const { t } = useTranslation();
   const resolved = variant ?? detectVariant(location.pathname);
@@ -244,11 +249,12 @@ export const AuthHero = ({ variant, currentStep = 0 }: AuthHeroProps) => {
   // steps (store → address → company → payment), not the static marketing
   // items — otherwise the highlighted pill never matches the current step.
   const items = isOnboarding
-    ? WIZARD_STEPS.map((step) => t(step.labelKey))
+    ? (steps ??
+      WIZARD_STEPS.map((step) => t(`onboarding.wizard.steps.${step.id}`)))
     : Array.isArray(rawItems)
       ? (rawItems as string[])
       : [];
-  const total = isOnboarding ? TOTAL_STEPS : items.length || 1;
+  const total = items.length || 1;
   const percent = isOnboarding
     ? Math.round((Math.min(currentStep + 1, total) / total) * 100)
     : 0;

@@ -8,7 +8,7 @@ const MemberInvite = model
     // optional for backward compatibility. Exactly one is set per invite.
     email: model.text().searchable().nullable(),
     phone: model.text().searchable().nullable(),
-    token: model.text(),
+    token_hash: model.text(),
     accepted: model.boolean().default(false),
     expires_at: model.dateTime(),
     role_id: model.text(),
@@ -29,7 +29,7 @@ const MemberInvite = model
       where: "deleted_at IS NULL AND accepted = false AND phone IS NOT NULL",
     },
     {
-      on: ["token"],
+      on: ["token_hash"],
       where: "deleted_at IS NULL",
     },
   ])

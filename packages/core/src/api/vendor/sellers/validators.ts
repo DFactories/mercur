@@ -8,6 +8,7 @@ import { SellerRole } from "@mercurjs/types"
 import { z } from "zod"
 
 import { iranMobileField, optionalIranMobileField } from "../../utils/phone"
+import { httpUrl } from "../../utils/http-url"
 
 export type VendorGetSellersParamsType = z.infer<typeof VendorGetSellersParams>
 export const VendorGetSellersParams = createFindParams({
@@ -17,6 +18,13 @@ export const VendorGetSellersParams = createFindParams({
 
 export type VendorGetSellerParamsType = z.infer<typeof VendorGetSellerParams>
 export const VendorGetSellerParams = createSelectParams()
+
+export type VendorGetSellerHandleAvailabilityParamsType = z.infer<
+  typeof VendorGetSellerHandleAvailabilityParams
+>
+export const VendorGetSellerHandleAvailabilityParams = z.object({
+  handle: z.string().min(1),
+})
 
 export type VendorCreateSellerAccountType = z.infer<typeof CreateSellerAccount> & AdditionalData
 export const CreateSellerAccount = z.object({
@@ -79,13 +87,13 @@ export const UpdateSeller = z.object({
   email: z.string().email().optional(),
   phone: optionalIranMobileField(),
   description: z.string().nullable().optional(),
-  logo: z.string().url().nullable().optional(),
-  banner: z.string().url().nullable().optional(),
-  website_url: z.string().nullable().optional(),
+  logo: httpUrl.nullable().optional(),
+  banner: httpUrl.nullable().optional(),
+  website_url: httpUrl.nullable().optional(),
   closed_from: z.coerce.date().nullable().optional(),
   closed_to: z.coerce.date().nullable().optional(),
   closure_note: z.string().nullable().optional(),
-  default_leadtime_to_ship: z.number().int().min(0).optional(),
+  default_leadtime_to_ship: z.number().int().min(0).nullable().optional(),
   metadata: z.record(z.string(), z.unknown()).nullable().optional(),
 })
 export const VendorUpdateSeller = WithAdditionalData(UpdateSeller)

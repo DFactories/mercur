@@ -17,6 +17,7 @@ import {
 } from "@mercurjs/dashboard-shared";
 
 import { ActionMenu } from "@components/common/action-menu";
+import { ProductChangeRequestIcon } from "@components/common/product-change-request-icon";
 import { SectionRow } from "@components/common/section";
 import {
   useDeleteProduct,
@@ -154,6 +155,7 @@ export const ProductGeneralSection = ({
               {t("products.submitForReview.action")}
             </Button>
           )}
+          <ProductChangeRequestIcon changeRequest={product.change_request} />
           <DisplayField
             model="product"
             zone="general"

@@ -1,5 +1,10 @@
 import { DeleteResponse, PaginatedResponse } from "@medusajs/types"
-import { MemberInviteDTO, SellerDTO, SellerMemberDTO } from "../seller"
+import {
+  MemberInviteDTO,
+  SellerDTO,
+  SellerMemberDTO,
+  SellerStatisticsOutput,
+} from "../seller"
 import { PermissionMap } from "../permissions"
 
 export interface VendorSellerResponse {
@@ -7,6 +12,21 @@ export interface VendorSellerResponse {
    * The seller's details.
    */
   seller: SellerDTO
+}
+
+export interface VendorSellerHandleAvailabilityResponse {
+  /**
+   * The handle that was checked.
+   */
+  handle: string
+  /**
+   * Whether a new seller can use the handle.
+   */
+  available: boolean
+  /**
+   * Why the handle can't be used.
+   */
+  reason?: "invalid" | "taken"
 }
 
 export type VendorSellerListResponse = PaginatedResponse<{
@@ -60,3 +80,17 @@ export interface AdminSellerResponse {
 export type AdminSellerListResponse = PaginatedResponse<{
   sellers: SellerDTO[]
 }>
+
+export interface AdminSellerStatisticsResponse {
+  statistics: SellerStatisticsOutput
+}
+
+export interface AdminSellerRegionsBatchResponse {
+  id: string
+  object: "seller"
+}
+
+export interface AdminRegionSellersBatchResponse {
+  id: string
+  object: "region"
+}

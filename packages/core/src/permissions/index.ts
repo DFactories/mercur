@@ -24,6 +24,7 @@ import "./definitions/translations"
 import "./definitions/notifications"
 import "./definitions/workflow-executions"
 import "./definitions/reviews"
+import "./definitions/integrations"
 // Last: it redefines one of the keys above.
 import "./definitions/marketplace"
 

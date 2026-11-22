@@ -119,7 +119,8 @@ medusaIntegrationTestRunner({
 
         const response = await api
           .get(
-            `/store/reviews?fields=*seller,+customer.id,+order_id`,
+            // storefront src/lib/data/reviews.ts: SELLER_FIELDS, never `*seller`
+            `/store/reviews?fields=%2Bseller.id,%2Bseller.name,%2Bseller.handle,%2Bseller.logo,%2Bcustomer.id,%2Border_id`,
             storeHeaders
           )
           .catch((e) => e.response)

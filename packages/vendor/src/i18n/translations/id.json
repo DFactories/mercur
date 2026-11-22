@@ -3864,8 +3864,7 @@
       "pending": "Tertunda",
       "processing": "Sedang diproses",
       "paid": "Dibayar",
-      "failed": "Gagal",
-      "canceled": "Dibatalkan"
+      "failed": "Gagal"
     }
   },
   "translations": {
@@ -3956,7 +3955,7 @@
   },
   "register": {
     "title": "Bergabung dengan {{name}}!",
-    "hint": "Masukkan detail Anda dan buat kata sandi untuk mengatur akun admin Anda.",
+    "hint": "Masukkan detail Anda dan buat kata sandi untuk mengatur akun toko Anda.",
     "companyName": "Nama perusahaan",
     "confirmPassword": "Konfirmasi kata sandi",
     "signUp": "Daftar",

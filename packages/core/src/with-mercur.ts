@@ -1,9 +1,15 @@
 import "./patches/register"
 
 import type { InputConfigWithArrayModules } from "@medusajs/framework/types"
-import { defineConfig } from '@medusajs/framework/utils'
+import {
+  defineConfig,
+  MODULE_PACKAGE_NAMES,
+  Modules,
+} from '@medusajs/framework/utils'
 import { assertPatchesDisabled } from "./patches"
 import { disableMedusaMiddlewares } from "./utils/disable-medusa-middlewares"
+import { STORE_RESTRICTED_FIELDS } from "./utils/store-restricted-fields"
+import { mercurIndexSchema } from "./utils/index-schema"
 
 type HttpConfig = NonNullable<NonNullable<InputConfigWithArrayModules["projectConfig"]>["http"]>
 
@@ -20,6 +26,13 @@ export type MercurInputConfig = Omit<InputConfigWithArrayModules, "projectConfig
        * here fails the boot.
        */
       disabledPatches?: string[]
+      /**
+       * Anonymous usage telemetry (https://docs.mercurjs.com/telemetry).
+       * In this fork nothing is sent unless `MERCUR_ENABLE_TELEMETRY=true` is
+       * set; `false` here, `MERCUR_DISABLE_TELEMETRY=true` or `DO_NOT_TRACK=1`
+       * turn it off even then.
+       */
+      telemetry?: boolean
     }
   }
 }
@@ -32,6 +45,15 @@ export function withMercur(config: MercurInputConfig = {}): InputConfigWithArray
     ...config.projectConfig,
     http: {
       ...config.projectConfig?.http,
+      restrictedFields: {
+        ...config.projectConfig?.http?.restrictedFields,
+        store: [
+          ...new Set([
+            ...STORE_RESTRICTED_FIELDS,
+            ...(config.projectConfig?.http?.restrictedFields?.store ?? []),
+          ]),
+        ],
+      },
     } as any,
   }
 
@@ -43,6 +65,8 @@ export function withMercur(config: MercurInputConfig = {}): InputConfigWithArray
   const featureFlags = {
     ...config.featureFlags,
     phone_auth: config.featureFlags?.phone_auth ?? true,
+    index_engine: config.featureFlags?.index_engine ?? true,
+    caching: config.featureFlags?.caching ?? true,
   }
 
   const userModules = config.modules ?? []
@@ -86,9 +110,41 @@ export function withMercur(config: MercurInputConfig = {}): InputConfigWithArray
     },
   }
 
+  const redisUrl = config.projectConfig?.redisUrl
+
+  // The in-memory provider is per process, so multi-instance setups need Redis
+  // for invalidation to reach every instance. Without clones it hands out the
+  // cached objects themselves, and routes decorate rows (offers, prices).
+  const cachingModule = {
+    resolve: MODULE_PACKAGE_NAMES[Modules.CACHING],
+    options: redisUrl
+      ? {
+          providers: [
+            {
+              resolve: "@medusajs/medusa/caching-redis",
+              id: "caching-redis",
+              is_default: true,
+              options: { redisUrl, prefix: "mercur:" },
+            },
+          ],
+        }
+      : { in_memory: { enable: true, useClones: true } },
+  }
+
+  // Defaults go first: defineConfig keys modules by service name and the last
+  // entry wins, so any registration (or `disable`) in the project overrides them.
   const modules = [
-    ...userModules,
+    ...(featureFlags.index_engine
+      ? [
+          {
+            resolve: MODULE_PACKAGE_NAMES[Modules.INDEX],
+            options: { schema: mercurIndexSchema },
+          },
+        ]
+      : []),
+    ...(featureFlags.caching ? [cachingModule] : []),
     ...(hasModule("@medusajs/medusa/notification") ? [] : [notificationModule]),
+    ...userModules,
   ]
 
   const plugins = [

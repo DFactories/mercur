@@ -3868,8 +3868,7 @@
       "pending": "Beklemede",
       "processing": "İşleniyor",
       "paid": "Ödendi",
-      "failed": "Başarısız",
-      "canceled": "İptal edildi"
+      "failed": "Başarısız"
     }
   },
   "translations": {
@@ -3960,7 +3959,7 @@
   },
   "register": {
     "title": "{{name}}'e katılın!",
-    "hint": "Yönetici hesabınızı oluşturmak için detaylarınızı girin ve bir şifre oluşturun.",
+    "hint": "Mağaza hesabınızı oluşturmak için detaylarınızı girin ve bir şifre oluşturun.",
     "companyName": "Şirket adı",
     "confirmPassword": "Şifreyi onayla",
     "signUp": "Kaydol",

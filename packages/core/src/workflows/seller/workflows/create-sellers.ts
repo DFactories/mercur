@@ -15,7 +15,12 @@ import {
 } from "@mercurjs/types"
 import { AdditionalData } from "@medusajs/framework/types"
 
-import { createSellersStep } from "../steps"
+import {
+  associateSellersWithRegionsStep,
+  createSellersStep,
+  resolveSellerRegionIdsStep,
+  validateSellerRegionLinksStep,
+} from "../steps"
 import { SellerWorkflowEvents } from "../../events"
 import { createMemberInvitesWorkflow } from "./create-member-invites"
 
@@ -25,6 +30,7 @@ export type CreateSellersWorkflowInput = {
   sellers: (CreateSellerDTO & {
     /** Who the initial Seller Administration invite goes to. One of the two. */
     member: { email?: string | null; phone?: string | null }
+    region_ids?: string[]
   })[]
 } & AdditionalData
 
@@ -53,12 +59,24 @@ export const createSellersWorkflow: ReturnWorkflow<
 
     const sellers = createSellersStep(
       transform(input, ({ sellers }) =>
-        sellers.map(({ member: _member, ...seller }) => ({
+        sellers.map(({ member: _member, region_ids: _regionIds, ...seller }) => ({
           ...seller,
           status: seller.status ?? SellerStatus.PENDING_APPROVAL,
         }))
       )
     )
+
+    const regionLinks = resolveSellerRegionIdsStep({
+      requests: transform({ sellers, input }, ({ sellers, input }) =>
+        sellers.map((seller, i) => ({
+          seller_id: seller.id,
+          region_ids: input.sellers[i].region_ids,
+        }))
+      ),
+    })
+
+    validateSellerRegionLinksStep({ links: regionLinks })
+    associateSellersWithRegionsStep({ links: regionLinks })
 
     createMemberInvitesWorkflow.runAsStep({
       input: transform(

@@ -10,6 +10,7 @@ import { createProductsWorkflow } from "../../../workflows/product/workflows/cre
 import {
   annotatePendingChanges,
   enrichProductAttributes,
+  listProducts,
   withoutLinkedAttributeValues,
   wrapProductVariantsWithOffers,
 } from "../../utils"
@@ -19,8 +20,6 @@ export const GET = async (
   req: AuthenticatedMedusaRequest<AdminGetProductsParamsType>,
   res: MedusaResponse<HttpTypes.AdminProductListResponse>
 ) => {
-  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
-
   const withOffers = req.queryConfig.fields.some((field) =>
     field.includes("variants.offers")
   )
@@ -30,11 +29,22 @@ export const GET = async (
     )
   }
 
-  const { data: products, metadata } = await query.graph({
-    entity: "product",
+  // `sku` lives on the variant; as a product filter it would hit a column that does not exist.
+  const { sku, ...filters } = req.filterableFields as Record<string, unknown> & { sku?: string }
+  if (sku) {
+    const and = (filters.$and as object[] | undefined) ?? []
+    filters.$and = [...and, { variants: { sku } }]
+  }
+
+  const { products, count, estimate_count, offset, limit } = await listProducts<
+    HttpTypes.AdminProductListResponse["products"][number]
+  >(req.scope, {
     fields: withoutLinkedAttributeValues(req.queryConfig.fields),
-    filters: req.filterableFields,
+    filters,
     pagination: req.queryConfig.pagination,
+    withDeleted: req.queryConfig.withDeleted,
+    cache: { ttl: 60 },
+    exactCount: true,
   })
 
   await enrichProductAttributes(req.scope, products as any[])
@@ -47,12 +57,7 @@ export const GET = async (
     )
   }
 
-  res.json({
-    products,
-    count: metadata?.count ?? 0,
-    offset: metadata?.skip ?? 0,
-    limit: metadata?.take ?? 0,
-  })
+  res.json({ products, count, estimate_count, offset, limit })
 }
 
 export const POST = async (

@@ -13,16 +13,18 @@ import {
 import {
   annotatePendingChanges,
   enrichProductAttributes,
+  listProducts,
   withoutLinkedAttributeValues,
   wrapProductVariantsWithOffers,
 } from "../../utils"
+import { enrichProductChangeRequests } from "./helpers"
 import { VendorCreateProductType, VendorGetProductsParamsType } from "./validators"
 
 export const GET = async (
   req: AuthenticatedMedusaRequest<VendorGetProductsParamsType>,
   res: MedusaResponse<HttpTypes.VendorProductListResponse>
 ) => {
-  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+  const sellerId = req.seller_context!.seller_id
 
   const withOffers = req.queryConfig.fields.some((field) =>
     field.includes("variants.offers")
@@ -33,34 +35,35 @@ export const GET = async (
     )
   }
 
-  const { data: products, metadata } = await query.graph({
-    entity: "product",
+  // Who sees what is already in `filterableFields` (applySellerProductLinkFilter
+  // and the `mine` filter), in terms query.graph can answer, so the list never
+  // takes upstream's index-side visibility clause.
+  const { products, count, estimate_count, offset, limit } = await listProducts<
+    HttpTypes.VendorProductListResponse["products"][number]
+  >(req.scope, {
     fields: withoutLinkedAttributeValues(req.queryConfig.fields),
     filters: req.filterableFields,
     pagination: req.queryConfig.pagination,
+    cache: { ttl: 60, tags: ["LinkProductSeller:list:*"] },
+    exactCount: true,
   })
 
   await enrichProductAttributes(req.scope, products as any[])
-  await annotatePendingChanges(
+  await annotatePendingChanges(req.scope, products as { id: string }[], sellerId)
+  await enrichProductChangeRequests(
     req.scope,
-    products as { id: string }[],
-    req.seller_context!.seller_id
+    products as Parameters<typeof enrichProductChangeRequests>[1]
   )
 
   if (withOffers) {
     await wrapProductVariantsWithOffers(
       req.scope,
       products as Parameters<typeof wrapProductVariantsWithOffers>[1],
-      req.seller_context!.seller_id
+      sellerId
     )
   }
 
-  res.json({
-    products,
-    count: metadata?.count ?? 0,
-    offset: metadata?.skip ?? 0,
-    limit: metadata?.take ?? 0,
-  })
+  res.json({ products, count, estimate_count, offset, limit })
 }
 
 export const POST = async (

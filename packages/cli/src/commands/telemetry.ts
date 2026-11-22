@@ -1,4 +1,4 @@
-import { toggleTelemetry, TELEMETRY_DOCS_URL } from "@/src/telemetry";
+import { isTelemetryEnabled, toggleTelemetry, TELEMETRY_DOCS_URL } from "@/src/telemetry";
 import { configStore } from "@/src/telemetry/store";
 import { handleError } from "@/src/utils/handle-error";
 import { logger } from "@/src/utils/logger";
@@ -21,17 +21,16 @@ export const telemetry = new Command()
       // No flags — show current status
       if (!opts.enable && !opts.disable) {
         const configEnabled = configStore.get("telemetry_enabled");
-        const envDisabled = process.env.MERCUR_DISABLE_TELEMETRY === 'true';
-        const enabled = configEnabled && !envDisabled;
+        const enabled = isTelemetryEnabled();
         const status = enabled ? "enabled" : "disabled";
         logger.log(`Telemetry is currently ${status}.`);
-        if (envDisabled && configEnabled) {
-          logger.log(`(Disabled via MERCUR_DISABLE_TELEMETRY environment variable)`);
+        if (!enabled && configEnabled) {
+          logger.log(`(Off unless MERCUR_ENABLE_TELEMETRY=true is set; MERCUR_DISABLE_TELEMETRY and DO_NOT_TRACK turn it off)`);
         }
         logger.log(
           enabled
             ? `Run "mercurjs telemetry --disable" to opt out.`
-            : `Run "mercurjs telemetry --enable" to opt in.`
+            : `Set MERCUR_ENABLE_TELEMETRY=true and run "mercurjs telemetry --enable" to opt in.`
         );
         logger.log(`Learn more: ${TELEMETRY_DOCS_URL}`);
         return;

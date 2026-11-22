@@ -2,7 +2,7 @@ import { Children, ReactNode } from "react";
 import { ChevronRight, Plus, Spinner } from "@medusajs/icons";
 import { Avatar, Heading, StatusBadge, Text } from "@medusajs/ui";
 import { useTranslation } from "react-i18next";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { DisplayExtensionZone, DisplayField } from "@mercurjs/dashboard-shared";
 
@@ -141,7 +141,7 @@ const StoreSelectFooter = () => {
 const Root = ({ children }: { children?: ReactNode }) => {
   const location = useLocation();
   const state = location.state as { email?: string; phone?: string } | null;
-  const { seller_members, isLoading } = useSellers();
+  const { seller_members, isLoading, isSuccess } = useSellers();
 
   // Router state is lost on reload (and on any direct navigation here), which
   // would send "add new store" to /login. The member rows carry the same
@@ -158,6 +158,10 @@ const Root = ({ children }: { children?: ReactNode }) => {
         </div>
       </AuthLayout>
     );
+  }
+
+  if (isSuccess && !seller_members?.length) {
+    return <Navigate to="/onboarding" replace state={{ email, phone }} />;
   }
 
   return (

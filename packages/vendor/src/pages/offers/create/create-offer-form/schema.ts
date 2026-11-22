@@ -14,7 +14,12 @@ const VariantRowSchema = z.object({
   already_offered: z.boolean().optional(),
   sku: z.string().max(64).default(""),
   shipping_profile_id: z.string().default(""),
+  condition_id: z.string().default(""),
+  leadtime_to_ship: z
+    .union([z.coerce.number().int().min(0), z.literal("")])
+    .default(""),
   prices: z.record(z.string(), optionalFloat).default({}),
+  region_prices: z.record(z.string(), optionalFloat).default({}),
   inventory: z
     .record(
       z.string(),
@@ -25,6 +30,7 @@ const VariantRowSchema = z.object({
       }),
     )
     .default({}),
+  additional_data: z.record(z.string(), z.unknown()).optional(),
 })
 
 export type OfferVariantRow = z.infer<typeof VariantRowSchema>
@@ -37,6 +43,29 @@ export const CreateOfferSchema = z.object({
 })
 
 export type CreateOfferFormValues = z.infer<typeof CreateOfferSchema>
+
+/** Ids of the stock & prices grid's own columns, overridable through `forms`. */
+export const GRID_COLUMN_IDS = [
+  "title",
+  "sku",
+  "shipping_profile",
+  "condition",
+  "leadtime_to_ship",
+]
+
+/** `CreateOfferSchema` with each row's custom-field `additional_data` shape. */
+export const buildCreateOfferSchema = (
+  rowAdditionalData: z.ZodObject<Record<string, z.ZodTypeAny>>,
+) =>
+  CreateOfferSchema.extend({
+    variants: z
+      .array(
+        VariantRowSchema.extend({
+          additional_data: rowAdditionalData.partial().optional(),
+        }),
+      )
+      .min(1),
+  })
 
 const numericOrZero = (v: number | string | undefined | null): number => {
   if (v === "" || v === null || v === undefined) return 0
@@ -53,7 +82,8 @@ export const isRowOffered = (row: OfferVariantRow): boolean =>
   row.include !== false && !row.already_offered
 
 /**
- * Does this row carry a real price in the store's currency?
+ * Does this row carry a real price, in a currency of the store's regions or
+ * for one region?
  *
  * The submit path used to coerce a blank field to `0` so the backend's
  * "at least one price" rule was satisfied — which is how a producer who priced
@@ -63,5 +93,7 @@ export const isRowOffered = (row: OfferVariantRow): boolean =>
  */
 export const variantRowHasPrice = (
   row: OfferVariantRow,
-  currencyCode: string,
-): boolean => numericOrZero(row.prices?.[currencyCode]) > 0
+  currencyCodes: string[],
+): boolean =>
+  currencyCodes.some((code) => numericOrZero(row.prices?.[code]) > 0) ||
+  Object.values(row.region_prices ?? {}).some((v) => numericOrZero(v) > 0)

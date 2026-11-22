@@ -33,29 +33,81 @@ import {
  * needed by `/store/sellers` as well and the duplicated copy is precisely what
  * let the two drift.
  */
+// `$eq: null`, not a bare null: the index query builder compiles a bare null
+// to `= NULL`, and this clause is used on both engines.
+const outsideClosure = (now: Date) => [
+  // never scheduled a closure
+  { closed_from: { $eq: null } },
+  // scheduled one, but it has not begun
+  { closed_from: { $gt: now } },
+  // it began and has already finished (an open-ended closure has no
+  // `closed_to`, matches nothing here, and so stays hidden — correctly)
+  { closed_to: { $lt: now } },
+]
+
 export const sellerVisibilityFilters = (now: Date = new Date()) => ({
   status: SellerStatus.OPEN,
-  $or: [
-    // never scheduled a closure
-    { closed_from: null },
-    // scheduled one, but it has not begun
-    { closed_from: { $gt: now } },
-    // it began and has already finished (an open-ended closure has no
-    // `closed_to`, matches nothing here, and so stays hidden — correctly)
-    { closed_to: { $lt: now } },
-  ],
+  $or: outsideClosure(now),
 })
+
+// Truncated to the minute: `now` is part of the cache key, so requests within
+// the same minute share one cached entry.
+export const sellerVisibilityNow = () =>
+  new Date(Math.floor(Date.now() / 60_000) * 60_000)
+
+/**
+ * Upstream's name and `{ status, $and }` shape for the same rule, so its index
+ * and cache code reads it unchanged. Upstream's own predicate is the
+ * unsatisfiable one described above (both dates set means "starts in the
+ * future AND ended in the past") and is not taken.
+ */
+export const storeSellerVisibilityFilter = (
+  now: Date = sellerVisibilityNow()
+) => ({
+  status: SellerStatus.OPEN,
+  $and: [{ $or: outsideClosure(now) }],
+})
+
+type VisibilitySeller = {
+  status?: string | null
+  closed_from?: string | Date | null
+  closed_to?: string | Date | null
+}
+
+/** {@link sellerVisibilityFilters}, asked of one seller already in memory. */
+export const isSellerVisibleInStore = (
+  seller: VisibilitySeller,
+  now: Date = sellerVisibilityNow()
+) => {
+  if (seller.status !== SellerStatus.OPEN) {
+    return false
+  }
+  const closedFrom = seller.closed_from ? new Date(seller.closed_from) : null
+  const closedTo = seller.closed_to ? new Date(seller.closed_to) : null
+  return !closedFrom || closedFrom > now || (!!closedTo && closedTo < now)
+}
 
 export const resolveVisibleSellerIds = async (
   scope: MedusaContainer
 ): Promise<string[]> => {
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
 
-  const { data: visibleSellers } = await query.graph({
-    entity: "seller",
-    fields: ["id"],
-    filters: sellerVisibilityFilters(),
-  })
+  const { data: visibleSellers } = await query.graph(
+    {
+      entity: "seller",
+      fields: ["id"],
+      filters: storeSellerVisibilityFilter(),
+    },
+    // Automatic tags come from the returned rows, so an empty result would
+    // never be invalidated without the explicit list tag.
+    {
+      cache: {
+        enable: true,
+        tags: ["Seller:list:*"],
+        computeAutomaticTags: true,
+      },
+    }
+  )
 
   return visibleSellers.map((s: { id: string }) => s.id)
 }

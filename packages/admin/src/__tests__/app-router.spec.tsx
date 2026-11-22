@@ -15,8 +15,13 @@ vi.mock("virtual:mercur/routes", () => ({ customRoutes: [] }))
 vi.mock("virtual:mercur/widgets", () => ({ default: [] }))
 vi.mock("virtual:mercur/navigation", () => ({ default: [] }))
 vi.mock("virtual:mercur/custom-fields", () => ({ default: {} }))
+vi.mock("virtual:mercur/layouts", () => ({ default: {} }))
+vi.mock("virtual:mercur/preferences", () => ({ default: {} }))
 vi.mock("react-helmet-async", () => ({ HelmetProvider: passthrough }))
-vi.mock("@mercurjs/dashboard-shared", () => ({ ExtensionProvider: passthrough }))
+vi.mock("@mercurjs/dashboard-shared", () => ({
+  ExtensionProvider: passthrough,
+  resolveRouteOverrides: (routes: unknown[]) => routes,
+}))
 vi.mock("@medusajs/ui", () => ({
   I18nProvider: passthrough,
   Toaster: () => null,

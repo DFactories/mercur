@@ -17,6 +17,7 @@ import {
   validateSellerShippingOption,
 } from "../helpers"
 import { validateSellerOrGlobalShippingProfile } from "../../shipping-profiles/helpers"
+import { validateSellerRegionPrices } from "../../regions/helpers"
 import { VendorUpdateShippingOptionType } from "../validators"
 
 export const GET = async (
@@ -99,6 +100,12 @@ export const POST = async (
     }
     metadataUpdate = merged
   }
+
+  await validateSellerRegionPrices(
+    req.scope,
+    sellerId,
+    shippingOptionPayload.prices ?? []
+  )
 
   const workflow = updateShippingOptionsWorkflow(req.scope)
 

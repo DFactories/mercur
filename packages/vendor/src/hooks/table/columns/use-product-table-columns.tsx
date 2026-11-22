@@ -26,6 +26,8 @@ import {
 } from "../../../components/table/table-cells/product/variant-cell";
 import { HttpTypes } from "@mercurjs/types";
 
+import { ProductChangeRequestIcon } from "../../../components/common/product-change-request-icon";
+
 const columnHelper = createColumnHelper<HttpTypes.VendorProduct>();
 
 export const useProductTableColumns = () => {
@@ -59,18 +61,25 @@ export const useProductTableColumns = () => {
         // A pending edit sits UNDER the status, not beside it: the status
         // column is narrow, and the Persian label wrapped inside the badge
         // and spilled over the row. One line each, the full sentence in the
-        // tooltip.
+        // tooltip. The icon beside the status is the operator's request for
+        // changes, a different thing from the producer's own pending edit.
         cell: ({ row }) => {
+          const status = (
+            <div className="flex items-center gap-x-2">
+              <ProductStatusCell status={row.original.status} />
+              <ProductChangeRequestIcon
+                changeRequest={row.original.change_request}
+              />
+            </div>
+          );
           const pending = (row.original as { pending_change?: { id: string } | null })
             .pending_change;
           if (!pending) {
-            return <ProductStatusCell status={row.original.status} />;
+            return status;
           }
           return (
             <div className="flex h-full w-full flex-col justify-center gap-y-0.5 overflow-hidden py-1">
-              <div className="h-5">
-                <ProductStatusCell status={row.original.status} />
-              </div>
+              <div className="h-5">{status}</div>
               <Tooltip content={t("products.edits.pendingTooltip")}>
                 <Badge
                   size="2xsmall"

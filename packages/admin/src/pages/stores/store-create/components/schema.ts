@@ -17,6 +17,7 @@ export const CreateStoreSchema = z.object({
     .string()
     .min(1, { message: i18n.t("stores.create.validation.currencyRequired") }),
   handle: z.string().optional().or(z.literal("")),
+  region_ids: z.array(z.string()),
   // The person this store is being created FOR. They receive the initial
   // Seller Administration invite, and because a store created here has no seat
   // until someone accepts, they become its owner.

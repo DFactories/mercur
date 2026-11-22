@@ -543,6 +543,30 @@ medusaIntegrationTestRunner({
       })
 
       describe("POST /vendor/sellers/:id", () => {
+        it.each([
+          ["logo", "javascript:alert(1)"],
+          ["banner", "data:text/html;base64,PHNjcmlwdD4="],
+          ["website_url", "javascript:alert(1)"],
+          ["website_url", "ftp://example.com"],
+        ])("rejects a non-http %s", async (field, value) => {
+          const response = await api
+            .post(`/vendor/sellers/${sellerA.id}`, { [field]: value }, headersA)
+            .catch((e: any) => e.response)
+
+          expect(response.status).toEqual(400)
+        })
+
+        it("accepts http(s) website urls", async () => {
+          const response = await api.post(
+            `/vendor/sellers/${sellerA.id}`,
+            { website_url: "https://example.com/shop" },
+            headersA
+          )
+
+          expect(response.status).toEqual(200)
+          expect(response.data.seller.website_url).toEqual("https://example.com/shop")
+        })
+
         it("should update name", async () => {
           const response = await api.post(
             `/vendor/sellers/${sellerA.id}`,
@@ -1208,6 +1232,52 @@ medusaIntegrationTestRunner({
         })
       })
 
+      // Upstream (#1739) locks a suspended or terminated seller out of the whole
+      // Vendor API. In this fork a suspended store reads everything and writes
+      // only its way back (profile, documents, the reinstatement request,
+      // existing orders): the way back runs through this same API, so a blanket
+      // 403 would close it. The write refusals live in the project's own
+      // middleware; core does not lock the store out.
+      describe("Seller status enforcement", () => {
+        it("keeps a suspended seller reading the Vendor API and editing its own profile", async () => {
+          await api.post(`/admin/sellers/${sellerA.id}/suspend`, {}, adminHeaders)
+
+          const products = await api.get(`/vendor/products`, headersA)
+          expect(products.status).toEqual(200)
+
+          const me = await api.get(`/vendor/sellers/me`, headersA)
+          expect(me.status).toEqual(200)
+          expect(me.data.seller.status).toEqual("suspended")
+
+          const update = await api.post(
+            `/vendor/sellers/${sellerA.id}`,
+            { description: "Fixed what was asked" },
+            headersA
+          )
+          expect(update.status).toEqual(200)
+
+          await api.post(`/admin/sellers/${sellerA.id}/unsuspend`, {}, adminHeaders)
+          expect((await api.get(`/vendor/products`, headersA)).status).toEqual(200)
+        })
+
+        it("keeps a terminated seller reading the Vendor API", async () => {
+          await api.post(`/admin/sellers/${sellerA.id}/suspend`, {}, adminHeaders)
+          await api.post(
+            `/admin/sellers/${sellerA.id}/terminate`,
+            {},
+            adminHeaders
+          )
+
+          const orders = await api.get(`/vendor/orders`, headersA)
+          expect(orders.status).toEqual(200)
+        })
+
+        it("keeps a pending seller on the Vendor API", async () => {
+          const response = await api.get(`/vendor/products`, headersB)
+          expect(response.status).toEqual(200)
+        })
+      })
+
       describe("Cross-seller field traversal", () => {
         // Invites go to a phone in this fork.
         const inviteIntoSellerA = async (phone: string) => {
@@ -1221,7 +1291,7 @@ medusaIntegrationTestRunner({
             data: [invite],
           } = await query.graph({
             entity: "member_invite",
-            fields: ["id", "token", "accepted"],
+            fields: ["id", "accepted"],
             filters: { phone },
           })
           return invite
@@ -1265,7 +1335,7 @@ medusaIntegrationTestRunner({
 
         it("keeps the seller's own payment details readable while blocking traversal out of it", async () => {
           const response = await api.get(
-            `/vendor/sellers/me?fields=+customers.sellers.payment_details.*`,
+            `/vendor/sellers/${sellerA.id}?fields=+payment_details.*,+customers.sellers.payment_details.*`,
             headersA
           )
 

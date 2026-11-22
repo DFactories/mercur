@@ -14,12 +14,25 @@ import {
 } from "react-router-dom"
 
 import components from "virtual:mercur/components"
-import { WidgetZone } from "@mercurjs/dashboard-shared"
+import {
+  TopbarActions as FeedbackActions,
+  WidgetZone,
+} from "@mercurjs/dashboard-shared"
 import { KeybindProvider } from "../../../providers/keybind-provider"
 import { useGlobalShortcuts } from "../../../providers/keybind-provider/hooks"
 import { useSidebar } from "../../../providers/sidebar-provider"
 import { useMe } from "../../../hooks/api"
 import { ProgressBar } from "../../common/progress-bar"
+import { submitFeedback } from "../../../lib/feedback"
+import { version } from "../../../../package.json"
+
+// Upstream's version label and feedback popover. The popover posts what the
+// member types, with the page path, to telemetry.mercurjs.com, so it is off
+// unless the consuming app defines `__MERCUR_FEEDBACK__` as true in its Vite
+// config (the same way it defines `__STOREFRONT_URL__`).
+declare const __MERCUR_FEEDBACK__: boolean | undefined
+const feedbackEnabled =
+  typeof __MERCUR_FEEDBACK__ !== "undefined" && __MERCUR_FEEDBACK__ === true
 
 type ShellProps = PropsWithChildren<{
   /**
@@ -215,6 +228,9 @@ const Topbar = () => {
       </div>
       <div className="flex items-center justify-end gap-x-3">
         <WidgetZone id="topbar" />
+        {feedbackEnabled && (
+          <FeedbackActions version={version} onSubmitFeedback={submitFeedback} />
+        )}
         {TopbarActions && <TopbarActions />}
       </div>
     </div>

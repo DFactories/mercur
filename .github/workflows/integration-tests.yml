@@ -44,7 +44,7 @@ jobs:
           bun-version: 1.3.8
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
 
@@ -82,6 +82,7 @@ jobs:
             apps/*/node_modules
             packages/*/node_modules
             packages/providers/*/node_modules
+            packages/plugins/*/node_modules
             integration-tests/node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('bun.lock', 'bun.lockb') }}
 
@@ -160,7 +161,7 @@ jobs:
           bun-version: 1.3.8
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v7.1.0
         with:
           node-version: 24
 
@@ -196,6 +197,7 @@ jobs:
             apps/*/node_modules
             packages/*/node_modules
             packages/providers/*/node_modules
+            packages/plugins/*/node_modules
             integration-tests/node_modules
           key: ${{ runner.os }}-node-modules-${{ hashFiles('bun.lock', 'bun.lockb') }}
 

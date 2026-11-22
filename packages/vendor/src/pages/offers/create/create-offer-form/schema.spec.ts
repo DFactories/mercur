@@ -24,21 +24,30 @@ const row = (prices: OfferVariantRow["prices"]): OfferVariantRow =>
  */
 describe("variantRowHasPrice", () => {
   it("rejects a blank price field", () => {
-    expect(variantRowHasPrice(row({ irr: "" }), "irr")).toBe(false);
+    expect(variantRowHasPrice(row({ irr: "" }), ["irr"])).toBe(false);
   });
 
   it("rejects an explicit zero", () => {
-    expect(variantRowHasPrice(row({ irr: 0 }), "irr")).toBe(false);
+    expect(variantRowHasPrice(row({ irr: 0 }), ["irr"])).toBe(false);
   });
 
   it("rejects a missing entry for the store currency", () => {
-    expect(variantRowHasPrice(row({}), "irr")).toBe(false);
+    expect(variantRowHasPrice(row({}), ["irr"])).toBe(false);
     // A price in some other currency does not make the row sellable here.
-    expect(variantRowHasPrice(row({ usd: 24 }), "irr")).toBe(false);
+    expect(variantRowHasPrice(row({ usd: 24 }), ["irr"])).toBe(false);
   });
 
   it("accepts a real amount", () => {
-    expect(variantRowHasPrice(row({ irr: 55_000_000 }), "irr")).toBe(true);
+    expect(variantRowHasPrice(row({ irr: 55_000_000 }), ["irr"])).toBe(true);
+  });
+
+  it("accepts a price typed for one region, and not a blank one", () => {
+    expect(
+      variantRowHasPrice({ ...row({}), region_prices: { reg_1: 55_000_000 } }, ["irr"]),
+    ).toBe(true);
+    expect(
+      variantRowHasPrice({ ...row({}), region_prices: { reg_1: "" } }, ["irr"]),
+    ).toBe(false);
   });
 });
 

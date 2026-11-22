@@ -32,15 +32,16 @@ export const adminSellerFields = [
   "updated_at",
   "payout_account.id",
   "payout_account.status",
-  "payout_account.data",
   "payout_account.created_at",
   "payout_account.onboarding.id",
-  "payout_account.onboarding.data",
 ]
 
 export const adminSellerRetrieveFields = [
   ...adminSellerFields,
   "*members",
+  "regions.id",
+  "regions.name",
+  "regions.currency_code",
 ]
 
 export const adminSellerQueryConfig = {
@@ -87,7 +88,6 @@ export const adminMemberInvitesQueryConfig = {
       "phone",
       "accepted",
       "role_id",
-      "token",
       "expires_at",
       "created_at",
       "updated_at",
