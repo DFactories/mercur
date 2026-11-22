@@ -251,7 +251,8 @@ describe("route permissions", () => {
     const run = (
       url: string,
       method: string,
-      permissions: Record<string, string>
+      permissions: Record<string, string>,
+      baseUrl?: string
     ) => {
       const res = {
         status: jest.fn().mockReturnThis(),
@@ -260,6 +261,7 @@ describe("route permissions", () => {
       const next = jest.fn()
       const req = {
         originalUrl: url,
+        ...(baseUrl ? { baseUrl } : {}),
         method,
         permissions,
         permissions_enforced: true,
@@ -273,6 +275,20 @@ describe("route permissions", () => {
 
       return { res, next }
     }
+
+    // Express routes an absolute-form request line on its pathname; the raw
+    // target keeps the scheme and host.
+    it("denies an absolute-form request to a guarded core route", () => {
+      const { res, next } = run(
+        "http://x/admin/orders",
+        "GET",
+        { products: "view" },
+        "/admin/orders"
+      )
+
+      expect(next).not.toHaveBeenCalled()
+      expect(res.status).toHaveBeenCalledWith(403)
+    })
 
     it("denies a case variant of a guarded core route", () => {
       const { res, next } = run("/admin/Products", "POST", { orders: "view" })

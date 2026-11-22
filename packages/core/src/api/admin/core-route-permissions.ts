@@ -160,7 +160,11 @@ export function enforceCoreRoutePermissions(
   res: MedusaResponse,
   next: MedusaNextFunction
 ) {
-  const path = normalizeAdminPath(req.originalUrl ?? req.url)
+  // The pathname Express routed on (under the `/admin/*` mount that is
+  // `baseUrl`), not the raw request target: an absolute-form request line
+  // (`GET http://x/admin/orders`) keeps its scheme and host in `originalUrl`,
+  // matched no row of the table and was waved through as "not an admin path".
+  const path = normalizeAdminPath(req.baseUrl || (req.originalUrl ?? req.url))
   const match = matchCoreRoutePermission(path, req.method)
 
   if (match === null) {
