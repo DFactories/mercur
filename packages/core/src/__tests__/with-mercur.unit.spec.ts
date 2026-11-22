@@ -16,11 +16,14 @@ const rbacModules = (config: ReturnType<typeof withMercur>) =>
   )
 
 describe("withMercur", () => {
-  it("leaves the rbac flag and module out by default", () => {
+  // Upstream leaves RBAC off unless the project asks for it (#1521). This fork
+  // forces it on: its route guards read roles, and a project that forgot the
+  // flag would run with every guard open.
+  it("turns the rbac flag and module on by default", () => {
     const config = withMercur()
 
-    expect(config.featureFlags?.rbac).toBe(false)
-    expect(rbacModules(config)).toHaveLength(0)
+    expect(config.featureFlags?.rbac).toBe(true)
+    expect(rbacModules(config)).toHaveLength(1)
   })
 
   it("registers the rbac module when the flag is enabled", () => {
