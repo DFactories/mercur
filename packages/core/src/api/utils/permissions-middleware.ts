@@ -57,19 +57,19 @@ function getResolver(
 }
 
 /**
- * An admin's role ids. The token carries them when whoever minted it put them
- * there; Medusa's own login writes `roles` only under its Enterprise rbac flag
- * (and overwrites a stored value with nothing), so otherwise they are read from
- * where a claim would come from: the auth identity's `app_metadata`.
+ * An admin's role ids, as stored on the auth identity's `app_metadata.roles`.
+ *
+ * Medusa's login copies the identity's whole `app_metadata` into the token, and
+ * the session keeps that copy, so a `roles` claim is what was stored when the
+ * admin signed in. Trusting it would let a role that was taken away, or the
+ * token of an admin who was removed, keep working until the token or session
+ * ends. The claim is therefore never read: the stored value is the answer, and
+ * a token whose identity is gone, has no `roles`, or is no longer this user's
+ * has none.
  */
 async function resolveAdminRoles(
   req: AuthenticatedMedusaRequest
 ): Promise<string[]> {
-  const claimed = req.auth_context?.app_metadata?.roles
-  if (Array.isArray(claimed)) {
-    return claimed as string[]
-  }
-
   const authIdentityId = req.auth_context?.auth_identity_id
   if (!authIdentityId) {
     return []
@@ -82,9 +82,16 @@ async function resolveAdminRoles(
     fields: ["id", "app_metadata"],
     filters: { id: authIdentityId },
   })
-  const stored = data[0]?.app_metadata?.roles
+  const stored = data[0]?.app_metadata
 
-  return Array.isArray(stored) ? (stored as string[]) : []
+  // Removing a user keeps its identity when it carries anything besides the
+  // user id (the roles do), with `user_id` cleared. The roles were the user's:
+  // they answer for nobody else, and not for one that is gone.
+  if (!stored || stored.user_id !== req.auth_context.actor_id) {
+    return []
+  }
+
+  return Array.isArray(stored.roles) ? (stored.roles as string[]) : []
 }
 
 let catalogValidated = false

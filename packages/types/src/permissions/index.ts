@@ -39,7 +39,7 @@ export interface PermissionActor {
   seller_member_id?: string
   /**
    * The actor's role ids: a member's role in the selected store, an admin's
-   * roles from the token claim or the auth identity (`app_metadata.roles`).
+   * roles as stored on their auth identity (`app_metadata.roles`).
    */
   roles?: string[]
   /** The member owns the selected store. An owner is never role-restricted. */

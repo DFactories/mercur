@@ -48,8 +48,11 @@ export const createAdminUser = async (
                 },
             },
         ],
+        // The permission layer reads an admin's roles from the stored identity
+        // and refuses an admin that has none.
         app_metadata: {
             user_id: user.id,
+            roles: ["role_super_admin"],
         },
     })
 
@@ -61,9 +64,9 @@ export const createAdminUser = async (
             actor_id: user.id,
             actor_type: "user",
             auth_identity_id: authIdentity.id,
-            // The fork's permission resolver reads an admin's roles from this
-            // claim and refuses an admin that has none.
-            app_metadata: { roles: ["role_super_admin"] },
+            // What a real login puts in the token: a copy of the identity's
+            // `app_metadata`. The stored value is the one that counts.
+            app_metadata: authIdentity.app_metadata,
         },
         jwtSecret,
         {

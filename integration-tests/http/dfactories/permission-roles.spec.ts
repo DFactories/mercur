@@ -20,8 +20,9 @@ jest.setTimeout(120000)
  *   - a store's owner is never role-restricted;
  *   - any other member holds what `seller_member.role_id` grants, and a member
  *     with no role holds nothing;
- *   - an admin holds what the roles in the token grant, and an admin with no
- *     role holds nothing (it is refused, never promoted to super admin).
+ *   - an admin holds what the roles stored on its auth identity grant, not
+ *     what its token claims, and an admin with no role holds nothing (it is
+ *     refused, never promoted to super admin).
  */
 medusaIntegrationTestRunner({
   testSuite: ({ getContainer, api, dbConnection }) => {
@@ -30,6 +31,7 @@ medusaIntegrationTestRunner({
       let seller: any
       let member: any
       let headers: any
+      let adminAuthIdentityId: string
 
       const statusOf = (call: Promise<{ status: number }>) =>
         call.then(
@@ -53,7 +55,9 @@ medusaIntegrationTestRunner({
 
       beforeEach(async () => {
         container = getContainer()
-        await createAdminUser(dbConnection, adminHeaders, container)
+        adminAuthIdentityId = (
+          await createAdminUser(dbConnection, adminHeaders, container)
+        ).authIdentity.id
         const created = await createSellerUser(container, {
           email: "roles@test.com",
           name: "Roles Store",
@@ -161,6 +165,43 @@ medusaIntegrationTestRunner({
         it("opens everything to the super admin", async () => {
           await expect(statusOf(api.get("/admin/sellers", adminHeaders))).resolves.toBe(200)
           await expect(statusOf(api.get("/admin/orders", adminHeaders))).resolves.toBe(200)
+        })
+
+        // A login copies the stored roles into the token, which then lives for
+        // days: the copy must not outlive the stored value.
+        it("stops honouring a role taken off the identity, on the same token", async () => {
+          await expect(statusOf(api.get("/admin/sellers", adminHeaders))).resolves.toBe(200)
+
+          const auth: any = container.resolve(Modules.AUTH)
+          const { app_metadata } = await auth.retrieveAuthIdentity(adminAuthIdentityId)
+          await auth.updateAuthIdentities({
+            id: adminAuthIdentityId,
+            app_metadata: { ...app_metadata, roles: [] },
+          })
+          await expect(statusOf(api.get("/admin/sellers", adminHeaders))).resolves.toBe(403)
+
+          await auth.updateAuthIdentities({
+            id: adminAuthIdentityId,
+            app_metadata: { user_id: app_metadata.user_id },
+          })
+          await expect(statusOf(api.get("/admin/sellers", adminHeaders))).resolves.toBe(403)
+        })
+
+        // Removing a user keeps its auth identity whenever the identity
+        // carries anything besides the user id, and the stored roles are such
+        // a thing: they must not go on answering for the user that is gone.
+        it("refuses a removed admin's token", async () => {
+          const removed = { headers: {} as Record<string, string> }
+          const { user } = await createAdminUser(dbConnection, removed, container, {
+            email: "removed@test.com",
+          })
+          await expect(statusOf(api.get("/admin/sellers", removed))).resolves.toBe(200)
+
+          await expect(
+            statusOf(api.delete(`/admin/users/${user.id}`, adminHeaders))
+          ).resolves.toBe(200)
+
+          await expect(statusOf(api.get("/admin/sellers", removed))).resolves.toBe(403)
         })
       })
     })

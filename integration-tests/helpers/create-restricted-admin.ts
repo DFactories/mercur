@@ -8,8 +8,8 @@ import jwt from "jsonwebtoken"
  *
  * Admin roles are options of the permissions module (a project lists its roles
  * in its config), so a spec adds its role to the running resolver instead of
- * to a table. The token carries the role id, which is where the resolver's
- * middleware reads it.
+ * to a table. Which roles an admin holds is read from their auth identity, so
+ * the helper stores the role id there, as a project's own role screen would.
  */
 export const createRestrictedAdmin = async (
     container: MedusaContainer,
@@ -27,6 +27,12 @@ export const createRestrictedAdmin = async (
     const resolver: any = container.resolve(PERMISSIONS_MODULE)
     resolver.adminRoles_[roleId] = grant
 
+    const authModule: any = container.resolve(Modules.AUTH)
+    const authIdentity = await authModule.createAuthIdentities({
+        provider_identities: [{ provider: "emailpass", entity_id: email }],
+        app_metadata: { user_id: user.id, roles: [roleId] },
+    })
+
     const { jwtSecret, jwtOptions } = container.resolve(
         ContainerRegistrationKeys.CONFIG_MODULE
     ).projectConfig.http
@@ -34,8 +40,8 @@ export const createRestrictedAdmin = async (
         {
             actor_id: user.id,
             actor_type: "user",
-            auth_identity_id: `test_ai_${user.id}`,
-            app_metadata: { roles: [roleId] },
+            auth_identity_id: authIdentity.id,
+            app_metadata: authIdentity.app_metadata,
         },
         jwtSecret as string,
         { expiresIn: "1d", ...(jwtOptions ?? {}) }
