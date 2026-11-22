@@ -41,10 +41,10 @@ import { isFetchError } from "../../../../../lib/is-fetch-error.ts";
  *
  * An invite with no role creates an admin who is refused by every admin route
  * — including the store lookup the panel shell itself performs — so they
- * cannot use the product at all. Before RBAC enforcement that was harmless;
- * now it is a lockout, and it is what a real new admin hit. The server refuses
- * such an invite too (`api/admin/invites/middlewares.ts` in dfactories-mp);
- * this is so the super-admin is asked rather than rejected.
+ * cannot use the product at all. Before permissions were enforced that was
+ * harmless; now it is a lockout, and it is what a real new admin hit. The
+ * server refuses such an invite too (`api/admin/invites/middlewares.ts` in
+ * dfactories-mp); this is so the super-admin is asked rather than rejected.
  */
 const InviteUserSchema = zod.object({
   email: zod.string().email(),
@@ -106,7 +106,14 @@ export const InviteUserForm = () => {
 
   const handleSubmit = form.handleSubmit(async (values) => {
     try {
-      await mutateAsync({ email: values.email, roles: [values.role_id] });
+      // The role travels in `metadata`: the host project keeps it on the
+      // invite and gives it to the user when the invite is accepted. Top-level
+      // `roles` is Medusa's own Enterprise RBAC field (`[{ role_id }]`), which
+      // is not installed here, and a plain id there is refused with 400.
+      await mutateAsync({
+        email: values.email,
+        metadata: { roles: [values.role_id] },
+      });
       form.reset();
     } catch (error) {
       if (isFetchError(error) && error.status === 400) {

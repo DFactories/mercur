@@ -9,15 +9,16 @@ export type RbacRole = { id: string; name: string; description?: string | null }
 /**
  * The roles the signed-in admin is allowed to GRANT.
  *
- * `/assignable`, not `/admin/rbac/roles`, on purpose: the server returns only
- * roles whose policies the actor already holds, which is the no-privilege-
- * escalation rule enforced where it cannot be bypassed. Listing every role and
- * filtering client-side would offer a super-admin role to someone who would
- * then be refused on submit — an invitation to a confusing failure, and a
- * disclosure of roles they have no business knowing exist.
+ * The list is scoped by the server, which is the no-privilege-escalation rule
+ * enforced where it cannot be bypassed. Listing every role and filtering
+ * client-side would offer a super-admin role to someone who would then be
+ * refused on submit — an invitation to a confusing failure, and a disclosure
+ * of roles they have no business knowing exist.
  *
- * `fetchQuery` because this route is `@ignore` in core and absent from the
- * generated route types.
+ * `fetchQuery` because the route is not Medusa's or this package's: admin
+ * roles are a project's own (options of the permissions module), so the host
+ * project serves it, answering `{ roles: [{ id, name, description }] }`, and
+ * it is absent from the generated route types.
  */
 export const useAssignableRoles = () => {
   const { data, ...rest } = useQuery({
@@ -30,7 +31,7 @@ export const useAssignableRoles = () => {
     retry: false,
   })
 
-  // The workflow's payload key has changed shape before; accept either rather
+  // `rbac_roles` is the key older hosts answered with; accept either rather
   // than rendering an empty picker that looks like "you may grant nothing".
   const roles = data?.roles ?? data?.rbac_roles ?? []
 

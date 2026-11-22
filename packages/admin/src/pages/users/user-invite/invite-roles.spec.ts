@@ -14,10 +14,9 @@ const FORM = join(
  *
  * Reported by a user testing RBAC enforcement. They invited an admin, the
  * admin signed in, and the panel showed an error page. This form sent only
- * `{ email }`, so `acceptInviteWorkflow` read no roles off the invite and
- * created a user with none — and once policies are declared, an admin with no
- * role is refused by every admin route, including the store lookup the shell
- * itself performs.
+ * `{ email }`, so the invite carried no role and its user was created with
+ * none — and an admin with no role is refused by every admin route, including
+ * the store lookup the shell itself performs.
  *
  * The server refuses such an invite now too, in dfactories-mp. This form is
  * what makes that refusal avoidable rather than a dead end: without a picker,
@@ -33,11 +32,15 @@ const FORM = join(
 describe("the admin invite form", () => {
   const source = readFileSync(FORM, "utf8")
 
-  it("sends roles with the invite", () => {
+  it("sends the role with the invite, in its metadata", () => {
     // `mutateAsync({ email: values.email })` — the shape that created a
     // locked-out admin.
-    expect(source).not.toMatch(/mutateAsync\(\{\s*email:\s*values\.email\s*\}\)/)
-    expect(source).toMatch(/roles:\s*\[values\.role_id\]/)
+    expect(source).not.toMatch(/mutateAsync\(\{\s*email:\s*values\.email,?\s*\}\)/)
+    expect(source).toMatch(/metadata:\s*\{\s*roles:\s*\[values\.role_id\]\s*\}/)
+    // Top-level `roles` is Medusa's Enterprise RBAC field and takes
+    // `[{ role_id }]`: a plain id there fails the route's validation with 400,
+    // so the invite would never be created.
+    expect(source).not.toMatch(/email:\s*values\.email,\s*roles:/)
   })
 
   it("requires a role rather than allowing an empty one", () => {

@@ -200,7 +200,10 @@ const Root = ({ children }: { children?: ReactNode }) => {
           <StoreCompanyDetailsSection seller={seller} />
           <StorePaymentDetailsSection seller={seller} />
           <StoreDocumentsSection seller={seller} />
-          <StorePayoutAccountSection sellerId={seller.id} />
+          {/* It reads /admin/payout-accounts, which asks `payouts:view`. */}
+          {can("payouts") && (
+            <StorePayoutAccountSection sellerId={seller.id} />
+          )}
         </WidgetZone>
       </TwoColumnPage.Sidebar>
     </TwoColumnPage>
