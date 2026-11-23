@@ -15,7 +15,6 @@ import { useComboboxData } from "@hooks/use-combobox-data"
 import { fetchQuery } from "@lib/client"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { useEffect } from "react"
 
 type ProductShippingProfileFormProps = {
   product: ExtendedAdminProduct & {
@@ -23,8 +22,9 @@ type ProductShippingProfileFormProps = {
   }
 }
 
+// The producer picks one of the operator's profiles; it never clears one (AUD-U05).
 const ProductShippingProfileSchema = zod.object({
-  shipping_profile_id: zod.string(),
+  shipping_profile_id: zod.string().min(1),
 })
 
 export const ProductShippingProfileForm = ({
@@ -57,19 +57,18 @@ export const ProductShippingProfileForm = ({
     resolver: zodResolver(ProductShippingProfileSchema),
   })
 
-  const selectedShippingProfile = form.watch("shipping_profile_id")
-
   const { mutateAsync, isPending } = useUpdateProduct(product.id)
 
   const handleSubmit = form.handleSubmit(async (data) => {
     await mutateAsync(
-      {
-        shipping_profile_id:
-          data.shipping_profile_id === "" ? null : data.shipping_profile_id,
-      } as any,
+      { shipping_profile_id: data.shipping_profile_id },
       {
         onSuccess: () => {
-          toast.success(t("products.shippingProfile.edit.toasts.success"))
+          toast.success(
+            t("products.shippingProfile.edit.toasts.success", {
+              title: product.title,
+            })
+          )
           handleSuccess()
         },
         onError: (error) => {
@@ -78,12 +77,6 @@ export const ProductShippingProfileForm = ({
       }
     )
   })
-
-  useEffect(() => {
-    if (typeof selectedShippingProfile === "undefined") {
-      form.setValue("shipping_profile_id", "")
-    }
-  }, [selectedShippingProfile, form])
 
   return (
     <RouteDrawer.Form form={form}>
@@ -107,7 +100,6 @@ export const ProductShippingProfileForm = ({
                         <Form.Control>
                           <Combobox
                             {...field}
-                            allowClear
                             disabled={profilesGate.denied}
                             options={shippingProfiles.options}
                             searchValue={shippingProfiles.searchValue}
