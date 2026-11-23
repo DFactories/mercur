@@ -1,6 +1,7 @@
 import { Children, ReactNode } from "react";
 import { useLoaderData, useParams } from "react-router-dom";
 
+import { ProductChangeGate } from "@components/common/product-change-gate";
 import { TwoColumnPageSkeleton } from "@components/common/skeleton";
 import { TwoColumnPage } from "@components/layout/pages";
 import { WidgetZone, useLinkQuery } from "@mercurjs/dashboard-shared";
@@ -36,28 +37,32 @@ const Root = ({ children }: { children?: ReactNode }) => {
     throw error;
   }
 
-  return Children.count(children) > 0 ? (
-    <TwoColumnPage data={product} data-testid="product-detail-page">
-      {children}
-    </TwoColumnPage>
-  ) : (
-    <TwoColumnPage data={product} data-testid="product-detail-page">
-      <TwoColumnPage.Main data-testid="product-detail-main">
-        <WidgetZone id="product.detail.main" data={product}>
-          <ProductChangeRequestSection product={product} />
-          <ProductActiveEditSection product={product} />
-          <ProductGeneralSection product={product} />
-          <ProductMediaSection product={product} />
-          <ProductVariantSection product={product} />
-        </WidgetZone>
-      </TwoColumnPage.Main>
-      <TwoColumnPage.Sidebar data-testid="product-detail-sidebar">
-        <WidgetZone id="product.detail.side" data={product}>
-          <ProductOrganizationSection product={product} />
-          <ProductAttributeSection product={product} />
-        </WidgetZone>
-      </TwoColumnPage.Sidebar>
-    </TwoColumnPage>
+  return (
+    <ProductChangeGate product={product}>
+      {Children.count(children) > 0 ? (
+        <TwoColumnPage data={product} data-testid="product-detail-page">
+          {children}
+        </TwoColumnPage>
+      ) : (
+        <TwoColumnPage data={product} data-testid="product-detail-page">
+          <TwoColumnPage.Main data-testid="product-detail-main">
+            <WidgetZone id="product.detail.main" data={product}>
+              <ProductChangeRequestSection product={product} />
+              <ProductActiveEditSection product={product} />
+              <ProductGeneralSection product={product} />
+              <ProductMediaSection product={product} />
+              <ProductVariantSection product={product} />
+            </WidgetZone>
+          </TwoColumnPage.Main>
+          <TwoColumnPage.Sidebar data-testid="product-detail-sidebar">
+            <WidgetZone id="product.detail.side" data={product}>
+              <ProductOrganizationSection product={product} />
+              <ProductAttributeSection product={product} />
+            </WidgetZone>
+          </TwoColumnPage.Sidebar>
+        </TwoColumnPage>
+      )}
+    </ProductChangeGate>
   );
 };
 

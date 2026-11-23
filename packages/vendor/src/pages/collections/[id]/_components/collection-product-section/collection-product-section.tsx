@@ -10,6 +10,7 @@ import {
   useExtendableTable,
 } from "@mercurjs/dashboard-shared";
 import { ActionMenu } from "@components/common/action-menu";
+import { ProductChangeGate } from "@components/common/product-change-gate";
 import { _DataTable } from "@components/table/data-table";
 import { useUpdateCollectionProducts } from "@hooks/api/collections";
 import { useProducts } from "@hooks/api/products";
@@ -55,7 +56,8 @@ export const CollectionProductSection = ({
     getRowId: (row) => row.id,
     count,
     enablePagination: true,
-    enableRowSelection: true,
+    // The bulk remove takes only the products this store may change.
+    enableRowSelection: (row) => row.original.is_editable !== false,
     pageSize: PAGE_SIZE,
     meta: {
       collectionId: collection.id,
@@ -207,30 +209,34 @@ const ProductActions = ({
   };
 
   return (
-    <ActionMenu
-      groups={[
-        {
-          actions: [
-            {
-              icon: <PencilSquare />,
-              permission: "products:edit",
-              label: t("actions.edit"),
-              to: `/products/${product.id}/edit`,
-            },
-          ],
-        },
-        {
-          actions: [
-            {
-              icon: <Trash />,
-              permission: "product_collections:edit",
-              label: t("actions.remove"),
-              onClick: handleRemove,
-            },
-          ],
-        },
-      ]}
-    />
+    <ProductChangeGate product={product}>
+      <ActionMenu
+        groups={[
+          {
+            actions: [
+              {
+                icon: <PencilSquare />,
+                permission: "products:edit",
+                label: t("actions.edit"),
+                to: `/products/${product.id}/edit`,
+              },
+            ],
+          },
+          {
+            actions: [
+              {
+                icon: <Trash />,
+                // Taking a product out of the collection changes the product.
+                permission: ["product_collections:edit", "products:edit"],
+                requireAll: true,
+                label: t("actions.remove"),
+                onClick: handleRemove,
+              },
+            ],
+          },
+        ]}
+      />
+    </ProductChangeGate>
   );
 };
 
@@ -268,6 +274,7 @@ const useColumns = () => {
           return (
             <Checkbox
               checked={row.getIsSelected()}
+              disabled={!row.getCanSelect()}
               onCheckedChange={(value) => row.toggleSelected(!!value)}
               onClick={(e) => {
                 e.stopPropagation();

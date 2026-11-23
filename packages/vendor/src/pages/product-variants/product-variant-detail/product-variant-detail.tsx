@@ -5,6 +5,7 @@ import { WidgetZone } from "@mercurjs/dashboard-shared"
 
 import { useProductVariant } from "@hooks/api/products"
 
+import { ProductChangeGate } from "@components/common/product-change-gate"
 import { TwoColumnPageSkeleton } from "@components/common/skeleton"
 import { SingleColumnPage } from "@components/layout/pages"
 import { VariantGeneralSection } from "./components/variant-general-section"
@@ -36,16 +37,18 @@ const Root = ({ children }: { children?: ReactNode }) => {
   }
 
   return (
-    <SingleColumnPage data={variant} hasOutlet>
-      {Children.count(children) > 0 ? (
-        children
-      ) : (
-        <WidgetZone id="product-variants.detail.main" data={variant}>
-          <VariantGeneralSection variant={variant} />
-          <VariantMediaSection variant={variant} />
-        </WidgetZone>
-      )}
-    </SingleColumnPage>
+    <ProductChangeGate product={variant}>
+      <SingleColumnPage data={variant} hasOutlet>
+        {Children.count(children) > 0 ? (
+          children
+        ) : (
+          <WidgetZone id="product-variants.detail.main" data={variant}>
+            <VariantGeneralSection variant={variant} />
+            <VariantMediaSection variant={variant} />
+          </WidgetZone>
+        )}
+      </SingleColumnPage>
+    </ProductChangeGate>
   )
 }
 

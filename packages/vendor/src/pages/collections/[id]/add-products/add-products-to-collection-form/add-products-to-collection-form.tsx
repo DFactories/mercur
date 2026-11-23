@@ -111,7 +111,8 @@ export const AddProductsToCollectionForm = ({
     pageSize: PAGE_SIZE,
     prefix: PREFIX,
     getRowId: (row) => row.id,
-    enableRowSelection: true,
+    // Only a product this store may change joins a collection.
+    enableRowSelection: (row) => row.original.is_editable !== false,
     rowSelection: {
       state: rowSelection,
       updater,
@@ -239,7 +240,7 @@ const useColumns = () => {
           const Component = (
             <Checkbox
               checked={isSelected}
-              disabled={isAdded}
+              disabled={isAdded || !row.getCanSelect()}
               onCheckedChange={(value) => row.toggleSelected(!!value)}
               onClick={(e) => {
                 e.stopPropagation()

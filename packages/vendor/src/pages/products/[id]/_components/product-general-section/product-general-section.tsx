@@ -13,6 +13,7 @@ import { useNavigate } from "react-router-dom";
 import {
   DisplayExtensionZone,
   DisplayField,
+  PermissionAction,
   RichText,
 } from "@mercurjs/dashboard-shared";
 
@@ -144,16 +145,18 @@ export const ProductGeneralSection = ({
         </DisplayField>
         <div className="flex items-center gap-x-4">
           {canSubmitForReview(product.status) && (
-            <Button
-              size="small"
-              variant="secondary"
-              onClick={handleSubmitForReview}
-              isLoading={isSubmitting}
-              disabled={isSubmitting}
-              data-testid="product-submit-for-review-button"
-            >
-              {t("products.submitForReview.action")}
-            </Button>
+            <PermissionAction permission="products:edit">
+              <Button
+                size="small"
+                variant="secondary"
+                onClick={handleSubmitForReview}
+                isLoading={isSubmitting}
+                disabled={isSubmitting}
+                data-testid="product-submit-for-review-button"
+              >
+                {t("products.submitForReview.action")}
+              </Button>
+            </PermissionAction>
           )}
           <ProductChangeRequestIcon changeRequest={product.change_request} />
           <DisplayField
