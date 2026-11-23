@@ -516,6 +516,82 @@ medusaIntegrationTestRunner({
           expect(add).toBeDefined()
           expect(add.details.variant.title).toBe("Variant A")
         })
+
+        const variantTitles = async (productId: string) => {
+          const query = container.resolve(ContainerRegistrationKeys.QUERY)
+          const { data } = await query.graph({
+            entity: "product_variant",
+            fields: ["title"],
+            filters: { product_id: productId },
+          })
+          return (data as { title: string }[]).map((v) => v.title).sort()
+        }
+
+        // Sent without options, the variant was stored holding none of the
+        // product's, and Medusa then refused every later save of the product:
+        // «Variant "undefined" has same combination of option values as
+        // "undefined"».
+        it("refuses a second variant nothing tells apart from the first, and the product stays savable", async () => {
+          const created = await api.post(
+            `/vendor/products`,
+            { title: "One Variant", variants: [{ title: "Default" }] },
+            sellerHeaders,
+          )
+          const productId = created.data.product.id as string
+
+          const res = await api
+            .post(
+              `/vendor/products/${productId}/variants`,
+              { title: "Second" },
+              sellerHeaders,
+            )
+            .catch((e) => e.response)
+
+          expect(res.status).toBe(400)
+          expect(res.data.message).toBe(
+            "Variant (Default) with provided options already exists.",
+          )
+          expect(await variantTitles(productId)).toEqual(["Default"])
+
+          const save = await api.post(
+            `/vendor/products/${productId}/attributes/batch`,
+            { add: [{ title: "Size", values: ["S", "M"], is_variant_axis: true }] },
+            sellerHeaders,
+          )
+          expect(save.status).toBe(202)
+        })
+
+        it("refuses a variant sent without a value for the product's axis", async () => {
+          const created = await api.post(
+            `/vendor/products`,
+            {
+              title: "Sized",
+              attributes: [
+                {
+                  title: "Size",
+                  type: "multi_select",
+                  values: ["S", "M"],
+                  is_variant_axis: true,
+                },
+              ],
+              variants: [{ title: "Small", options: { Size: "S" } }],
+            },
+            sellerHeaders,
+          )
+          const productId = created.data.product.id as string
+
+          const res = await api
+            .post(
+              `/vendor/products/${productId}/variants`,
+              { title: "No size" },
+              sellerHeaders,
+            )
+            .catch((e) => e.response)
+
+          expect(res.status).toBe(400)
+          expect(res.data.message).toBe("apiErrors.product.variantOptionsMismatch")
+          expect(await variantTitles(productId)).toEqual(["Small"])
+        })
       })
 
       describe("POST /vendor/products/:id/variants/:variant_id (staging)", () => {

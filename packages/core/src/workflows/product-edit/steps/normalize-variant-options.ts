@@ -1,4 +1,7 @@
-import { MedusaError } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  MedusaError,
+} from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
 import { loadProductAxisState } from "../../product-attribute/utils/load-product-axis-state"
@@ -98,9 +101,13 @@ export const normalizeVariantOptionsStep = createStep(
     input: { product_id: string; operations: VariantOperation[] },
     { container },
   ) => {
+    // Every add is checked, one sent without options too: Medusa stored it
+    // holding none of the product's options, and then refused every later save
+    // of the product ("Variant "undefined" has same combination of option
+    // values as "undefined"").
     const touchesOptions = input.operations.some(
       (op) =>
-        (op.type === "add" && asOptionMap(op.variant.options)) ||
+        op.type === "add" ||
         (op.type === "update" && asOptionMap(op.fields.options)),
     )
 
@@ -108,17 +115,20 @@ export const normalizeVariantOptionsStep = createStep(
       return new StepResponse(input.operations)
     }
 
-    const { options } = await loadProductAxisState(container, input.product_id)
+    const { options, variants } = await loadProductAxisState(
+      container,
+      input.product_id,
+    )
 
     const operations = input.operations.map((op) => {
       if (op.type === "add") {
         const given = asOptionMap(op.variant.options)
-        return given
+        return given || options.length
           ? {
               ...op,
               variant: {
                 ...op.variant,
-                options: normalizeVariantOptions(options, given),
+                options: normalizeVariantOptions(options, given ?? {}),
               },
             }
           : op
@@ -137,6 +147,34 @@ export const normalizeVariantOptionsStep = createStep(
       }
       return op
     })
+
+    // Refused before it is recorded: a request waiting for an operator would
+    // only fail at the confirm, with the same sentence (mapped in both panels).
+    for (const op of operations) {
+      const chosen = op.type === "add" ? asOptionMap(op.variant.options) : undefined
+      const titles = Object.keys(chosen ?? {})
+      const taken =
+        chosen && titles.length
+          ? variants.find(
+              (variant) =>
+                Object.keys(variant.options).length === titles.length &&
+                titles.every((title) => variant.options[title] === chosen[title]),
+            )
+          : undefined
+      if (taken) {
+        const {
+          data: [variant],
+        } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+          entity: "product_variant",
+          fields: ["title"],
+          filters: { id: taken.id },
+        })
+        throw new MedusaError(
+          MedusaError.Types.INVALID_DATA,
+          `Variant (${variant?.title ?? taken.id}) with provided options already exists.`,
+        )
+      }
+    }
 
     return new StepResponse(operations)
   },
