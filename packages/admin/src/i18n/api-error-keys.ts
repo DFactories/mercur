@@ -22,6 +22,20 @@ const PATTERNS: { test: RegExp; key: string }[] = [
     key: "apiErrors.product.variantOnSale",
   },
   { test: /^Product is on sale by (.+)$/i, key: "apiErrors.product.productOnSale" },
+  // A refund from an order page: a store checkout's payment is shared by the
+  // cart's orders, so an order is refunded at most what is left of its share.
+  {
+    test: /^Cannot refund more than order \S+ was paid\b/i,
+    key: "apiErrors.refund.overOrder",
+  },
+  {
+    test: /^Order \S+ has no payment left to refund$/i,
+    key: "apiErrors.refund.nothingLeft",
+  },
+  {
+    test: /^Order \S+ has a change in progress\b/i,
+    key: "apiErrors.refund.changeOpen",
+  },
 ]
 
 /**

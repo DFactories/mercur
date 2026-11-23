@@ -13713,6 +13713,21 @@
         },
         "shippingProviderNotEnabled": {
           "type": "string"
+        },
+        "refund": {
+          "type": "object",
+          "properties": {
+            "overOrder": {
+              "type": "string"
+            },
+            "nothingLeft": {
+              "type": "string"
+            },
+            "changeOpen": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

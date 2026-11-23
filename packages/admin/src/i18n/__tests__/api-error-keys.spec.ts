@@ -49,4 +49,18 @@ describe("localizeApiErrorKey", () => {
   it("keeps an unknown key rather than inventing words", () => {
     expect(localizeApiErrorKey("apiErrors.nope")).toBe("apiErrors.nope")
   })
+
+  it.each([
+    [
+      "Cannot refund more than order order_01 was paid: 500000 is left to refund",
+      "overOrder",
+    ],
+    ["Order order_01 has no payment left to refund", "nothingLeft"],
+    [
+      "Order order_01 has a change in progress: confirm or cancel it before refunding",
+      "changeOpen",
+    ],
+  ] as const)("words a refund beyond the order's share: «%s»", (message, key) => {
+    expect(localizeApiErrorKey(message)).toBe(fa.apiErrors.refund[key])
+  })
 })
