@@ -247,6 +247,9 @@ const UpdateProduct = z
     origin_country: z.string().nullish(),
     material: z.string().nullish(),
     metadata: z.record(z.string(), z.unknown()).nullish(),
+    // One of the operator's profiles, picked; never cleared (AUD-U05). The
+    // route applies it at once instead of staging it as a change.
+    shipping_profile_id: z.string().min(1).optional(),
   })
   .strict()
 export const VendorUpdateProduct = WithAdditionalData(UpdateProduct)

@@ -276,6 +276,8 @@ export const UpdateProduct = z
     origin_country: z.string().nullish(),
     material: z.string().nullish(),
     metadata: z.record(z.string(), z.unknown()).nullish(),
+    // Medusa's own key: updateProductsWorkflow moves the product's link.
+    shipping_profile_id: z.string().nullish(),
   })
   .strict()
 export const AdminUpdateProduct = WithAdditionalData(UpdateProduct)

@@ -7,6 +7,7 @@ import {
   MedusaError,
 } from "@medusajs/framework/utils"
 import { AdditionalData } from "@medusajs/framework/types"
+import { updateProductsWorkflow } from "@medusajs/medusa/core-flows"
 import { HttpTypes, ProductChangeDTO } from "@mercurjs/types"
 
 import { productEditDeleteProductWorkflow } from "../../../../workflows/product-edit/workflows/product-edit-delete-product"
@@ -16,7 +17,8 @@ import {
   withoutLinkedAttributeValues,
   wrapProductVariantsWithOffers,
 } from "../../../utils"
-import { enrichProductChangeRequests } from "../helpers"
+import { validateSellerOrGlobalShippingProfile } from "../../shipping-profiles/helpers"
+import { enrichProductChangeRequests, ensureSellerOwnsProduct } from "../helpers"
 import { VendorUpdateProductType } from "../validators"
 
 export const GET = async (
@@ -68,31 +70,55 @@ export const GET = async (
 
 export const POST = async (
   req: AuthenticatedMedusaRequest<VendorUpdateProductType & AdditionalData>,
-  res: MedusaResponse<{ product_change: ProductChangeDTO }>
+  res: MedusaResponse<{ product_change: ProductChangeDTO | null }>
 ) => {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const sellerId = req.seller_context!.seller_id
 
-  const { additional_data, ...update } = req.validatedBody
+  const { additional_data, shipping_profile_id, ...update } = req.validatedBody
+  const picksProfile = shipping_profile_id !== undefined
 
-  const { result } = await productEditUpdateProductWorkflow(req.scope).run({
-    input: {
-      product_id: req.params.id,
-      created_by: sellerId,
-      update: update as Record<string, unknown>,
-      additional_data,
-    },
-  })
+  // AUD-U05: a store picks one of the operator's profiles for a product of its
+  // own; one it can only read is refused. Checked before anything is written,
+  // applied at once (never queued for review) by Medusa's product update,
+  // which dismisses the old link.
+  if (picksProfile) {
+    await ensureSellerOwnsProduct(req.scope, sellerId, [req.params.id])
+    await validateSellerOrGlobalShippingProfile(
+      req.scope,
+      sellerId,
+      shipping_profile_id
+    )
+  }
 
-  const {
-    data: [product_change],
-  } = await query.graph({
-    entity: "product_change",
-    fields: ["*", "actions.*"],
-    filters: { id: result.id },
-  })
+  let product_change: ProductChangeDTO | null = null
+  if (!picksProfile || Object.keys(update).length || additional_data) {
+    const { result } = await productEditUpdateProductWorkflow(req.scope).run({
+      input: {
+        product_id: req.params.id,
+        created_by: sellerId,
+        update: update as Record<string, unknown>,
+        additional_data,
+      },
+    })
 
-  res.status(202).json({ product_change: product_change ?? result })
+    const {
+      data: [staged],
+    } = await query.graph({
+      entity: "product_change",
+      fields: ["*", "actions.*"],
+      filters: { id: result.id },
+    })
+    product_change = staged ?? result
+  }
+
+  if (picksProfile) {
+    await updateProductsWorkflow(req.scope).run({
+      input: { products: [{ id: req.params.id, shipping_profile_id }] },
+    })
+  }
+
+  res.status(202).json({ product_change })
 }
 
 export const DELETE = async (
