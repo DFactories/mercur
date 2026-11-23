@@ -229,6 +229,24 @@ medusaIntegrationTestRunner({
         expect(await snapshot(product.id)).toEqual(before)
       })
 
+      it("refuses every write to another store's product with no allowlist, the shape every store-made product has", async () => {
+        // A store-made product gets no allowlist, so every store sees it and
+        // offers on it. In production one store filed 56 change requests on
+        // four products another store made, all of this shape.
+        const product = await createVendorProduct(api, maker.headers, {
+          title: "Unrestricted cup",
+        })
+        const before = await snapshot(product.id)
+
+        const { submit: _published, ...calls } = writes(product)
+        expect(await attempt(calls, other)).toEqual(refusedEverywhere(calls))
+        expect(await snapshot(product.id)).toEqual(before)
+        expect(
+          (await api.get(`/vendor/products/${product.id}`, other.headers)).data
+            .product.is_editable
+        ).toBe(false)
+      })
+
       it("refuses every write to an operator-made product shared by several stores, from each of them", async () => {
         const shared = await operatorProduct("Shared cup", "published", [maker, other])
         const open = await operatorProduct("Open cup", "published", [])
