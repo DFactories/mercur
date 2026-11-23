@@ -329,6 +329,13 @@ describe("refusals added by the ownership and price ladder checks", () => {
     expect(localizeApiMessage(message, 404)).toBe(fa.apiErrors.shipping[key])
   })
 
+  // AUD-U05: every profile is the operator's, so none is a store's own.
+  it("does not send the producer looking for a profile of its own store", () => {
+    expect(
+      localizeApiMessage("Shipping profile with id: sp_01 was not found", 404)
+    ).not.toContain("فروشگاه")
+  })
+
   it("names the rule for a price ladder that rises with quantity", () => {
     expect(
       localizeApiMessage(

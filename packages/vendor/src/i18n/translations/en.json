@@ -4709,7 +4709,7 @@
       "zoneNotFound": "This service zone was not found or does not belong to your location.",
       "ruleNotFound": "This rule was not found or does not belong to this shipping option.",
       "optionNotFound": "This shipping option was not found or does not belong to your store.",
-      "profileNotFound": "This shipping profile was not found or does not belong to your store.",
+      "profileNotFound": "This shipping profile was not found.",
       "fulfillmentSetNotFound": "This fulfillment set was not found or does not belong to your location."
     },
     "entityNotFound": "Not found: {{detail}}",
