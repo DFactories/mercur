@@ -3,69 +3,69 @@
  *
  * Form validation messages across the panel — both our own custom forms and the
  * compiled @mercurjs/vendor bundle's forms (login, register, onboarding, …) —
- * come from Zod's default English messages. Zod resolves to a single shared
- * instance in this workspace (deduped 3.25.76), so registering ONE global error
- * map here translates validation errors everywhere.
+ * come from Zod's default English messages. Zod 4 keeps its configuration on
+ * `globalThis`, so registering ONE error map here translates validation errors
+ * in every form.
  *
- * It is language-aware: when the active language isn't Persian we return Zod's
- * own default message, so English (or any future locale) is left untouched.
+ * It is language-aware: when the active language isn't Persian the map returns
+ * nothing and Zod's own message is used, so English (or any future locale) is
+ * left untouched. A field with its own message never reaches the map.
  */
 import { z } from "zod"
 import i18n from "i18next"
 
-const fa = (issue: z.ZodIssueOptionalMessage, ctx: { defaultError: string }) => {
+const fa = (issue: z.core.$ZodRawIssue): string => {
   switch (issue.code) {
-    case z.ZodIssueCode.invalid_type:
-      if (issue.received === "undefined" || issue.received === "null") {
+    case "invalid_type":
+      if (issue.input === undefined || issue.input === null) {
         return "این فیلد الزامی است"
       }
-      return `نوع نامعتبر؛ ${issue.expected} انتظار می‌رفت`
+      if (issue.expected === "date") return "تاریخ نامعتبر است"
+      if (issue.expected === "int") return "مقدار باید یک عدد صحیح باشد"
+      if (issue.expected === "number") return "مقدار باید یک عدد باشد"
+      return "مقدار نامعتبر است"
 
-    case z.ZodIssueCode.too_small: {
+    case "too_small": {
       const min = issue.minimum
-      if (issue.type === "string") {
+      if (issue.origin === "string") {
         if (min === 1) return "این فیلد الزامی است"
         return `باید حداقل ${min} کاراکتر باشد`
       }
-      if (issue.type === "number") return `باید حداقل ${min} باشد`
-      if (issue.type === "array") return `باید حداقل ${min} مورد باشد`
+      if (issue.origin === "number") {
+        return issue.inclusive ? `باید حداقل ${min} باشد` : `باید بیشتر از ${min} باشد`
+      }
+      if (issue.origin === "array") return `باید حداقل ${min} مورد باشد`
       return "مقدار بسیار کوچک است"
     }
 
-    case z.ZodIssueCode.too_big: {
+    case "too_big": {
       const max = issue.maximum
-      if (issue.type === "string") return `باید حداکثر ${max} کاراکتر باشد`
-      if (issue.type === "number") return `باید حداکثر ${max} باشد`
-      if (issue.type === "array") return `باید حداکثر ${max} مورد باشد`
+      if (issue.origin === "string") return `باید حداکثر ${max} کاراکتر باشد`
+      if (issue.origin === "number") {
+        return issue.inclusive ? `باید حداکثر ${max} باشد` : `باید کمتر از ${max} باشد`
+      }
+      if (issue.origin === "array") return `باید حداکثر ${max} مورد باشد`
       return "مقدار بسیار بزرگ است"
     }
 
-    case z.ZodIssueCode.invalid_string: {
-      if (issue.validation === "email") return "نشانی ایمیل نامعتبر است"
-      if (issue.validation === "url") return "نشانی اینترنتی نامعتبر است"
-      if (issue.validation === "uuid") return "شناسه نامعتبر است"
+    case "invalid_format":
+      if (issue.format === "email") return "نشانی ایمیل نامعتبر است"
+      if (issue.format === "url") return "نشانی اینترنتی نامعتبر است"
+      if (issue.format === "uuid") return "شناسه نامعتبر است"
       return "قالب نامعتبر است"
-    }
 
-    case z.ZodIssueCode.invalid_enum_value:
+    case "invalid_value":
       return "گزینه نامعتبر است"
 
-    case z.ZodIssueCode.not_multiple_of:
-      return "مقدار نامعتبر است"
-
-    case z.ZodIssueCode.invalid_date:
-      return "تاریخ نامعتبر است"
-
     default:
-      return ctx.defaultError
+      // not_multiple_of, custom (a refine without a message), unions, keys
+      return "مقدار نامعتبر است"
   }
 }
 
 export const installZodErrorMap = () => {
-  z.setErrorMap((issue, ctx) => {
-    if (i18n.language !== "fa") {
-      return { message: ctx.defaultError }
-    }
-    return { message: fa(issue, ctx) }
+  // Zod 4 calls the map with the issue alone; `undefined` falls through to Zod's own message.
+  z.config({
+    customError: (issue) => (i18n.language === "fa" ? fa(issue) : undefined),
   })
 }
