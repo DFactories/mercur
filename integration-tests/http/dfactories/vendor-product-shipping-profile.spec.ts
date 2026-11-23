@@ -34,6 +34,7 @@ medusaIntegrationTestRunner({
       let container: MedusaContainer
       let seller: { id: string }
       let sellerHeaders: any
+      let other: { id: string }
       let otherHeaders: any
       let bulk: { id: string }
       let fragile: { id: string }
@@ -69,12 +70,12 @@ medusaIntegrationTestRunner({
         seller = own.seller as { id: string }
         sellerHeaders = own.headers
 
-        otherHeaders = (
-          await createSellerUser(container, {
-            email: "profile-other@test.com",
-            name: "Profile Other",
-          })
-        ).headers
+        const otherStore = await createSellerUser(container, {
+          email: "profile-other@test.com",
+          name: "Profile Other",
+        })
+        other = otherStore.seller as { id: string }
+        otherHeaders = otherStore.headers
 
         bulk = await createShippingProfile(container, { name: "Bulk" })
         fragile = await createShippingProfile(container, { name: "Fragile" })
@@ -184,6 +185,40 @@ medusaIntegrationTestRunner({
         )
         expect(taken.status).toEqual(202)
         expect(await liveProfiles(madeForIt)).toEqual([fragile.id])
+      })
+
+      it("refuses another store's product the operator lets it sell too; its maker still picks", async () => {
+        const theirs = (
+          await createVendorProduct(api, otherHeaders, { title: "Shared cup" })
+        ).id
+        await container.resolve(ContainerRegistrationKeys.LINK).create({
+          [Modules.PRODUCT]: { product_id: theirs },
+          [Modules.FULFILLMENT]: { shipping_profile_id: bulk.id },
+        })
+        // The operator's sellers pick in the admin product organisation drawer.
+        await api.post(
+          `/admin/products/${theirs}/sellers`,
+          { add: [other.id, seller.id] },
+          adminHeaders
+        )
+
+        const refused = await refusal(
+          api.post(
+            `/vendor/products/${theirs}`,
+            { shipping_profile_id: fragile.id },
+            sellerHeaders
+          )
+        )
+        expect(refused.status).toEqual(404)
+        expect(await liveProfiles(theirs)).toEqual([bulk.id])
+
+        const picked = await api.post(
+          `/vendor/products/${theirs}`,
+          { shipping_profile_id: fragile.id },
+          otherHeaders
+        )
+        expect(picked.status).toEqual(202)
+        expect(await liveProfiles(theirs)).toEqual([fragile.id])
       })
 
       it("moves the product only once the rest of the same edit is taken", async () => {

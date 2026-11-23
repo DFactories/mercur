@@ -5,6 +5,7 @@ import {
 import {
   ContainerRegistrationKeys,
   MedusaError,
+  promiseAll,
 } from "@medusajs/framework/utils"
 import { AdditionalData } from "@medusajs/framework/types"
 import { updateProductsWorkflow } from "@medusajs/medusa/core-flows"
@@ -18,7 +19,12 @@ import {
   wrapProductVariantsWithOffers,
 } from "../../../utils"
 import { validateSellerOrGlobalShippingProfile } from "../../shipping-profiles/helpers"
-import { enrichProductChangeRequests, ensureSellerOwnsProduct } from "../helpers"
+import {
+  enrichProductChangeRequests,
+  ensureSellerOwnsProduct,
+  getProductIdsCreatedBySellers,
+  getSellerOwnedProductIds,
+} from "../helpers"
 import { VendorUpdateProductType } from "../validators"
 
 export const GET = async (
@@ -84,6 +90,18 @@ export const POST = async (
   // which dismisses the old link.
   if (picksProfile) {
     await ensureSellerOwnsProduct(req.scope, sellerId, [req.params.id])
+    // The operator's allowlist lets a store sell a product another store
+    // made, never move it (see getSellerUnpublishedProductIds).
+    const [made, storeMade] = await promiseAll([
+      getSellerOwnedProductIds(req.scope, sellerId, [req.params.id]),
+      getProductIdsCreatedBySellers(req.scope, [req.params.id]),
+    ])
+    if (!made.length && storeMade.has(req.params.id)) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        `Product with id ${req.params.id} was not found`
+      )
+    }
     await validateSellerOrGlobalShippingProfile(
       req.scope,
       sellerId,
