@@ -167,27 +167,38 @@ export const getProductIdsRestrictedFromSeller = async (
   return Array.from(restricted).filter((id) => !assigned.has(id))
 }
 
+const productNotFound = (productId: string) =>
+  new MedusaError(
+    MedusaError.Types.NOT_FOUND,
+    `Product with id ${productId} was not found`
+  )
+
 /**
- * The subset of `productIds` this seller manages: one it is assigned to
- * (product_seller eligibility) OR one it created (master-product authoring).
- * Both lookups are narrowed to the ids asked about.
+ * Refuses, as not found, every product in `productIds` this seller may not
+ * change directly (a category, collection or sales-channel link is written at
+ * once, with no change request for an operator to review). A store changes
+ * the products it made, and the ones an operator made for it alone (assisted
+ * onboarding). The `product_seller` allowlist only lets a store offer: a
+ * product another store made, or one an operator shares among several stores
+ * or with every store, is changed by its maker and the operator only (owner's
+ * decision, 2026-11-23).
  */
-export const getProductIdsManagedBySeller = async (
+export const ensureSellerOwnsProduct = async (
   scope: MedusaContainer,
   sellerId: string,
   productIds: string[]
-): Promise<Set<string>> => {
+): Promise<void> => {
   if (!productIds.length) {
-    return new Set()
+    return
   }
 
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
 
-  const [{ data: links }, { data: authored }] = await promiseAll([
+  const [{ data: links }, { data: authored }, storeMade] = await promiseAll([
     query.graph({
       entity: "product_seller",
-      fields: ["product_id"],
-      filters: { seller_id: sellerId, product_id: productIds },
+      fields: ["product_id", "seller_id"],
+      filters: { product_id: productIds },
     }),
     query.graph({
       entity: "product_change_action",
@@ -198,38 +209,34 @@ export const getProductIdsManagedBySeller = async (
         product_change: { created_by: sellerId },
       },
     }),
+    getProductIdsCreatedBySellers(scope, productIds),
   ])
 
-  const managed = new Set<string>()
-  for (const row of [...links, ...authored] as { product_id?: string | null }[]) {
-    if (row.product_id) {
-      managed.add(row.product_id)
+  const made = new Set(
+    (authored as { product_id?: string | null }[]).map((row) => row.product_id)
+  )
+  const allowlists = new Map<string, Set<string>>()
+  for (const link of links as {
+    product_id?: string | null
+    seller_id?: string | null
+  }[]) {
+    if (!link.product_id || !link.seller_id) {
+      continue
     }
-  }
-  return managed
-}
-
-const productNotFound = (productId: string) =>
-  new MedusaError(
-    MedusaError.Types.NOT_FOUND,
-    `Product with id ${productId} was not found`
-  )
-
-export const ensureSellerOwnsProduct = async (
-  scope: MedusaContainer,
-  sellerId: string,
-  productIds: string[]
-): Promise<void> => {
-  if (!productIds.length) {
-    return
+    const sellers = allowlists.get(link.product_id) ?? new Set<string>()
+    sellers.add(link.seller_id)
+    allowlists.set(link.product_id, sellers)
   }
 
-  const managed = await getProductIdsManagedBySeller(
-    scope,
-    sellerId,
-    productIds
-  )
-  const missingProductId = productIds.find((id) => !managed.has(id))
+  const missingProductId = productIds.find((id) => {
+    if (made.has(id)) {
+      return false
+    }
+    const allowlist = allowlists.get(id)
+    return (
+      storeMade.has(id) || allowlist?.size !== 1 || !allowlist.has(sellerId)
+    )
+  })
 
   if (missingProductId) {
     throw productNotFound(missingProductId)

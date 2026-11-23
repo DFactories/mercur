@@ -6,7 +6,8 @@ import {
 } from "@medusajs/framework/http"
 import { HttpTypes as VendorHttpTypes } from "@mercurjs/types"
 
-import { ensureSellerOwnsProducts, refetchSalesChannel } from "../../helpers"
+import { ensureSellerOwnsProduct } from "../../../products/helpers"
+import { refetchSalesChannel } from "../../helpers"
 
 export const POST = async (
   req: AuthenticatedMedusaRequest<HttpTypes.AdminBatchLink>,
@@ -15,11 +16,12 @@ export const POST = async (
   const { id } = req.params
   const { add, remove } = req.validatedBody
 
-  await ensureSellerOwnsProducts(
-    req.scope,
-    req.seller_context!.seller_id,
-    add ?? []
-  )
+  // A removal is a change too: unchecked, any store could take any product
+  // off a channel.
+  await ensureSellerOwnsProduct(req.scope, req.seller_context!.seller_id, [
+    ...(add ?? []),
+    ...(remove ?? []),
+  ])
 
   await linkProductsToSalesChannelWorkflow(req.scope).run({
     input: {
