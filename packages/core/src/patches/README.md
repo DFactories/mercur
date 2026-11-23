@@ -39,11 +39,20 @@ same source, replacing the previous definition is the correct outcome: Medusa's
 duplicate guard is relaxed for the duration of the reload, because generated step
 ids make a second load of the same file compare unequal to the first.
 
+Once every patch is registered, each patched package is required so a failure
+shows up next to the patches. A package core cannot resolve is skipped:
+`@medusajs/index` is a dependency of `@medusajs/medusa`, not of core, and its
+patched file is a migration the migrator requires by path, through the override,
+when it runs.
+
 That covers Node's module loader. Jest has its own: it loads modules through its
-own registry and never consults `Module._extensions`, so neither the override nor
-the eviction above can fire under test. Left at that, the patches are silently
-inert in every suite while the runtime still reports them applied — tests would
-exercise different code than production, which is worse than not patching at all.
+own registry and never consults `Module._extensions`, so the override cannot fire
+under test, and the eviction is skipped there (`JEST_WORKER_ID`): a reload under
+Jest compiles no patched source, it only registers second instances of the
+workflows and drops the hook handlers bound to the first. Left at that, the
+patches are silently inert in every suite while the runtime still reports them
+applied — tests would exercise different code than production, which is worse
+than not patching at all.
 
 `jest-transformer.ts` closes that gap by applying the same diff at transform
 time. Register it ahead of the project transform and let the targeted files
@@ -60,7 +69,15 @@ transformIgnorePatterns: ["/node_modules/(?!.*(core-flows[\\/]dist[\\/](cart|ord
 
 Both paths funnel through `patchSourceForPath`, so a patch means the same thing
 in either environment, and `jest-transformer.unit.spec.ts` fails if the test
-environment ever stops seeing patched sources. **Any other runner with its own
+environment ever stops seeing the core-flows patches.
+
+The `@medusajs/index` patch is the one exception. Its target is a migration, and
+the patterns above do not route `@medusajs/index` through the transformer, so
+suites run that migration unpatched. That is accepted because a suite's
+database is new: the index module migrates before the project's own modules
+create their tables, and no table of Mercur's or Medusa's matches its pattern, so
+its `DROP` has nothing to reach. `index-migration.unit.spec.ts` checks the
+transformer's output for that file directly. **Any other runner with its own
 module registry — vitest, some bundlers — needs the same treatment, or the
 patches will not apply there.**
 
@@ -91,10 +108,15 @@ clearer message than a failed hunk.
    `git diff --no-index` the pair. Paths in the patch are relative to the package
    root (`dist/...`).
 2. Name the file `<package>@<version-generated-from>.patch`, with `/` in the
-   package name written as `+`.
+   package name written as `+`. A second patch to the same package adds a topic:
+   `<package>@<version>-<topic>.patch`.
 3. Add an entry to `PATCHES` in `manifest.ts`.
 4. Mark each hunk with a `// MERCUR:` comment saying *why*. Someone reading the
-   patched file in `node_modules` while debugging needs that.
+   patched file in `node_modules` while debugging needs that. The one hunk
+   without a marker is the `@medusajs/index` one: the line it changes is SQL
+   inside a template literal, where `//` is not a comment but part of the
+   statement sent to Postgres. Its why is the manifest's `reason`, which the
+   boot error and the skip warning print.
 
 `bun run test:unit` covers every patch in the manifest: that it still applies to
 each in-range copy, that it reverses cleanly, and that a drifted context is
@@ -138,4 +160,33 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   last item and their shipping method stays on the cart. Dropping it belongs to
   Mercur's own cart flows.
 
-Removable once the equivalent fix lands upstream in Medusa.
+- **`@medusajs+core-flows@2.22.0-payment-hooks.patch`** — adds the
+  `paymentCaptured` and `paymentRefunded` hooks to `capturePaymentWorkflow` and
+  `refundPaymentWorkflow`, which end in an event and expose no hook, unlike
+  `createOrderWorkflow` and `cancelOrderWorkflow`. A ledger that must record
+  every capture and refund inside the movement's own transaction, with
+  compensation, needs them; the event fires after commit. The refund hook carries
+  `is_replay`: a replay moved no funds.
+
+- **`@medusajs+core-flows@2.21.2-seller-promotion-scope.patch`** — scopes
+  `prepareAdjustmentsFromPromotionActionsStep` to the promotion's seller. The
+  promotion module computes adjustments for the whole cart and every cart refresh
+  goes through this step, so without it a seller's promotion lands on other
+  sellers' line items and shipping methods. A promotion with no seller link is
+  the platform's and still discounts anything. See GHSA-w4vq-6jvh-cfpg.
+
+- **`@medusajs+core-flows@2.20.1-delivery-hook.patch`** — adds the
+  `fulfillmentDelivered` hook to `markOrderFulfillmentAsDeliveredWorkflow`.
+  Delivery is where a marketplace releases the seller's money from pending to
+  payable, and that release must run in the delivery's own transaction, with
+  compensation.
+
+- **`@medusajs+index@2.22.3.patch`** — `Migration20250515161913` means to drop
+  the index module's own old tables, `LIKE 'cat\_%'`, but in its JS template
+  literal `\_` is just `_`, so Postgres receives `cat_%`, where `_` matches any
+  character: the first `db:migrate` that meets the index module drops, CASCADE,
+  every public table outside its own list whose name starts with "cat" and goes
+  on (a project's `category_*` tables). The patch doubles the backslash. Its hunk
+  has no marker and Jest does not see it (both above).
+
+Each is removable once Medusa ships the equivalent fix or hook.
