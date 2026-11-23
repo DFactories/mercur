@@ -21,7 +21,7 @@ import {
   paymentProviderFallback,
   paymentProviderLabelKey,
 } from "@lib/payment-provider-label"
-import { isOrderActionable } from "@mercurjs/dashboard-shared"
+import { isOrderAwaitingAction } from "@mercurjs/dashboard-shared"
 import { useDate } from "@hooks/use-date"
 
 type PaymentRefund = {
@@ -146,8 +146,10 @@ const PaymentRow = ({
   const refundedAmount = refunds.reduce((acc, r) => acc + (r.amount ?? 0), 0)
   const isFullyRefunded =
     refundedAmount > 0 && refundedAmount >= (payment.amount as number)
+  // A canceled order stays refundable: a store checkout's cancel refunds
+  // nothing, its payment being the cart's.
   const canRefund =
-    isOrderActionable(order) &&
+    !isOrderAwaitingAction(order) &&
     !!payment.captured_at && !payment.canceled_at && !isFullyRefunded
 
   return (

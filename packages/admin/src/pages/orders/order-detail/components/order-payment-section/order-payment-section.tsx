@@ -1,7 +1,11 @@
 import { ActionMenu } from "@components/common/action-menu";
 import DisplayId from "@components/common/display-id/display-id";
 import { useCapturePayment } from "@hooks/api";
-import { isOrderActionable, PermissionAction } from "@mercurjs/dashboard-shared";
+import {
+  isOrderActionable,
+  isOrderAwaitingAction,
+  PermissionAction,
+} from "@mercurjs/dashboard-shared";
 import { formatCurrency } from "@lib/format-currency";
 import { getLocaleAmount, getStylizedAmount } from "@lib/money-amount-helpers";
 import { getOrderPaymentStatus } from "@lib/order-helpers";
@@ -275,8 +279,10 @@ const Payment = ({
                   icon: <XCircle />,
                   to: `/orders/${order.id}/refund?paymentId=${payment.id}`,
                   permission: "orders.refunds:edit",
+                  // A canceled order stays refundable: a store checkout's
+                  // cancel refunds nothing, its payment being the cart's.
                   disabled:
-                    !isOrderActionable(order) ||
+                    isOrderAwaitingAction(order) ||
                     !payment.captured_at ||
                     !!payment.canceled_at ||
                     totalRefunded >= payment.amount,
