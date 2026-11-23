@@ -41,8 +41,9 @@ function fail(entry: PatchEntry, copy: PackageCopy, detail: string): never {
     `[mercur] Patch "${entry.file}" ${detail} ` +
       `(${entry.package}@${copy.version ?? "unknown"}, ${copy.dir}).\n` +
       `It corrects: ${entry.reason}\n` +
-      `Regenerate the patch for the installed version, or skip it via ` +
-      `projectConfig.mercur.disabledPatches — skipping restores the bug above.`
+      `Regenerate the patch for the installed version, or skip it with ` +
+      `${DISABLED_PATCHES_ENV}="${entry.file}" in the process environment ` +
+      `(the config is read too late) — skipping restores the bug above.`
   )
 }
 
