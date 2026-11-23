@@ -132,6 +132,49 @@ medusaIntegrationTestRunner({
                 )
                 expect(listed.cart).toBeUndefined()
             })
+
+            // The storefront reads what it placed from the complete answer,
+            // which read each order's own (empty) collections only.
+            it("POST /store/carts/:id/complete answers each order with the payment collection GET /store/orders/:id shows", async () => {
+                const order = await checkout()
+                const {
+                    data: [orderCart],
+                } = await appContainer
+                    .resolve(ContainerRegistrationKeys.QUERY)
+                    .graph({
+                        entity: "order_cart",
+                        fields: ["cart_id"],
+                        filters: { order_id: order.id },
+                    })
+
+                // A placed cart completed again answers with its order group,
+                // through the same code as the first time.
+                const { data: completed } = await api.post(
+                    `/store/carts/${orderCart.cart_id}/complete`,
+                    {},
+                    storeHeaders
+                )
+                const { data: retrieved } = await api.get(
+                    `/store/orders/${order.id}`,
+                    storeHeaders
+                )
+
+                const answered = completed.order_group.orders.find(
+                    (o: any) => o.id === order.id
+                )
+                const summary = (collections: any[]) =>
+                    collections.map((c: any) => [c.id, c.status])
+
+                expect(answered.payment_collections).toHaveLength(1)
+                expect(summary(answered.payment_collections)).toEqual(
+                    summary(retrieved.order.payment_collections)
+                )
+                expect(answered.payment_status).toEqual("authorized")
+                expect(answered.payment_status).toEqual(
+                    retrieved.order.payment_status
+                )
+                expect(answered.cart).toBeUndefined()
+            })
         })
     },
 })

@@ -3,6 +3,10 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { HttpTypes } from "@mercurjs/types"
 
 import { completeCartWithSplitOrdersWorkflow } from "../../../../../workflows/cart"
+import {
+    normalizeOrderPaymentCollections,
+    withCartPaymentCollectionFields,
+} from "../../../../utils/split-order-payment-status"
 import { defaultStoreCartFields, refetchCart } from "../../helpers"
 import { StoreCompleteCartParamsType } from "./validators"
 
@@ -50,9 +54,18 @@ export const POST = async (
 
     const { data: orderGroups } = await query.graph({
         entity: "order_group",
-        fields: req.queryConfig.fields,
+        // Each order is paid through the cart's collection until a capture
+        // splits it, so it is read the way /store/orders reads it.
+        fields: [
+            ...req.queryConfig.fields,
+            ...withCartPaymentCollectionFields([]).map((field) => `orders.${field}`),
+        ],
         filters: { id: result.order_group_id },
     })
+
+    orderGroups[0]?.orders?.forEach((order) =>
+        normalizeOrderPaymentCollections(order as never)
+    )
 
     res.status(200).json({
         type: "order_group",
