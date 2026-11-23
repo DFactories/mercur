@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ActionMenu } from "@components/common/action-menu";
 import { useStoreDocuments } from "@hooks/api";
 import { StoreDocumentType } from "@lib/client";
-import { isFetchError } from "@lib/is-fetch-error";
+import { SectionNoAccess, isForbidden } from "@mercurjs/dashboard-shared";
 import { HttpTypes } from "@mercurjs/types";
 
 type StoreDocumentsSectionProps = {
@@ -24,7 +24,7 @@ export const StoreDocumentsSection = ({
 }: StoreDocumentsSectionProps) => {
   const { t } = useTranslation();
   const { store_documents, error } = useStoreDocuments();
-  const refused = isFetchError(error) && error.status === 403;
+  const refused = isForbidden(error);
   const details = seller.professional_details as
     | { business_license?: string | null; health_permit?: string | null }
     | null
@@ -81,9 +81,7 @@ export const StoreDocumentsSection = ({
         )}
       </div>
       {refused ? (
-        <Text size="small" className="text-ui-fg-muted px-6 py-4">
-          {t("permissions.noAccess")}
-        </Text>
+        <SectionNoAccess />
       ) : (
         <>
           {renderRow(t("store.documents.businessLicense"), "business_license")}

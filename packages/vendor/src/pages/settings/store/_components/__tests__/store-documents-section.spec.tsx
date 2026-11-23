@@ -1,4 +1,3 @@
-import { ClientError } from "@mercurjs/client"
 import i18n from "i18next"
 import { renderToStaticMarkup } from "react-dom/server"
 import { initReactI18next } from "react-i18next"
@@ -9,6 +8,8 @@ import fa from "../../../../../i18n/translations/fa.json"
 const documents = vi.hoisted(() => ({ useStoreDocuments: vi.fn() }))
 
 vi.mock("@hooks/api", () => documents)
+// Vite's virtual module, which dashboard-shared reads and only a panel build has.
+vi.mock("virtual:mercur/config", () => ({ default: {} }))
 // The menu links into the router; the section is rendered on its own here.
 vi.mock("@components/common/action-menu", () => ({
   ActionMenu: () => <span>action-menu</span>,
@@ -40,11 +41,14 @@ describe("StoreDocumentsSection", () => {
   it("tells a refused seat it has no access, and offers no upload", () => {
     documents.useStoreDocuments.mockReturnValue({
       store_documents: undefined,
-      error: new ClientError("refused", "Forbidden", 403),
+      // What `fetchQuery` throws: a plain Error carrying the status.
+      error: Object.assign(new Error(fa.apiErrors.forbidden), { status: 403 }),
     })
 
     const html = render()
 
+    // The panel's shared no-access state, as every other refused section shows.
+    expect(html).toContain('data-testid="section-no-access"')
     expect(html).toContain(fa.permissions.noAccess)
     expect(html).not.toContain(fa.store.documents.notProvided)
     expect(html).not.toContain("action-menu")

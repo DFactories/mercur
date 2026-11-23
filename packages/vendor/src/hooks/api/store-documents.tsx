@@ -49,7 +49,8 @@ export const useStoreDocuments = (
         method: "GET",
       })) as StoreDocumentsResponse,
     refetchInterval: (query) => refreshBeforeExpiry(query.state.data),
-    // A 403 (a seat without `seller:read`) will not change on retry.
+    // A 403 (a seat without `store:edit`, which the host asks) will not change
+    // on retry.
     retry: false,
     ...options,
   });
