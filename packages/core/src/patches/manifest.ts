@@ -60,4 +60,15 @@ export const PATCHES: PatchEntry[] = [
       "payable, and that release must run in the delivery's own transaction, with " +
       "compensation, so it needs fulfillmentDelivered.",
   },
+  {
+    file: "@medusajs+index@2.22.3.patch",
+    package: "@medusajs/index",
+    compatible: { from: "2.22.0", to: "2.23.0" },
+    reason:
+      "Migration20250515161913 means to drop the index's own old tables, LIKE " +
+      "'cat\\_%', but its JS template literal turns `\\_` into `_`, so Postgres " +
+      "receives 'cat_%' and drops, CASCADE, every public table whose name starts " +
+      "with \"cat\" and one more character (a project's category_* tables) the " +
+      "first time a database meets the index module.",
+  },
 ]

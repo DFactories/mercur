@@ -166,6 +166,14 @@ export function applyMercurPatches(options: ApplyPatchesOptions = {}): void {
   // files a later patch targets unpatched, and the package index keeps
   // re-exporting those stale modules even after they are reloaded.
   for (const packageName of patchedPackages) {
+    // @medusajs/index is @medusajs/medusa's dependency, not core's, so some
+    // installs cannot resolve it from here; its patched file is a migration the
+    // migrator requires by path, through the override, when it runs.
+    try {
+      require.resolve(packageName)
+    } catch {
+      continue
+    }
     require(packageName)
   }
 }
