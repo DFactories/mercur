@@ -1,31 +1,20 @@
-import { refundPaymentWorkflow } from "@medusajs/core-flows"
 import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
-import { HttpTypes } from "@mercurjs/types"
+import { MedusaError } from "@medusajs/framework/utils"
 
-import { refetchPayment, validateSellerPayment } from "../../helpers"
-import { VendorCreatePaymentRefundType } from "../../validators"
-
+// Refunds are the operator's (owner's decision, 2026-11-23): a cancel or a
+// dispute decision corrects the store's settlement and the partner's
+// commission, and the operator refunds after it from the admin. A store's own
+// refund paid the buyer back and left both whole. Every seat is refused, the
+// owner's too, before anything is read.
 export const POST = async (
-  req: AuthenticatedMedusaRequest<VendorCreatePaymentRefundType>,
-  res: MedusaResponse<HttpTypes.VendorPaymentResponse>
+  _req: AuthenticatedMedusaRequest,
+  _res: MedusaResponse
 ) => {
-  const sellerId = req.seller_context!.seller_id
-  const { id } = req.params
-
-  await validateSellerPayment(req.scope, sellerId, id)
-
-  await refundPaymentWorkflow(req.scope).run({
-    input: {
-      payment_id: id,
-      created_by: sellerId,
-      ...req.validatedBody,
-    },
-  })
-
-  const payment = await refetchPayment(req.scope, id, req.queryConfig.fields)
-
-  res.status(200).json({ payment })
+  throw new MedusaError(
+    MedusaError.Types.FORBIDDEN,
+    "Only the marketplace operator can refund a payment"
+  )
 }

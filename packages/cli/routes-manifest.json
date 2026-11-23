@@ -138,7 +138,7 @@
   "/admin/payments": "typeof import(\"@medusajs/medusa/api/admin/payments/route\")",
   "/admin/payments/:id": "typeof import(\"@medusajs/medusa/api/admin/payments/[id]/route\")",
   "/admin/payments/:id/capture": "typeof import(\"@medusajs/medusa/api/admin/payments/[id]/capture/route\")",
-  "/admin/payments/:id/refund": "typeof import(\"@medusajs/medusa/api/admin/payments/[id]/refund/route\")",
+  "/admin/payments/:id/refund": "typeof import(\"@mercurjs/core/api/admin/payments/[id]/refund/route\")",
   "/admin/payments/payment-providers": "typeof import(\"@medusajs/medusa/api/admin/payments/payment-providers/route\")",
   "/admin/payouts": "typeof import(\"@mercurjs/core/api/admin/payouts/route\")",
   "/admin/payouts/:id": "typeof import(\"@mercurjs/core/api/admin/payouts/[id]/route\")",

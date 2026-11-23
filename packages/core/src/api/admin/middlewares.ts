@@ -11,6 +11,7 @@ import { adminOrderGroupsMiddlewares } from "./order-groups/middlewares"
 import { adminOrderGroupQueryConfig } from "./order-groups/query-config"
 import { AdminGetOrderGroupParams } from "./order-groups/validators"
 import { adminOrdersMiddlewares } from "./orders/middlewares"
+import { adminPaymentsMiddlewares } from "./payments/middlewares"
 import { adminCustomerGroupsMiddlewares } from "./customer-groups/middlewares"
 import { adminCustomersMiddlewares } from "./customers/middlewares"
 import { adminOffersMiddlewares } from "./offers/middlewares"
@@ -102,6 +103,7 @@ export const adminMiddlewares: MiddlewareRoute[] = [
     ],
   },
   ...adminOrdersMiddlewares,
+  ...adminPaymentsMiddlewares,
   ...adminCustomerGroupsMiddlewares,
   ...adminCustomersMiddlewares,
   ...adminOffersMiddlewares,

@@ -57,6 +57,7 @@ export const CORE_RESOURCE_PREFIXES: Record<string, string> = {
   price_list: "/admin/price-lists",
   customer_group: "/admin/customer-groups",
   order: "/admin/orders",
+  payment: "/admin/payments",
   shipping_option: "/admin/shipping-options",
   shipping_profile: "/admin/shipping-profiles",
   stock_location: "/admin/stock-locations",

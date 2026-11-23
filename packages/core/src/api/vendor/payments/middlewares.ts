@@ -16,7 +16,6 @@ import {
 } from "./query-config"
 import {
   VendorCreatePaymentCapture,
-  VendorCreatePaymentRefund,
   VendorGetPaymentParams,
   VendorGetPaymentProvidersParams,
   VendorGetPaymentsParams,
@@ -73,17 +72,6 @@ export const vendorPaymentsMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/payments/:id/capture",
     middlewares: [
       validateAndTransformBody(VendorCreatePaymentCapture),
-      validateAndTransformQuery(
-        VendorGetPaymentParams,
-        vendorPaymentQueryConfig.retrieve
-      ),
-    ],
-  },
-  {
-    method: ["POST"],
-    matcher: "/vendor/payments/:id/refund",
-    middlewares: [
-      validateAndTransformBody(VendorCreatePaymentRefund),
       validateAndTransformQuery(
         VendorGetPaymentParams,
         vendorPaymentQueryConfig.retrieve
