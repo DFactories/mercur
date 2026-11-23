@@ -1356,7 +1356,7 @@ export function getRouteMap({
                       },
                       {
                         path: "payment-details",
-                        handle: { permissions: "store:edit" },
+                        handle: { permissions: "seller_payment_details:edit" },
                         lazy: () =>
                           import("./pages/settings/store/payment-details"),
                       },

@@ -36,7 +36,8 @@ export const StorePaymentDetailsSection = ({
             {
               actions: [
                 {
-                  permission: "store:edit",
+                  // What the save asks (core's vendor/sellers/middlewares.ts).
+                  permission: "seller_payment_details:edit",
                   label: t("actions.edit"),
                   icon: <PencilSquare />,
                   to: "payment-details",
