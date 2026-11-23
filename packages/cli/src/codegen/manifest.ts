@@ -3,8 +3,7 @@ import fs from "fs/promises";
 import os from "os";
 import path from "path";
 
-const DEFAULT_MANIFEST_URL =
-    "https://raw.githubusercontent.com/mercurjs/mercur/canary/packages/cli/routes-manifest.json";
+import shipped from "../../routes-manifest.json";
 
 const FETCH_TIMEOUT_MS = 5000;
 
@@ -16,13 +15,23 @@ function cacheFilePath(url: string): string {
 }
 
 /**
- * Resolve the baseline Medusa + Mercur core route map from the hosted manifest
- * so route additions ship without a CLI release. Each successful fetch is cached
- * to a temp file; if a later fetch fails (e.g. no network) the last cached copy
- * is used instead.
+ * The baseline Medusa + Mercur core route map: the manifest this CLI was built
+ * with (`routes-manifest` runs before every build).
+ *
+ * Upstream downloads the manifest of its own `canary` branch here on every
+ * run. That describes another tree on another Medusa, so a project on this
+ * fork got none of the fork's routes and Medusa routes under paths its Medusa
+ * does not have (`@medusajs/medusa/api/admin/rbac/*` on 2.22.3, where they are
+ * `api/rbac/*`), and its generated types changed whenever upstream pushed.
+ *
+ * `MERCUR_ROUTES_MANIFEST_URL` still fetches a hosted manifest; each successful
+ * fetch is cached to a temp file and used when a later fetch fails.
  */
 export async function loadBaselineRoutes(): Promise<RouteManifest> {
-    const url = process.env.MERCUR_ROUTES_MANIFEST_URL ?? DEFAULT_MANIFEST_URL;
+    const url = process.env.MERCUR_ROUTES_MANIFEST_URL;
+    if (!url) {
+        return shipped;
+    }
     const cachePath = cacheFilePath(url);
 
     try {

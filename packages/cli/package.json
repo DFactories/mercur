@@ -35,7 +35,8 @@
     "typecheck": "tsc --noEmit",
     "dev": "tsup --watch",
     "build": "bun scripts/generate-routes-manifest.ts && tsup",
-    "routes-manifest": "bun scripts/generate-routes-manifest.ts"
+    "routes-manifest": "bun scripts/generate-routes-manifest.ts",
+    "test": "bun test"
   },
   "dependencies": {
     "@antfu/ni": "^30.3.0",
