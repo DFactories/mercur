@@ -19,6 +19,11 @@ concurrency:
   group: integration-tests-${{ github.ref }}
   cancel-in-progress: true
 
+# Turborepo reports every `turbo run` to telemetry.vercel.com unless this is
+# set, on a runner too; Bun reads it as well.
+env:
+  DO_NOT_TRACK: "1"
+
 jobs:
   # Fast gate: the build is also our typecheck (core/providers compile with
   # `tsc`, dashboards with `tsup`), so a PR that doesn't compile fails here in

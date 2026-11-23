@@ -20,6 +20,9 @@ concurrency:
 
 env:
   REGISTRY: https://registry.dfactories.ir:4873
+  # Turborepo reports every `turbo run` to telemetry.vercel.com unless this is
+  # set, on a runner too; Bun reads it as well.
+  DO_NOT_TRACK: "1"
 
 jobs:
   # The publish gate for THIS fork's own regressions.

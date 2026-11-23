@@ -15,6 +15,11 @@ concurrency:
   group: lint-${{ github.ref }}
   cancel-in-progress: true
 
+# Turborepo reports every `turbo run` to telemetry.vercel.com unless this is
+# set, on a runner too; Bun reads it as well.
+env:
+  DO_NOT_TRACK: "1"
+
 jobs:
   lint:
     name: Lint
