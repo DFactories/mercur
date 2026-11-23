@@ -18,10 +18,10 @@ type StoreClosureFormProps = {
   seller: Seller;
 };
 
-const StoreClosureSchema = z
+export const StoreClosureSchema = z
   .object({
     closed_from: z.date({
-      required_error: i18n.t("store.scheduledClosure.validation.closedFromRequired"),
+      error: i18n.t("store.scheduledClosure.validation.closedFromRequired"),
     }),
     closed_to: z.date().nullable(),
   })
