@@ -5,7 +5,11 @@ import { useTranslation } from "react-i18next";
 import { ActionMenu } from "@components/common/action-menu";
 import { useStoreDocuments } from "@hooks/api";
 import { StoreDocumentType } from "@lib/client";
-import { SectionNoAccess, isForbidden } from "@mercurjs/dashboard-shared";
+import {
+  SectionNoAccess,
+  isForbidden,
+  useCan,
+} from "@mercurjs/dashboard-shared";
 import { HttpTypes } from "@mercurjs/types";
 
 type StoreDocumentsSectionProps = {
@@ -15,16 +19,18 @@ type StoreDocumentsSectionProps = {
 /**
  * DFACTORIES: the documents are private. `professional_details` only holds an
  * object key, which says whether a document exists; the link comes from
- * `/vendor/store-documents` as a short-lived URL. A seat the host refuses
- * there (403) is told it has no access: "not provided" would be a statement
- * about documents it was not allowed to ask about.
+ * `/vendor/store-documents` as a short-lived URL. The host asks `store:edit`
+ * on every verb there, so a seat without it is not sent to ask, and that seat,
+ * like one the host refuses (403), is told it has no access: "not provided"
+ * would be a statement about documents it was not allowed to ask about.
  */
 export const StoreDocumentsSection = ({
   seller,
 }: StoreDocumentsSectionProps) => {
   const { t } = useTranslation();
-  const { store_documents, error } = useStoreDocuments();
-  const refused = isForbidden(error);
+  const canEdit = useCan("store", "edit");
+  const { store_documents, error } = useStoreDocuments({ enabled: canEdit });
+  const refused = !canEdit || isForbidden(error);
   const details = seller.professional_details as
     | { business_license?: string | null; health_permit?: string | null }
     | null

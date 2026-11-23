@@ -5,6 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { initReactI18next } from "react-i18next"
 import { beforeAll, describe, expect, it, vi } from "vitest"
 
+import { PermissionsProvider } from "@mercurjs/dashboard-shared"
+
 import fa from "../../../../../i18n/translations/fa.json"
 
 const documents = vi.hoisted(() => ({ useStoreDocuments: vi.fn() }))
@@ -32,11 +34,14 @@ beforeAll(async () => {
   })
 })
 
-const render = () =>
+// No map is what the panel holds when nothing is enforced: every check passes.
+const render = (permissions: Record<string, "view" | "edit"> | null = null) =>
   renderToStaticMarkup(
-    <StoreDocumentsSection
-      seller={{ professional_details: null } as never}
-    />
+    <PermissionsProvider permissions={permissions}>
+      <StoreDocumentsSection
+        seller={{ professional_details: null } as never}
+      />
+    </PermissionsProvider>
   )
 
 /**
@@ -66,10 +71,30 @@ describe("StoreDocumentsSection", () => {
       error: null,
     })
 
-    const html = render()
+    const html = render({ store: "edit" })
 
+    expect(documents.useStoreDocuments).toHaveBeenLastCalledWith({
+      enabled: true,
+    })
     expect(html).toContain(fa.store.documents.notProvided)
     expect(html).not.toContain(fa.permissions.noAccess)
+  })
+
+  // The host asks `store:edit` on every verb, and every seat holds store:view:
+  // asking anyway left one refused request in the browser console.
+  it("does not ask for a seat without store:edit, and tells it it has no access", () => {
+    documents.useStoreDocuments.mockReturnValue({
+      store_documents: undefined,
+      error: null,
+    })
+
+    const html = render({ store: "view" })
+
+    expect(documents.useStoreDocuments).toHaveBeenLastCalledWith({
+      enabled: false,
+    })
+    expect(html).toContain('data-testid="section-no-access"')
+    expect(html).not.toContain(fa.store.documents.notProvided)
   })
 
   // The host asks `store:edit` on every verb of the route. Like every other
