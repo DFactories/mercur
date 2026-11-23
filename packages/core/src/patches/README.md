@@ -111,12 +111,15 @@ clearer message than a failed hunk.
    package name written as `+`. A second patch to the same package adds a topic:
    `<package>@<version>-<topic>.patch`.
 3. Add an entry to `PATCHES` in `manifest.ts`.
-4. Mark each hunk with a `// MERCUR:` comment saying *why*. Someone reading the
-   patched file in `node_modules` while debugging needs that. The one hunk
-   without a marker is the `@medusajs/index` one: the line it changes is SQL
-   inside a template literal, where `//` is not a comment but part of the
-   statement sent to Postgres. Its why is the manifest's `reason`, which the
-   boot error and the skip warning print.
+4. Mark each change with a `// MERCUR:` comment saying *why*. Someone reading the
+   patched file in `node_modules` while debugging needs that. The marker goes on
+   the hunk that carries the change; a hunk that only serves it has none: the
+   `.d.ts` hunks that type a new hook (delivery, payment hooks), and the first
+   hunk of the seller-promotion-scope patch (the `seller.id` field and the two
+   `let`s that the marked hunk below it uses). The `@medusajs/index` hunk has
+   none either: the line it changes is SQL inside a template literal, where `//`
+   is not a comment but part of the statement sent to Postgres. Its why is the
+   manifest's `reason`, which the boot error and the skip warning print.
 
 `bun run test:unit` covers every patch in the manifest: that it still applies to
 each in-range copy, that it reverses cleanly, and that a drifted context is
@@ -156,9 +159,12 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   refetches with a field list it captured by reference at module-load time, so
   adding a field to that list no longer reaches the already-composed workflow.
 
-  **Consequence:** a genuinely orphaned method now survives — remove a seller's
-  last item and their shipping method stays on the cart. Dropping it belongs to
-  Mercur's own cart flows.
+  A genuinely orphaned method is dropped by Mercur's own cart flows instead:
+  every cart refresh removes the method of a seller with no items left
+  (`removeOrphanSellerShippingMethods`, from `refreshCartItemsWorkflow`'s
+  `setPricingContext` hook), and completion refuses one that got past it
+  (`validateSellerCartShippingStep`). Both are pinned in
+  `integration-tests/http/offer/cart/multi-seller-shipping-methods.spec.ts`.
 
 - **`@medusajs+core-flows@2.22.0-payment-hooks.patch`** — adds the
   `paymentCaptured` and `paymentRefunded` hooks to `capturePaymentWorkflow` and
