@@ -8,6 +8,17 @@
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "outputs": ["dist/**", ".medusa/**", "!**/cache/**"]
     },
+    // The CLI bundles a routes manifest generated from core's route files at
+    // build time, so a core route added or moved must rebuild it.
+    "@mercurjs/cli#build": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        ".env*",
+        "$TURBO_ROOT$/packages/core/src/api/**/route.ts"
+      ],
+      "outputs": ["dist/**", "!**/cache/**"]
+    },
     "lint": {
       "dependsOn": ["^lint"]
     },
