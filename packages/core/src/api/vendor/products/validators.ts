@@ -221,7 +221,13 @@ const UpdateProduct = z
   .object({
     title: z.string().optional(),
     subtitle: z.string().nullish(),
-    description: z.string().nullish().transform(sanitizeNullableRichText),
+    // Optional outside the transform too: zod 4 types a transform's output
+    // key as required, and the panels type this route's body from the output.
+    description: z
+      .string()
+      .nullish()
+      .transform(sanitizeNullableRichText)
+      .optional(),
     discountable: booleanString().optional(),
     is_giftcard: booleanString().optional(),
     images: z
