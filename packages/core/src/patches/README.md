@@ -69,7 +69,9 @@ transformIgnorePatterns: ["/node_modules/(?!.*(core-flows[\\/]dist[\\/](cart|ord
 
 Both paths funnel through `patchSourceForPath`, so a patch means the same thing
 in either environment, and `jest-transformer.unit.spec.ts` fails if the test
-environment ever stops seeing the core-flows patches.
+environment ever stops seeing the core-flows patches. **Any other runner with
+its own module registry — vitest, some bundlers — needs the same treatment, or
+the patches will not apply there.**
 
 The `@medusajs/index` patch is the one exception. Its target is a migration, and
 the patterns above do not route `@medusajs/index` through the transformer, so
@@ -77,9 +79,7 @@ suites run that migration unpatched. That is accepted because a suite's
 database is new: the index module migrates before the project's own modules
 create their tables, and no table of Mercur's or Medusa's matches its pattern, so
 its `DROP` has nothing to reach. `index-migration.unit.spec.ts` checks the
-transformer's output for that file directly. **Any other runner with its own
-module registry — vitest, some bundlers — needs the same treatment, or the
-patches will not apply there.**
+transformer's output for that file directly.
 
 Because nothing is written, a patch that a user *also* applied through their own
 package manager is detected and skipped rather than treated as a conflict.
