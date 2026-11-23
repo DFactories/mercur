@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url"
 import { defineConfig } from "vitest/config"
 
 /**
@@ -21,5 +22,12 @@ export default defineConfig({
     // An empty run must FAIL, so a bad glob cannot turn the gate green while
     // checking nothing.
     passWithNoTests: false,
+    // No worker loads Medusa's telemetry (see the file).
+    execArgv: [
+      "--require",
+      fileURLToPath(
+        new URL("../../integration-tests/no-telemetry-require.cjs", import.meta.url)
+      ),
+    ],
   },
 })
