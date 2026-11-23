@@ -2,14 +2,16 @@ import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework"
-import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { HttpTypes } from "@mercurjs/types"
 
 import { getOrderGroupDetailWorkflow } from "../../../../../workflows/order-group"
 
 export const GET = async (
   req: AuthenticatedMedusaRequest,
-  res: MedusaResponse<HttpTypes.AdminOrderGroupResponse>
+  res: MedusaResponse<{
+    order_group: HttpTypes.AdminOrderGroupResponse["order_group"] | null
+  }>
 ) => {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
 
@@ -23,11 +25,11 @@ export const GET = async (
 
   const link = orderGroupOrders[0]
 
+  // An order that did not come from a checkout (older than order groups, or
+  // made from a draft order) has no group. That is an answer, not an error: as
+  // a 404 it took the admin's whole order page down with it.
   if (!link) {
-    throw new MedusaError(
-      MedusaError.Types.NOT_FOUND,
-      `Order group for order ${req.params.id} was not found`
-    )
+    return res.json({ order_group: null })
   }
 
   const { result: order_group } = await getOrderGroupDetailWorkflow(
