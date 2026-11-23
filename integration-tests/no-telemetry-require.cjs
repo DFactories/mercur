@@ -1,7 +1,8 @@
-// Preloaded into packages/core's Vitest workers (vitest.config.mts). Vitest
-// leaves @medusajs/framework to Node's own require, which no Vitest alias
-// reaches, and its logger loads Medusa's telemetry: a worker then forked the
-// sender at exit. Here Node resolves it to the stand-in the Jest runs get.
+// Preloaded where Node's own require loads @medusajs/framework, out of reach of
+// Jest's moduleNameMapper and Vitest's aliases: packages/core's Vitest workers
+// (vitest.config.mts) and the children of the patch load-order spec. The
+// framework's logger loads Medusa's telemetry, which forked its sender at exit
+// there; here Node resolves it to the stand-in the Jest runs get.
 const Module = require("module")
 
 const stub = require.resolve("./no-telemetry.js")

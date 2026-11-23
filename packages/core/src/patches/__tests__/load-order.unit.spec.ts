@@ -1,9 +1,20 @@
 import { execFileSync } from "child_process"
+import { existsSync, mkdtempSync, rmSync } from "fs"
+import { tmpdir } from "os"
 import { join } from "path"
 
 // Jest resolves modules through its own registry and never reaches Node's
 // loader, which is where the patches live, so each case runs in a real process.
 const CORE_ROOT = join(__dirname, "..", "..", "..")
+// Out of Jest's reach as well, so the child preloads the specs' stand-in for
+// Medusa's telemetry.
+const NO_TELEMETRY = join(
+  CORE_ROOT,
+  "..",
+  "..",
+  "integration-tests",
+  "no-telemetry-require.cjs"
+)
 
 function execute(fixture: string, env: NodeJS.ProcessEnv = {}): string {
   // The fork's loader does not reload patch targets under Jest and recognises
@@ -15,7 +26,12 @@ function execute(fixture: string, env: NodeJS.ProcessEnv = {}): string {
     {
       cwd: CORE_ROOT,
       encoding: "utf8",
-      env: { ...parentEnv, NODE_ENV: "test", ...env },
+      env: {
+        ...parentEnv,
+        NODE_ENV: "test",
+        NODE_OPTIONS: `${parentEnv.NODE_OPTIONS ?? ""} --require=${NO_TELEMETRY}`,
+        ...env,
+      },
     }
   )
 }
@@ -48,5 +64,18 @@ describe("patch load order", () => {
 
   it("exposes fulfillmentDelivered on the workflow exported from @mercurjs/core/workflows", () => {
     expect(run("workflows-entry.ts")).toEqual("function")
+  })
+
+  // The real module writes medusa/config.json there as it loads, prints its
+  // analytics notice when the file is new (the last line `run` parses), and
+  // forks its sender at exit while the file says telemetry is enabled.
+  it("leaves Medusa's telemetry out of the child", () => {
+    const config = mkdtempSync(join(tmpdir(), "load-order-config-"))
+    try {
+      execute("core-imported-first.ts", { XDG_CONFIG_HOME: config })
+      expect(existsSync(join(config, "medusa"))).toBe(false)
+    } finally {
+      rmSync(config, { recursive: true, force: true })
+    }
   })
 })
