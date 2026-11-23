@@ -32,21 +32,21 @@ export interface VendorProductResponse {
   /**
    * The product's details.
    */
-  product: ProductDTO
+  product: VendorProduct
 }
 
 export type VendorProductListResponse = PaginatedResponse<{
   /**
    * The list of products.
    */
-  products: ProductDTO[]
+  products: VendorProduct[]
 }>
 
 export interface VendorProductVariantResponse {
   /**
-   * The product variant's details.
+   * The product variant's details, and whether its product may be changed.
    */
-  variant: ProductVariantDTO
+  variant: ProductVariantDTO & Pick<VendorProduct, "is_editable">
 }
 
 export type VendorProductVariantListResponse = PaginatedResponse<{
@@ -73,6 +73,12 @@ export interface VendorDeleteResponse {
 
 export interface VendorProduct extends ProductDTO {
   sales_channels?: SalesChannelDTO[];
+  /**
+   * Whether the store asking may change the product: the store that made it,
+   * or the one store an operator-made product is assigned to. Every other
+   * store only offers on it.
+   */
+  is_editable?: boolean
 }
 export type AdminProductChangeInboxType = "new_product" | "update" | "delete"
 

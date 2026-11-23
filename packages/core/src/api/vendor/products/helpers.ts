@@ -183,11 +183,14 @@ export const getProductIdsRestrictedFromSeller = async (
 }
 
 /**
- * The subset of `productIds` this seller manages: one it is assigned to
- * (product_seller eligibility) OR one it created (master-product authoring).
- * Both lookups are narrowed to the ids asked about.
+ * The subset of `productIds` this seller may change (owner's decision 13,
+ * 2026-11-23): the products it made, and an operator-made product the operator
+ * assigned to it alone (assisted onboarding). `product_seller` is the selling
+ * allowlist, so a store the operator added to another store's product only
+ * offers on it, and an operator-made product shared by several stores, or by
+ * all (no allowlist), is the operator's alone to change.
  */
-export const getProductIdsManagedBySeller = async (
+export const getProductIdsChangeableBySeller = async (
   scope: MedusaContainer,
   sellerId: string,
   productIds: string[]
@@ -198,30 +201,36 @@ export const getProductIdsManagedBySeller = async (
 
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
 
-  const [{ data: links }, { data: authored }] = await promiseAll([
+  const [made, storeMade, { data: links }] = await promiseAll([
+    getSellerOwnedProductIds(scope, sellerId, productIds),
+    getProductIdsCreatedBySellers(scope, productIds),
     query.graph({
       entity: "product_seller",
-      fields: ["product_id"],
-      filters: { seller_id: sellerId, product_id: productIds },
-    }),
-    query.graph({
-      entity: "product_change_action",
-      fields: ["product_id"],
-      filters: {
-        action: ProductChangeActionType.PRODUCT_ADD,
-        product_id: productIds,
-        product_change: { created_by: sellerId },
-      },
+      fields: ["product_id", "seller_id"],
+      filters: { product_id: productIds },
     }),
   ])
 
-  const managed = new Set<string>()
-  for (const row of [...links, ...authored] as { product_id?: string | null }[]) {
-    if (row.product_id) {
-      managed.add(row.product_id)
+  const allowlists = new Map<string, Set<string>>()
+  for (const link of links as {
+    product_id?: string | null
+    seller_id?: string | null
+  }[]) {
+    if (link.product_id && link.seller_id) {
+      const sellers = allowlists.get(link.product_id) ?? new Set<string>()
+      sellers.add(link.seller_id)
+      allowlists.set(link.product_id, sellers)
     }
   }
-  return managed
+
+  const changeable = new Set(made)
+  for (const id of productIds) {
+    const allowlist = allowlists.get(id)
+    if (!storeMade.has(id) && allowlist?.size === 1 && allowlist.has(sellerId)) {
+      changeable.add(id)
+    }
+  }
+  return changeable
 }
 
 const productNotFound = (productId: string) =>
@@ -230,24 +239,44 @@ const productNotFound = (productId: string) =>
     `Product with id ${productId} was not found`
   )
 
-export const ensureSellerOwnsProduct = async (
+/**
+ * Refuses a write to a product the seller may not change
+ * ({@link getProductIdsChangeableBySeller}) with the same 404 as a product it
+ * cannot see.
+ */
+export const ensureSellerCanChangeProducts = async (
   scope: MedusaContainer,
   sellerId: string,
   productIds: string[]
 ): Promise<void> => {
-  if (!productIds.length) {
-    return
-  }
-
-  const managed = await getProductIdsManagedBySeller(
+  const changeable = await getProductIdsChangeableBySeller(
     scope,
     sellerId,
     productIds
   )
-  const missingProductId = productIds.find((id) => !managed.has(id))
+  const refused = productIds.find((id) => !changeable.has(id))
 
-  if (missingProductId) {
-    throw productNotFound(missingProductId)
+  if (refused) {
+    throw productNotFound(refused)
+  }
+}
+
+/**
+ * Sets `is_editable` on each product: whether this seller may change it. The
+ * vendor panel turns a product's actions off where it is false.
+ */
+export const annotateEditableProducts = async (
+  scope: MedusaContainer,
+  sellerId: string,
+  products: { id: string; is_editable?: boolean }[]
+): Promise<void> => {
+  const changeable = await getProductIdsChangeableBySeller(
+    scope,
+    sellerId,
+    products.map((product) => product.id)
+  )
+  for (const product of products) {
+    product.is_editable = changeable.has(product.id)
   }
 }
 

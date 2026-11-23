@@ -8,7 +8,7 @@ import {
 } from "@medusajs/framework/utils"
 import { HttpTypes } from "@mercurjs/types"
 
-import { ensureSellerOwnsProduct } from "../../../products/helpers"
+import { ensureSellerCanChangeProducts } from "../../../products/helpers"
 import { VendorBatchLinkProductsToCategoryType } from "../../validators"
 import { assignProductsToCategoryWorkflow } from "../../../../../workflows/product/workflows/assign-products-to-category"
 
@@ -36,7 +36,7 @@ export const POST = async (
   }
 
   const productIds = [...(add ?? []), ...(remove ?? [])]
-  await ensureSellerOwnsProduct(req.scope, sellerId, productIds)
+  await ensureSellerCanChangeProducts(req.scope, sellerId, productIds)
 
   await assignProductsToCategoryWorkflow(req.scope).run({
     input: {

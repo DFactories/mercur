@@ -183,9 +183,10 @@ medusaIntegrationTestRunner({
         ])
       })
 
-      it("allows any seller to request changes on a master product it did not create", async () => {
-        // master product created by a different actor — every seller can
-        // still request a change through the product-edit pipeline.
+      it("refuses a seller's change to a master product it did not create", async () => {
+        // Only the store that made a product, and the operator, change it
+        // (owner's decision 13, 2026-11-23); an operator product open to every
+        // store is the operator's alone. A seller still offers on it.
         const { result } = await createProductsWorkflow(appContainer).run({
           input: {
             products: [{ title: "Foreign", status: "published" }],
@@ -197,9 +198,16 @@ medusaIntegrationTestRunner({
 
         const res = await batch(foreignId, {
           add: [{ id: attr.id, value: "x" }],
-        })
+        }).catch((e) => e.response)
 
-        expect(res.status).toEqual(202)
+        expect(res.status).toEqual(404)
+        const query = appContainer.resolve(ContainerRegistrationKeys.QUERY)
+        const { data: changes } = await query.graph({
+          entity: "product_change",
+          fields: ["id"],
+          filters: { product_id: foreignId, created_by: seller.id },
+        })
+        expect(changes).toEqual([])
       })
 
       // --- request flow: ProductChange staging via the batch endpoint ---

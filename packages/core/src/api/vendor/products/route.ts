@@ -17,7 +17,7 @@ import {
   withoutLinkedAttributeValues,
   wrapProductVariantsWithOffers,
 } from "../../utils"
-import { enrichProductChangeRequests } from "./helpers"
+import { annotateEditableProducts, enrichProductChangeRequests } from "./helpers"
 import { VendorCreateProductType, VendorGetProductsParamsType } from "./validators"
 
 export const GET = async (
@@ -54,6 +54,7 @@ export const GET = async (
     req.scope,
     products as Parameters<typeof enrichProductChangeRequests>[1]
   )
+  await annotateEditableProducts(req.scope, sellerId, products as { id: string }[])
 
   if (withOffers) {
     await wrapProductVariantsWithOffers(

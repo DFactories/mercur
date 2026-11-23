@@ -42,8 +42,10 @@ jest.setTimeout(120_000)
  * read another's drafts and delete them (a draft delete was already applied
  * inline). Another store's unpublished product is now a 404 — pinned here,
  * because applying edits directly would otherwise have turned it into direct
- * write access. A published master product stays open to change REQUESTS from
- * any seller, as Mercur designs the shared catalog; those still queue.
+ * write access. A published master product was open to change REQUESTS from
+ * any seller, as Mercur designs the shared catalog; since the owner's decision
+ * 13 (2026-11-23) only the store that made it, and the operator, change it
+ * (vendor-product-maker-only.spec.ts).
  */
 medusaIntegrationTestRunner({
   testSuite: ({ getContainer, api, dbConnection }) => {
@@ -418,18 +420,25 @@ medusaIntegrationTestRunner({
           expect(product.variants.map((v) => v.title)).toEqual(["Default"])
         })
 
-        it("lets another seller only REQUEST a change to a shared master product", async () => {
+        it("refuses another seller's change request to a shared master product", async () => {
           const productId = await createMasterProduct("Shared master")
 
-          const edit = await api.post(
-            `/vendor/products/${productId}`,
-            { title: "Suggested title" },
-            otherHeaders,
+          const edit = await refused(
+            api.post(
+              `/vendor/products/${productId}`,
+              { title: "Suggested title" },
+              otherHeaders,
+            ),
           )
-          expect(edit.data.product_change.status).toBe(
-            ProductChangeStatus.PENDING,
-          )
+          expect(edit.status).toBe(404)
           expect((await getProduct(productId))!.title).toBe("Shared master")
+          const query = container.resolve(ContainerRegistrationKeys.QUERY)
+          const { data: pending } = await query.graph({
+            entity: "product_change",
+            fields: ["id"],
+            filters: { product_id: productId, status: ProductChangeStatus.PENDING },
+          })
+          expect(pending).toEqual([])
         })
 
         it("hides another store's unpublished products, but not a published one", async () => {
@@ -449,8 +458,8 @@ medusaIntegrationTestRunner({
             ).status,
           ).toBe(404)
           // A published product is a shared master product, whoever created
-          // it: every seller sees it and may request changes to it. (Core .27
-          // linked it to its creator, which hid it from everybody else.)
+          // it: every seller sees it and offers on it. (Core .27 linked it to
+          // its creator, which hid it from everybody else.)
           expect(
             (await api.get(`/vendor/products/${live}`, otherHeaders)).status,
           ).toBe(200)

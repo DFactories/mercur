@@ -5,7 +5,6 @@ import {
 import {
   ContainerRegistrationKeys,
   MedusaError,
-  promiseAll,
 } from "@medusajs/framework/utils"
 import { AdditionalData } from "@medusajs/framework/types"
 import { updateProductsWorkflow } from "@medusajs/medusa/core-flows"
@@ -20,10 +19,8 @@ import {
 } from "../../../utils"
 import { validateSellerOrGlobalShippingProfile } from "../../shipping-profiles/helpers"
 import {
+  annotateEditableProducts,
   enrichProductChangeRequests,
-  ensureSellerOwnsProduct,
-  getProductIdsCreatedBySellers,
-  getSellerOwnedProductIds,
 } from "../helpers"
 import { VendorUpdateProductType } from "../validators"
 
@@ -62,6 +59,11 @@ export const GET = async (
     req.scope,
     [product] as Parameters<typeof enrichProductChangeRequests>[1]
   )
+  await annotateEditableProducts(
+    req.scope,
+    req.seller_context!.seller_id,
+    [product] as { id: string }[]
+  )
 
   if (withOffers) {
     await wrapProductVariantsWithOffers(
@@ -84,24 +86,11 @@ export const POST = async (
   const { additional_data, shipping_profile_id, ...update } = req.validatedBody
   const picksProfile = shipping_profile_id !== undefined
 
-  // AUD-U05: a store picks one of the operator's profiles for a product of its
-  // own; one it can only read is refused. Checked before anything is written,
+  // AUD-U05: a store picks one of the operator's profiles for a product it may
+  // change (the route's middleware). Checked before anything is written,
   // applied at once (never queued for review) by Medusa's product update,
   // which dismisses the old link.
   if (picksProfile) {
-    await ensureSellerOwnsProduct(req.scope, sellerId, [req.params.id])
-    // The operator's allowlist lets a store sell a product another store
-    // made, never move it (see getSellerUnpublishedProductIds).
-    const [made, storeMade] = await promiseAll([
-      getSellerOwnedProductIds(req.scope, sellerId, [req.params.id]),
-      getProductIdsCreatedBySellers(req.scope, [req.params.id]),
-    ])
-    if (!made.length && storeMade.has(req.params.id)) {
-      throw new MedusaError(
-        MedusaError.Types.NOT_FOUND,
-        `Product with id ${req.params.id} was not found`
-      )
-    }
     await validateSellerOrGlobalShippingProfile(
       req.scope,
       sellerId,

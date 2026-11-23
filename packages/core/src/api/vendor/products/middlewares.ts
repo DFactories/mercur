@@ -23,6 +23,7 @@ import {
 import {
   CREATOR_VISIBLE_STATUSES,
   ensureSellerCanAccessProduct,
+  ensureSellerCanChangeProducts,
   getProductIdsRestrictedFromSeller,
   getSellerUnpublishedProductIds,
 } from "./helpers"
@@ -163,6 +164,21 @@ const ensureSellerCanAccess = async (
   return next()
 }
 
+/** Every write to the product itself. See {@link ensureSellerCanChangeProducts}. */
+const ensureSellerCanChange = async (
+  req: AuthenticatedMedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  await ensureSellerCanChangeProducts(
+    req.scope,
+    req.seller_context!.seller_id,
+    [req.params.id]
+  )
+
+  return next()
+}
+
 const ensureVariantBelongsToProduct = async (
   req: AuthenticatedMedusaRequest,
   _res: MedusaResponse,
@@ -246,6 +262,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
+      ensureSellerCanChange,
       validateAndTransformBody(VendorUpdateProduct),
       validateAndTransformQuery(
         VendorGetProductParams,
@@ -259,6 +276,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("products", "manage"),
       ensureSellerCanAccess,
+      ensureSellerCanChange,
     ],
   },
 
@@ -277,6 +295,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
+      ensureSellerCanChange,
       validateAndTransformQuery(
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
@@ -303,6 +322,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
+      ensureSellerCanChange,
       validateAndTransformBody(VendorAddProductVariant),
       validateAndTransformQuery(
         VendorGetProductParams,
@@ -330,6 +350,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
+      ensureSellerCanChange,
       ensureVariantBelongsToProduct,
       validateAndTransformBody(VendorUpdateProductVariant),
       validateAndTransformQuery(
@@ -344,6 +365,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("products", "manage"),
       ensureSellerCanAccess,
+      ensureSellerCanChange,
       ensureVariantBelongsToProduct,
     ],
   },
@@ -354,6 +376,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
+      ensureSellerCanChange,
       validateAndTransformBody(VendorBatchProductAttributes),
       validateAndTransformQuery(
         VendorGetProductParams,
