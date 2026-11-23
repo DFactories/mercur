@@ -195,6 +195,17 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   payable, and that release must run in the delivery's own transaction, with
   compensation.
 
+- **`@medusajs+core-flows@2.22.3-line-offer-price.patch`** — prices each cart
+  line with its own offer. The offers of a variant share its price set and are
+  told apart by an `offer_id` rule; `getVariantsAndItemsWithPrices` builds every
+  line's context from one base, and the refresh's `setPricingContext` hook
+  (`workflows/cart/hooks/set-pricing-context.ts`) puts every offer of the cart in
+  it, so on each refresh all lines of a variant sold by two offers took the
+  cheaper offer's price (the pricing module orders matching prices by amount).
+  The line's offer comes from `offer_id` or `metadata.offer_id`,
+  both set by the store's add-to-cart route; a line with neither keeps the
+  shared context. Pinned in `integration-tests/http/offer/cart/cart.spec.ts`.
+
 - **`@medusajs+index@2.22.3.patch`** — `Migration20250515161913` means to drop
   the index module's own old tables, `LIKE 'cat\_%'`, but in its JS template
   literal `\_` is just `_`, so Postgres receives `cat_%`, where `_` matches any

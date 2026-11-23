@@ -64,6 +64,17 @@ export const PATCHES: PatchEntry[] = [
       "compensation, so it needs fulfillmentDelivered.",
   },
   {
+    file: "@medusajs+core-flows@2.22.3-line-offer-price.patch",
+    package: "@medusajs/core-flows",
+    compatible: { from: "2.22.3", to: "2.23.0" },
+    reason:
+      "getVariantsAndItemsWithPrices builds every line's pricing context from one " +
+      "base, and the cart refresh's setPricingContext hook puts every offer of the " +
+      "cart in it. The offers of a variant share its price set and are told apart by " +
+      "an offer_id rule, so on every refresh all lines of a variant sold by two " +
+      "offers took the cheaper offer's price. Each line is priced with its own offer.",
+  },
+  {
     file: "@medusajs+index@2.22.3.patch",
     package: "@medusajs/index",
     compatible: { from: "2.22.0", to: "2.23.0" },

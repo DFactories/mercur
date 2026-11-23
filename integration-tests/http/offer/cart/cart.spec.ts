@@ -415,6 +415,81 @@ medusaIntegrationTestRunner({
                     ).toEqual(2)
                 })
 
+                // Every refresh reprices the whole cart in one context naming
+                // every offer in it, so a variant's lines all took one offer's
+                // price, whichever was added first.
+                it("should keep each line of a shared variant at its own offer's price when the cart is refreshed", async () => {
+                    const seed: SellerSeed = await seedSellerOffer({
+                        email: "shared-refresh@test.com",
+                        name: "Shared Refresh",
+                        stocked: 50,
+                        offerPrice: 2000,
+                    })
+                    const shippingProfile = await createShippingProfile(appContainer, {
+                        name: "Shared Refresh Dear Profile",
+                    })
+                    const dear = (
+                        await api.post(
+                            `/vendor/offers`,
+                            {
+                                sku: "SHARED-REFRESH-DEAR",
+                                variant_id: seed.variant.id,
+                                shipping_profile_id: shippingProfile.id,
+                                inventory_items: [
+                                    {
+                                        title: "Shared Refresh Dear Inv",
+                                        required_quantity: 1,
+                                        stock_levels: [
+                                            {
+                                                location_id: seed.stockLocation.id,
+                                                stocked_quantity: 50,
+                                            },
+                                        ],
+                                    },
+                                ],
+                                prices: [{ amount: 8000, currency_code: "usd" }],
+                            },
+                            seed.headers
+                        )
+                    ).data.offer
+
+                    const cart = await createCart()
+                    for (const offerId of [dear.id, seed.offer.id]) {
+                        await api.post(
+                            `/store/carts/${cart.id}/line-items`,
+                            { offer_id: offerId, quantity: 1 },
+                            storeHeaders
+                        )
+                    }
+                    await api.post(
+                        `/store/carts/${cart.id}`,
+                        {
+                            shipping_address: {
+                                first_name: "Shared",
+                                last_name: "Refresh",
+                                address_1: "1 Main St",
+                                city: "New York",
+                                country_code: "us",
+                                postal_code: "10001",
+                            },
+                        },
+                        storeHeaders
+                    )
+
+                    const { data } = await api.get(
+                        `/store/carts/${cart.id}`,
+                        storeHeaders
+                    )
+                    expect(
+                        Object.fromEntries(
+                            data.cart.items.map((item: any) => [
+                                item.metadata?.offer_id,
+                                Number(item.unit_price),
+                            ])
+                        )
+                    ).toEqual({ [seed.offer.id]: 2000, [dear.id]: 8000 })
+                })
+
                 it("should reject an offer whose seller is closed or suspended but not one pending approval", async () => {
                     const sellerModule = appContainer.resolve(MercurModules.SELLER)
                     const seed: SellerSeed = await seedSellerOffer({
