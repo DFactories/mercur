@@ -207,7 +207,11 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   cheaper offer's price (the pricing module orders matching prices by amount).
   The line's offer comes from `offer_id` or `metadata.offer_id`,
   both set by the store's add-to-cart route; a line with neither keeps the
-  shared context. Pinned in `integration-tests/http/offer/cart/cart.spec.ts`.
+  shared context. Medusa's line update replaces the metadata with the client's,
+  so the store's line update writes the line's own offer back into it
+  (`api/store/carts/middlewares.ts`). The patch covers a forced refresh only: a
+  quantity change is priced by the update hook, which names the line's own
+  offer. Pinned in `integration-tests/http/offer/cart/cart.spec.ts`.
 
 - **`@medusajs+index@2.22.3.patch`** — `Migration20250515161913` means to drop
   the index module's own old tables, `LIKE 'cat\_%'`, but in its JS template

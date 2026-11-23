@@ -488,6 +488,55 @@ medusaIntegrationTestRunner({
                             ])
                         )
                     ).toEqual({ [seed.offer.id]: 2000, [dear.id]: 8000 })
+
+                    const dearLine = data.cart.items.find(
+                        (item: any) => item.metadata?.offer_id === dear.id
+                    )
+                    const readDear = async () =>
+                        (
+                            await api.get(`/store/carts/${cart.id}`, storeHeaders)
+                        ).data.cart.items.find((item: any) => item.id === dearLine.id)
+
+                    // A quantity change reprices that line alone, and named
+                    // every offer of the cart: the dearer line took 2000, and
+                    // the refresh after it does not reprice.
+                    await api.post(
+                        `/store/carts/${cart.id}/line-items/${dearLine.id}`,
+                        { quantity: 2 },
+                        storeHeaders
+                    )
+                    expect(Number((await readDear()).unit_price)).toEqual(8000)
+
+                    // A repricing refresh (a new postal code) reads the line's
+                    // offer from its metadata, which the line update lets the
+                    // buyer rewrite: naming the cheaper offer priced it at 2000.
+                    await api.post(
+                        `/store/carts/${cart.id}/line-items/${dearLine.id}`,
+                        { quantity: 2, metadata: { offer_id: seed.offer.id, note: "kept" } },
+                        storeHeaders
+                    )
+                    await api.post(
+                        `/store/carts/${cart.id}`,
+                        {
+                            shipping_address: {
+                                first_name: "Shared",
+                                last_name: "Refresh",
+                                address_1: "1 Main St",
+                                city: "New York",
+                                country_code: "us",
+                                postal_code: "10002",
+                            },
+                        },
+                        storeHeaders
+                    )
+                    const after = await readDear()
+                    expect({
+                        unit_price: Number(after.unit_price),
+                        metadata: after.metadata,
+                    }).toEqual({
+                        unit_price: 8000,
+                        metadata: { offer_id: dear.id, note: "kept" },
+                    })
                 })
 
                 it("should reject an offer whose seller is closed or suspended but not one pending approval", async () => {
