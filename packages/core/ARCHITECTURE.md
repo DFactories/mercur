@@ -110,7 +110,7 @@ Each module is a self-contained Medusa module with `index.ts` calling
 | `payout` | `Payout`, `PayoutAccount`, `Onboarding` | Payout records and provider-driven onboarding state; loads payout providers via `loaders/provider.ts`. |
 | `attribute` | `Attribute`, `AttributeValue`, `AttributePossibleValue` | Attribute definitions and assignable values. |
 | `vendor-product-attribute` | `VendorProductAttribute` | Vendor-scoped attribute extensions on products. |
-| `custom-fields` | (no models) | Loader-based schema for user-defined custom fields on core entities. |
+| `custom-fields` | (no models) | User-defined custom fields on core entities: the module's `runMigrations` syncs their side tables (`medusa db:migrate` and the test runner's migration), and its loader links them to their entities. |
 | `admin-ui` / `vendor-ui` | (no models) | Service wrappers around `DashboardBase` (src/utils/dashboard) for serving the embedded admin/vendor SPAs. |
 | `codegen` | (no models) | Dev-only `onApplicationStart` hook that runs `@mercurjs/cli codegen` using the host's detected package runner. |
 
