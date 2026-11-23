@@ -1,5 +1,10 @@
 import type { BigNumberInput } from "@medusajs/framework/types"
-import { MathBN, MedusaError } from "@medusajs/framework/utils"
+import {
+  MathBN,
+  MedusaError,
+  OrderChangeStatus,
+  OrderStatus,
+} from "@medusajs/framework/utils"
 import {
   createStep,
   createWorkflow,
@@ -56,6 +61,7 @@ export type RefundOrderPaymentWorkflowInput = {
 
 type OrderToRefund = {
   id: string
+  status: string
   currency_code: string
   summary?: Record<string, BigNumberInput | undefined> | null
   payment_collections?: { payments?: { id: string }[] | null }[]
@@ -76,6 +82,7 @@ type PaymentToRefund = {
 
 const ORDER_FIELDS = [
   "id",
+  "status",
   "currency_code",
   "summary",
   "payment_collections.payments.id",
@@ -108,10 +115,12 @@ export const validateOrderRefundStep = createStep(
     order,
     payment_id,
     amount,
+    has_open_change,
   }: {
     order: OrderToRefund
     payment_id: string
     amount?: BigNumberInput
+    has_open_change: boolean
   }) => {
     const payments = (
       resolveOrderPaymentCollections(order) as OrderToRefund["payment_collections"]
@@ -121,6 +130,16 @@ export const validateOrderRefundStep = createStep(
       throw new MedusaError(
         MedusaError.Types.NOT_FOUND,
         `Payment ${payment_id} does not pay order ${order.id}`
+      )
+    }
+
+    // Medusa writes the refund's credit line, an order change, after the money
+    // has moved, and an order with another change open refuses it only then.
+    // A canceled order takes no credit line (the payment-hooks patch).
+    if (has_open_change && order.status !== OrderStatus.CANCELED) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        `Order ${order.id} has a change in progress: confirm or cancel it before refunding`
       )
     }
 
@@ -204,10 +223,24 @@ export const refundOrderPaymentWorkflow = createWorkflow(
       options: { throwIfKeyNotFound: true },
     }).config({ name: "get-payment-before-refund" })
 
+    // The same statuses Medusa refuses a second change on.
+    const { data: openChanges } = useQueryGraphStep({
+      entity: "order_change",
+      fields: ["id"],
+      filters: {
+        order_id: input.order_id,
+        status: [OrderChangeStatus.PENDING, OrderChangeStatus.REQUESTED],
+      },
+    }).config({ name: "get-open-order-changes" })
+
     const amount = validateOrderRefundStep({
       order: transform({ orders }, ({ orders }) => orders[0] as OrderToRefund),
       payment_id: input.payment_id,
       amount: input.amount,
+      has_open_change: transform(
+        { openChanges },
+        ({ openChanges }) => openChanges.length > 0
+      ),
     })
 
     const refundInput = transform({ input, amount }, ({ input, amount }) => ({

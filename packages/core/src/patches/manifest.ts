@@ -40,7 +40,8 @@ export const PATCHES: PatchEntry[] = [
       "compensation, needs paymentCaptured and paymentRefunded. refundPaymentWorkflow " +
       "also finds its order only through the order↔payment_collection link, which a " +
       "cart's shared collection never has: without order_id no order of a split cart " +
-      "can be refunded.",
+      "can be refunded. Its refund credit line, an order change written after the " +
+      "money has moved, is skipped on a canceled order, which refuses one.",
   },
   {
     file: "@medusajs+core-flows@2.21.2-seller-promotion-scope.patch",

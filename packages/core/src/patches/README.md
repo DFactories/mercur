@@ -178,9 +178,12 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   the order through that link only and refuses everything else, and an unresolved
   id would have queried orders unfiltered. Such a refund's order transaction is the
   caller's to book (`refundOrderPaymentWorkflow`), as `capturePaymentWorkflow`
-  leaves an unlinked capture's. It lives in this patch because the loader keeps one
-  patched source per file: a second patch on `refund-payment.js` would drop the
-  first.
+  leaves an unlinked capture's. A canceled order gets no refund credit line: the
+  credit line is an order change, which a canceled order refuses, and upstream
+  writes it after the money has moved; such an order's cancel refunded nothing,
+  so its refund comes after the cancel. It lives in this patch because the loader
+  keeps one patched source per file: a second patch on `refund-payment.js` would
+  drop the first.
 
 - **`@medusajs+core-flows@2.21.2-seller-promotion-scope.patch`** — scopes
   `prepareAdjustmentsFromPromotionActionsStep` to the promotion's seller. The

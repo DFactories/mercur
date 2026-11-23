@@ -286,6 +286,70 @@ medusaIntegrationTestRunner({
                 const order = await getOrder(orderOf(sellerA))
                 expect(order.cart.payment_collection.payments[0].refunds).toEqual([])
             })
+
+            // The cancel of such an order refunds nothing, so the refund comes
+            // after it. Medusa's refund wrote a credit line, an order change,
+            // after the money had moved, and a canceled order refuses one: the
+            // buyer was paid back, the answer was 400 and nothing was booked, so
+            // every retry paid back again, the other seller's share included.
+            it("refunds an order canceled after its capture once, on that order alone", async () => {
+                const one = await checkout([sellerA.offer.id])
+                const a1 = one.orderOf(sellerA)
+                expect(
+                    (await api.post(`/vendor/orders/${a1}/cancel`, {}, sellerA.headers)).status
+                ).toEqual(200)
+                expect((await vendorRefund(one.paymentId, {}, sellerA)).status).toEqual(200)
+                expect(refundsOf(await getOrder(a1))).toEqual([-SELLER_A_TOTAL])
+                expect(
+                    (await cartPayment(a1)).refunds.map((r: any) => Number(r.amount))
+                ).toEqual([SELLER_A_TOTAL])
+
+                const two = await checkout([sellerA.offer.id, sellerB.offer.id])
+                const a2 = two.orderOf(sellerA)
+                const b2 = two.orderOf(sellerB)
+                expect(
+                    (await api.post(`/admin/orders/${a2}/cancel`, {}, adminHeaders)).status
+                ).toEqual(200)
+                expect(
+                    (await refund(two.paymentId, { order_id: a2 }, adminHeaders)).status
+                ).toEqual(200)
+                const again = await refund(
+                    two.paymentId,
+                    { amount: 1, order_id: a2 },
+                    adminHeaders
+                )
+                expect(again.status).toEqual(400)
+                expect(again.data.message).toEqual(
+                    `Order ${a2} has no payment left to refund`
+                )
+                expect(refundsOf(await getOrder(a2))).toEqual([-SELLER_A_TOTAL])
+                expect(refundsOf(await getOrder(b2))).toEqual([])
+                expect(
+                    (await cartPayment(a2)).refunds.map((r: any) => Number(r.amount))
+                ).toEqual([SELLER_A_TOTAL])
+            })
+
+            // The same credit line is refused by an order with another change
+            // open, again only after the money had moved.
+            it("refuses to refund an order with a change in progress before any money moves", async () => {
+                const { paymentId, orderOf } = await checkout([sellerA.offer.id])
+                const orderA = orderOf(sellerA)
+                expect(
+                    (await api.post(`/admin/order-edits`, { order_id: orderA }, adminHeaders))
+                        .status
+                ).toEqual(200)
+
+                for (const response of [
+                    await refund(paymentId, { amount: 500, order_id: orderA }, adminHeaders),
+                    await vendorRefund(paymentId, { amount: 500 }, sellerA),
+                ]) {
+                    expect(response.status).toEqual(400)
+                    expect(response.data.message).toEqual(
+                        `Order ${orderA} has a change in progress: confirm or cancel it before refunding`
+                    )
+                }
+                expect((await cartPayment(orderA)).refunds).toEqual([])
+            })
         })
     },
 })

@@ -77,7 +77,7 @@ index 0767e6a..eefc5ca 100644
  //# sourceMappingURL=refund-payment.d.ts.map
 \ No newline at end of file
 diff --git a/dist/payment/workflows/refund-payment.js b/dist/payment/workflows/refund-payment.js
-index a1b667a..bec5bd1 100644
+index a1b667a..2eea6a8 100644
 --- a/dist/payment/workflows/refund-payment.js
 +++ b/dist/payment/workflows/refund-payment.js
 @@ -33,6 +33,20 @@ exports.validateRefundPaymentExceedsCapturedAmountStep = (0, workflows_sdk_1.cre
@@ -115,13 +115,28 @@ index a1b667a..bec5bd1 100644
 +    const orderId = resolveRefundOrderIdStep({ input, orderPaymentCollection });
      const order = (0, common_1.useRemoteQueryStep)({
          entry_point: "order",
-         fields: ["id", "summary", "total", "currency_code", "region_id"],
+-        fields: ["id", "summary", "total", "currency_code", "region_id"],
 -        variables: { id: orderPaymentCollection.order.id },
++        fields: ["id", "status", "summary", "total", "currency_code", "region_id"],
 +        variables: { id: orderId },
          throw_if_key_not_found: true,
          list: false,
      }).config({ name: "order" });
-@@ -190,6 +209,20 @@ exports.refundPaymentWorkflow = (0, workflows_sdk_1.createWorkflow)(exports.refu
+@@ -137,6 +156,13 @@ exports.refundPaymentWorkflow = (0, workflows_sdk_1.createWorkflow)(exports.refu
+     const isReplay = (0, workflows_sdk_1.transform)({ refundTransaction }, ({ refundTransaction }) => !!refundTransaction?.id);
+     const refundPayment = (0, refund_payment_1.refundPaymentStep)(input);
+     const creditLineAmount = (0, workflows_sdk_1.transform)({ order, payment, input }, ({ order, payment, input }) => {
++        // MERCUR: a canceled order takes no credit line (an order change), and
++        // it was refused only after the money above had moved. Its refund comes
++        // after the cancel when the order's payment is the cart's, which the
++        // cancel never refunds.
++        if (order.status === utils_1.OrderStatus.CANCELED) {
++            return 0;
++        }
+         const pendingDifference = order.summary?.raw_pending_difference ??
+             order.summary?.pending_difference ??
+             0;
+@@ -190,6 +216,20 @@ exports.refundPaymentWorkflow = (0, workflows_sdk_1.createWorkflow)(exports.refu
              data: { id: payment.id },
          });
      });
