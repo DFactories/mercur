@@ -34,10 +34,11 @@ const memoryStorage = (): TokenStorage => {
 const resolveStorage = (storage?: TokenStorage): TokenStorage => {
     if (storage) return storage;
     try {
-        if (typeof localStorage !== "undefined") {
+        // A browser's storage only: Node 25+ has a global `localStorage` of its own that warns when touched.
+        if (typeof window !== "undefined" && window.localStorage) {
             // A throwing accessor (private mode, blocked storage) must not take the client down.
-            localStorage.getItem("__mercur_probe__");
-            return localStorage;
+            window.localStorage.getItem("__mercur_probe__");
+            return window.localStorage;
         }
     } catch {
         // fall through

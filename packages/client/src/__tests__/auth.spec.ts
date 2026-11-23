@@ -52,6 +52,34 @@ describe("createTokenStore", () => {
         expect(() => store.set("x")).not.toThrow();
         expect(store.get()).toBeNull();
     });
+
+    it("keeps a browser's storage and never reads Node's own localStorage", () => {
+        // Node 25+ defines a global `localStorage` whose getter prints an ExperimentalWarning.
+        const nodeLocalStorage = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+        let read = false;
+        Object.defineProperty(globalThis, "localStorage", {
+            configurable: true,
+            get: () => {
+                read = true;
+                return memory();
+            },
+        });
+        try {
+            const store = createTokenStore("t");
+            store.set("abc");
+            expect(store.get()).toBe("abc");
+            expect(read).toBe(false);
+
+            const browser = memory();
+            vi.stubGlobal("window", { localStorage: browser });
+            createTokenStore("t").set("kept");
+            expect(browser.getItem("t")).toBe("kept");
+        } finally {
+            vi.unstubAllGlobals();
+            if (nodeLocalStorage) Object.defineProperty(globalThis, "localStorage", nodeLocalStorage);
+            else delete (globalThis as { localStorage?: unknown }).localStorage;
+        }
+    });
 });
 
 describe("resolveAuthHeaders", () => {
