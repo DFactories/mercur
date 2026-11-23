@@ -259,6 +259,20 @@ describe("store document refusals", () => {
   })
 })
 
+// A seat opening a page one of whose requests it may not make (the store
+// documents, for one) logged `[api-error] untranslated backend message`.
+describe("the permission layer's refusal", () => {
+  it("is the forbidden sentence, with nothing logged", () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {})
+
+    expect(
+      localizeApiMessage("Missing required permission: store:edit", 403)
+    ).toBe(fa.apiErrors.forbidden)
+    expect(spy).not.toHaveBeenCalled()
+    spy.mockRestore()
+  })
+})
+
 describe("image upload errors say what to do instead", () => {
   // Phone photos are HEIC; the host converts them on upload. When it cannot,
   // the producer must learn why and what to upload instead — a generic

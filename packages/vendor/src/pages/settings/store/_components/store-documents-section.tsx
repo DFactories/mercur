@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ActionMenu } from "@components/common/action-menu";
 import { useStoreDocuments } from "@hooks/api";
 import { StoreDocumentType } from "@lib/client";
+import { isFetchError } from "@lib/is-fetch-error";
 import { HttpTypes } from "@mercurjs/types";
 
 type StoreDocumentsSectionProps = {
@@ -14,14 +15,16 @@ type StoreDocumentsSectionProps = {
 /**
  * DFACTORIES: the documents are private. `professional_details` only holds an
  * object key, which says whether a document exists; the link comes from
- * `/vendor/store-documents` as a short-lived URL. A seat without `seller:read`
- * gets no link but still sees whether each document was provided.
+ * `/vendor/store-documents` as a short-lived URL. A seat the host refuses
+ * there (403) is told it has no access: "not provided" would be a statement
+ * about documents it was not allowed to ask about.
  */
 export const StoreDocumentsSection = ({
   seller,
 }: StoreDocumentsSectionProps) => {
   const { t } = useTranslation();
-  const { store_documents } = useStoreDocuments();
+  const { store_documents, error } = useStoreDocuments();
+  const refused = isFetchError(error) && error.status === 403;
   const details = seller.professional_details as
     | { business_license?: string | null; health_permit?: string | null }
     | null
@@ -59,24 +62,34 @@ export const StoreDocumentsSection = ({
     <Container className="divide-y p-0">
       <div className="flex items-center justify-between px-6 py-4">
         <Heading level="h2">{t("store.documents.header")}</Heading>
-        <ActionMenu
-          groups={[
-            {
-              actions: [
-                {
-                  label: hasAny
-                    ? t("actions.edit")
-                    : t("store.documents.upload"),
-                  icon: <PencilSquare />,
-                  to: "documents",
-                },
-              ],
-            },
-          ]}
-        />
+        {!refused && (
+          <ActionMenu
+            groups={[
+              {
+                actions: [
+                  {
+                    label: hasAny
+                      ? t("actions.edit")
+                      : t("store.documents.upload"),
+                    icon: <PencilSquare />,
+                    to: "documents",
+                  },
+                ],
+              },
+            ]}
+          />
+        )}
       </div>
-      {renderRow(t("store.documents.businessLicense"), "business_license")}
-      {renderRow(t("store.documents.healthPermit"), "health_permit")}
+      {refused ? (
+        <Text size="small" className="text-ui-fg-muted px-6 py-4">
+          {t("permissions.noAccess")}
+        </Text>
+      ) : (
+        <>
+          {renderRow(t("store.documents.businessLicense"), "business_license")}
+          {renderRow(t("store.documents.healthPermit"), "health_permit")}
+        </>
+      )}
     </Container>
   );
 };

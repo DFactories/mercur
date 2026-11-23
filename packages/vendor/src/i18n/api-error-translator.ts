@@ -199,6 +199,8 @@ const PATTERNS: { test: RegExp; key: string }[] = [
   },
   // any multipart upload over its limit — store documents, KYC, support
   { test: /is too large \(max (\d+) MB\)$/i, key: "apiErrors.fileTooLarge" },
+  // the permission layer's refusal: "Missing required permission: store:edit"
+  { test: /^Missing required permission\b/i, key: "apiErrors.forbidden" },
   // generic shapes
   { test: /^(.+) (?:was |is )?not found$/i, key: "apiErrors.entityNotFound" },
   { test: /not allowed|cannot be|is not permitted/i, key: "apiErrors.forbidden" },
