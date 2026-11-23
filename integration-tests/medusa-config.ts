@@ -51,6 +51,22 @@ module.exports = withMercur({
         disable: true
       }
     },
+    // As the requests block asks a project to configure it (its docs in
+    // packages/registry): http/custom-fields reads the table this creates.
+    {
+      resolve: '@mercurjs/core/modules/custom-fields',
+      options: {
+        customFields: {
+          ProductCollection: {
+            request_status: {
+              type: 'enum',
+              enum: ['draft', 'pending', 'accepted', 'rejected'],
+              defaultValue: 'draft',
+            },
+          },
+        },
+      },
+    },
     // Meilisearch block — registered only when the env vars are present, i.e. the
     // dedicated `test:integration:meilisearch` script. The block ships in
     // @mercurjs/registry rather than @mercurjs/core, so the default HTTP run has

@@ -32,10 +32,24 @@ function pickTableRelatedCommands(tableNames: string[], sqlCommand: string) {
   return returnedCommands.join(";");
 }
 
+/**
+ * The tables follow the configured fields, so they are synced as the module's
+ * migration: `medusa db:migrate` and the test runner's migration both run it,
+ * and a boot never touches the schema.
+ */
+export async function runCustomFieldsMigrations({
+  logger,
+  options,
+}: LoaderOptions): Promise<{ name: string; path: string }[]> {
+  await syncCustomFields(logger, (options ?? {}) as CustomFieldsModuleOptions);
+  return [];
+}
+
 async function syncCustomFields(
   logger: LoaderOptions["logger"],
-  customFields: NonNullable<CustomFieldsModuleOptions["customFields"]>,
+  options: CustomFieldsModuleOptions,
 ) {
+  const { customFields = {} } = options;
   const tableNames: string[] = [];
   const entities = Object.entries(customFields).map(([entityName, fields]) => {
     const tableName = `${camelToSnakeCase(entityName)}_custom_fields`;
@@ -58,7 +72,12 @@ async function syncCustomFields(
 
   logger?.info("Syncing custom fields...");
 
-  const dbConfig = ModulesSdkUtils.loadDatabaseConfig("custom_fields");
+  // The module's database, as Medusa's own migrations read it: under the test
+  // runner that is the test database, which DATABASE_URL does not name.
+  const dbConfig = ModulesSdkUtils.loadDatabaseConfig(
+    "custom_fields",
+    options as never,
+  );
   const orm = await DALUtils.mikroOrmCreateConnection(dbConfig, entities, "");
 
   try {
@@ -105,12 +124,6 @@ export default async function customFieldsLoader({
   options,
 }: LoaderOptions) {
   const { customFields = {} } = (options ?? {}) as CustomFieldsModuleOptions;
-
-  const isMigration = process.argv.some((arg) => arg.includes("db:migrate"));
-
-  if (isMigration) {
-    await syncCustomFields(logger, customFields);
-  }
 
   MedusaModule.setCustomLink((joinerConfigs) => {
     const entityJoinerConfigMap = new Map<string, ModuleJoinerConfig>();
