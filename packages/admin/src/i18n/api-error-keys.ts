@@ -32,6 +32,10 @@ const PATTERNS: { test: RegExp; key: string }[] = [
     test: /^Order \S+ has no payment left to refund$/i,
     key: "apiErrors.refund.nothingLeft",
   },
+  {
+    test: /^Order \S+ has a change in progress\b/i,
+    key: "apiErrors.refund.changeOpen",
+  },
 ]
 
 /**

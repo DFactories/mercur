@@ -14376,6 +14376,9 @@
             },
             "nothingLeft": {
               "type": "string"
+            },
+            "changeOpen": {
+              "type": "string"
             }
           },
           "additionalProperties": false

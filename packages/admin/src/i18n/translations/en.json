@@ -4789,7 +4789,8 @@
     "shippingProviderNotEnabled": "No shipping provider is enabled for this location. Enable one under the location's fulfillment providers.",
     "refund": {
       "overOrder": "The refund is more than what is left of this order's payment. Enter a smaller amount.",
-      "nothingLeft": "Nothing is left of this order's payment to refund."
+      "nothingLeft": "Nothing is left of this order's payment to refund.",
+      "changeOpen": "This order has a change in progress (a return, claim, exchange or edit). Complete or cancel it before refunding."
     }
   },
   "permissions": {

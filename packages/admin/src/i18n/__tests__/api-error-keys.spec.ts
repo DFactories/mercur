@@ -56,6 +56,10 @@ describe("localizeApiErrorKey", () => {
       "overOrder",
     ],
     ["Order order_01 has no payment left to refund", "nothingLeft"],
+    [
+      "Order order_01 has a change in progress: confirm or cancel it before refunding",
+      "changeOpen",
+    ],
   ] as const)("words a refund beyond the order's share: «%s»", (message, key) => {
     expect(localizeApiErrorKey(message)).toBe(fa.apiErrors.refund[key])
   })

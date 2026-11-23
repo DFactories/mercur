@@ -384,6 +384,10 @@ describe("a refund beyond the order's own payment", () => {
       "overOrder",
     ],
     ["Order order_01 has no payment left to refund", "nothingLeft"],
+    [
+      "Order order_01 has a change in progress: confirm or cancel it before refunding",
+      "changeOpen",
+    ],
   ] as const)("says why for «%s»", (message, key) => {
     expect(localizeApiMessage(message, 400)).toBe(fa.apiErrors.refund[key])
     expect(isPersian(fa.apiErrors.refund[key])).toBe(true)
