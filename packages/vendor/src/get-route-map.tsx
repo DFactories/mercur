@@ -300,10 +300,6 @@ export function getRouteMap({
                               import("./pages/orders/[id]/returns/[return_id]/receive"),
                           },
                           {
-                            path: "refund",
-                            lazy: () => import("./pages/orders/[id]/refund"),
-                          },
-                          {
                             path: "edit",
                             lazy: () => import("./pages/orders/[id]/edit"),
                           },

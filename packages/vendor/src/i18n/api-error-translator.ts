@@ -72,6 +72,9 @@ const EXACT: Record<string, string> = {
   // producer sees when one cannot be.
   "Uploaded image could not be processed (corrupt or unsupported)":
     "apiErrors.imageUnprocessable",
+  // refunds are the operator's: the store's refund route refuses every seat
+  "Only the marketplace operator can refund a payment":
+    "apiErrors.refund.operatorOnly",
   // standard HTTP statusText fallbacks
   Unauthorized: "apiErrors.unauthorized",
   Forbidden: "apiErrors.forbidden",

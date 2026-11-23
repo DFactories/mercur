@@ -13897,6 +13897,15 @@
           },
           "additionalProperties": false
         },
+        "refund": {
+          "type": "object",
+          "properties": {
+            "operatorOnly": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
         "productHandle": {
           "type": "object",
           "properties": {

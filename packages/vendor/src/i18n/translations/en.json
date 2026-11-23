@@ -4630,6 +4630,9 @@
     "shippingOption": {
       "unpricedType": "This shipping method has no price of its own; its price must be zero."
     },
+    "refund": {
+      "operatorOnly": "Refunds are made by the marketplace operator only. Contact support for a refund."
+    },
     "productHandle": {
       "invalid": "Lowercase English letters, digits and hyphens only (3–60 characters).",
       "reserved": "This URL is reserved; choose another.",
