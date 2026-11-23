@@ -79,30 +79,3 @@ export const useCapturePayment = (
     ...options,
   });
 };
-
-export const useRefundPayment = (
-  orderId: string,
-  paymentId: string,
-  options?: UseMutationOptions<
-    HttpTypes.AdminPaymentResponse,
-    ClientError,
-    HttpTypes.AdminRefundPayment
-  >
-) => {
-  return useMutation({
-    mutationFn: (payload: HttpTypes.AdminRefundPayment) =>
-      sdk.vendor.payments.$id.refund.mutate({ $id: paymentId, ...payload }),
-    onSuccess: (data, variables, context) => {
-      queryClient.invalidateQueries({
-        queryKey: ordersQueryKeys.details(),
-      });
-
-      queryClient.invalidateQueries({
-        queryKey: ordersQueryKeys.preview(orderId),
-      });
-
-      options?.onSuccess?.(data, variables, context);
-    },
-    ...options,
-  });
-};

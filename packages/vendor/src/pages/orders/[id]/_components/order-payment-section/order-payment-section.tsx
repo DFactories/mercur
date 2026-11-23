@@ -12,7 +12,6 @@ import {
 import { useTranslation } from "react-i18next"
 
 import { DisplayExtensionZone } from "@mercurjs/dashboard-shared"
-import { ActionMenu } from "@components/common/action-menu"
 import DisplayId from "@components/common/display-id/display-id"
 import { getLocaleAmount, getStylizedAmount } from "@lib/money-amount-helpers"
 import { getOrderPaymentStatus } from "@lib/order-helpers"
@@ -21,7 +20,6 @@ import {
   paymentProviderFallback,
   paymentProviderLabelKey,
 } from "@lib/payment-provider-label"
-import { isOrderAwaitingAction } from "@mercurjs/dashboard-shared"
 import { useDate } from "@hooks/use-date"
 
 type PaymentRefund = {
@@ -143,14 +141,6 @@ const PaymentRow = ({
 
   const status = getPaymentStatus(payment)
   const refunds = (payment.refunds ?? []) as unknown as PaymentRefund[]
-  const refundedAmount = refunds.reduce((acc, r) => acc + (r.amount ?? 0), 0)
-  const isFullyRefunded =
-    refundedAmount > 0 && refundedAmount >= (payment.amount as number)
-  // A canceled order stays refundable: a store checkout's cancel refunds
-  // nothing, its payment being the cart's.
-  const canRefund =
-    !isOrderAwaitingAction(order) &&
-    !!payment.captured_at && !payment.canceled_at && !isFullyRefunded
 
   return (
     <div className="divide-y divide-dashed" data-testid={`payment-row-${payment.id}`}>
@@ -187,22 +177,8 @@ const PaymentRow = ({
             {getLocaleAmount(payment.amount as number, order.currency_code)}
           </Text>
         </div>
-
-        <ActionMenu
-          groups={[
-            {
-              actions: [
-                {
-                  permission: "payments:edit",
-                  label: t("orders.payment.createRefund"),
-                  icon: <ArrowDownRightMini />,
-                  to: `/orders/${order.id}/refund?payment_id=${payment.id}`,
-                  disabled: !canRefund,
-                },
-              ],
-            },
-          ]}
-        />
+        {/* No refund action: refunds are the operator's alone (owner's
+            decision 11, 2026-11-23). */}
       </div>
 
       {refunds.map((refund) => (

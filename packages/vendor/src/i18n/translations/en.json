@@ -4705,11 +4705,6 @@
     "inviteOtherMember": "This invite was issued to a different member.",
     "memberPhoneMismatch": "A member's phone must be the number you signed in with.",
     "priceLadderRises": "A larger quantity cannot cost more per unit than a smaller one.",
-    "refund": {
-      "overOrder": "The refund is more than what is left of this order's payment. Enter a smaller amount.",
-      "nothingLeft": "Nothing is left of this order's payment to refund.",
-      "changeOpen": "This order has a change in progress (a return, claim, exchange or edit). Complete or cancel it before refunding."
-    },
     "shipping": {
       "zoneNotFound": "This service zone was not found or does not belong to your location.",
       "ruleNotFound": "This rule was not found or does not belong to this shipping option.",

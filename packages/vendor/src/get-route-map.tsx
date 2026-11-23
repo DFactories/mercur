@@ -339,11 +339,6 @@ export function getRouteMap({
                               import("./pages/orders/[id]/returns/[return_id]/receive"),
                           },
                           {
-                            path: "refund",
-                            handle: { permissions: "payments:edit" },
-                            lazy: () => import("./pages/orders/[id]/refund"),
-                          },
-                          {
                             path: "edit",
                             handle: { permissions: "orders.edits:edit" },
                             lazy: () => import("./pages/orders/[id]/edit"),

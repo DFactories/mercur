@@ -50,11 +50,7 @@ import {
 } from "../../../../../hooks/api/orders"
 import { useReservationItems } from "../../../../../hooks/api/reservations"
 import { useReturns } from "../../../../../hooks/api/returns"
-import {
-  getLocaleAmount,
-  getStylizedAmount,
-  isAmountLessThenRoundingError,
-} from "@lib/money-amount-helpers"
+import { getLocaleAmount, getStylizedAmount } from "@lib/money-amount-helpers"
 import { getTotalCaptured } from "@lib/payment"
 import { getReservationsLimitCount } from "../../../../../lib/orders"
 import {
@@ -139,19 +135,8 @@ export const OrderSummarySection = ({
     }) ?? false
   }, [order.items, reservations, reservationList])
 
-  const unpaidPaymentCollection = order.payment_collections?.find(
-    (pc) => pc.status !== "captured" && pc.status !== "canceled"
-  )
-
-  const pendingDifference = order.summary?.pending_difference || 0
-  const isAmountSignificant = !isAmountLessThenRoundingError(
-    pendingDifference,
-    order.currency_code
-  )
-
-  const showRefund =
-    unpaidPaymentCollection && pendingDifference < 0 && isAmountSignificant
-
+  // No «refund the difference» button: refunds are the operator's alone
+  // (owner's decision 11, 2026-11-23).
   return (
     <Container className="divide-y p-0">
       <Header order={order} orderPreview={orderPreview} />
@@ -159,7 +144,7 @@ export const OrderSummarySection = ({
       <CostBreakdown order={order} />
       <Total order={order} />
 
-      {(showReturns || showRefund || showAllocateButton) && (
+      {(showReturns || showAllocateButton) && (
         <div className="bg-ui-bg-subtle flex items-center justify-end gap-x-2 rounded-b-xl px-4 py-4">
           {showReturns &&
             (receivableReturns.length === 1 ? (
@@ -219,21 +204,6 @@ export const OrderSummarySection = ({
               >
                 <Link to="allocate-items">
                   {t("orders.allocateItems.action")}
-                </Link>
-              </Button>
-            </PermissionAction>
-          )}
-
-          {showRefund && (
-            <PermissionAction permission="payments:edit">
-              <Button size="small" variant="secondary" asChild>
-                <Link to={`/orders/${order.id}/refund`}>
-                  {t("orders.payment.refundAmount", {
-                    amount: getStylizedAmount(
-                      pendingDifference * -1,
-                      order?.currency_code
-                    ),
-                  })}
                 </Link>
               </Button>
             </PermissionAction>

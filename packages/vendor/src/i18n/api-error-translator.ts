@@ -176,20 +176,6 @@ const PATTERNS: { test: RegExp; key: string }[] = [
     test: /A larger quantity cannot cost more per unit than a smaller one/i,
     key: "apiErrors.priceLadderRises",
   },
-  // refunds: a store checkout's payment is shared by the cart's orders, so a
-  // producer refunds at most what is left of their own order's payment
-  {
-    test: /^Cannot refund more than order \S+ was paid\b/i,
-    key: "apiErrors.refund.overOrder",
-  },
-  {
-    test: /^Order \S+ has no payment left to refund$/i,
-    key: "apiErrors.refund.nothingLeft",
-  },
-  {
-    test: /^Order \S+ has a change in progress\b/i,
-    key: "apiErrors.refund.changeOpen",
-  },
   // validation — zod/Medusa body validation, e.g.
   // "Invalid request body: amount: Number must be greater than 0"
   { test: /^Invalid request(?: body)?:?\s*(.+)$/i, key: "apiErrors.invalidField" },
