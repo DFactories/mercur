@@ -32,6 +32,8 @@ const VENDOR_EXEMPT = [
   /^\/vendor\/feature-flags$/,
   /^\/vendor\/members\/me$/,
   /^\/vendor\/members\/invites\/accept$/,
+  // Every seat uploads its own profile photo; the route takes images only.
+  /^\/vendor\/uploads$/,
 ]
 
 type RouteFile = { file: string; path: string; methods: string[] }

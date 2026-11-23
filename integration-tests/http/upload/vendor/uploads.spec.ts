@@ -1,5 +1,6 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
+import { SellerRole } from "@mercurjs/types"
 
 import { createSellerUser } from "../../../helpers/create-seller-user"
 
@@ -27,6 +28,8 @@ medusaIntegrationTestRunner({
     describe("Vendor - Uploads", () => {
       let appContainer: MedusaContainer
       let headers: { headers: Record<string, string> }
+      let seller: { id: string }
+      let member: { id: string }
 
       beforeAll(() => {
         appContainer = getContainer()
@@ -38,6 +41,8 @@ medusaIntegrationTestRunner({
           name: "Uploader",
         })
         headers = result.headers
+        seller = result.seller as { id: string }
+        member = result.member
       })
 
       const upload = (files: { name: string; type: string; content: string }[]) => {
@@ -91,6 +96,74 @@ medusaIntegrationTestRunner({
 
         expect(response.status).toEqual(200)
         expect(response.data.files).toHaveLength(2)
+      })
+
+      // The seats that hold neither `products:edit` nor `store:edit` still
+      // change their own profile photo through this route.
+      describe("for a seat that edits neither products nor the store", () => {
+        const seat = async (roleId: string) => {
+          const sellerModule: any = appContainer.resolve("seller")
+          const [sellerMember] = await sellerModule.listSellerMembers({
+            seller_id: seller.id,
+            member_id: member.id,
+          })
+          await sellerModule.updateSellerMembers({
+            id: sellerMember.id,
+            role_id: roleId,
+            is_owner: false,
+          })
+        }
+
+        it.each([
+          SellerRole.ORDER_MANAGEMENT,
+          SellerRole.ACCOUNTING,
+          SellerRole.SUPPORT,
+        ])("accepts an image from %s", async (roleId) => {
+          await seat(roleId)
+
+          const response = await upload([
+            { name: "me.png", type: "image/png", content: "png" },
+          ])
+
+          expect(response.status).toEqual(200)
+          expect(response.data.files).toHaveLength(1)
+        })
+
+        it("still refuses an svg and a pdf", async () => {
+          await seat(SellerRole.SUPPORT)
+
+          const svg = await upload([
+            { name: "me.svg", type: "image/svg+xml", content: "<svg/>" },
+          ])
+          const pdf = await upload([
+            { name: "licence.pdf", type: "application/pdf", content: "%PDF-1.4" },
+          ])
+
+          expect(svg.status).toEqual(400)
+          expect(pdf.status).toEqual(400)
+        })
+      })
+
+      it("refuses an actor that is not a member of the store", async () => {
+        const stranger = await createSellerUser(appContainer, {
+          email: "stranger@test.com",
+          name: "Another Store",
+        })
+        const { body, contentType } = multipart([
+          { name: "logo.png", type: "image/png", content: "png" },
+        ])
+
+        const response = await api
+          .post("/vendor/uploads", body, {
+            headers: {
+              ...stranger.headers.headers,
+              "x-seller-id": seller.id,
+              "content-type": contentType,
+            },
+          })
+          .catch((e: { response: unknown }) => e.response)
+
+        expect(response.status).toEqual(403)
       })
     })
   },

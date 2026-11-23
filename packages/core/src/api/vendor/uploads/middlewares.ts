@@ -1,4 +1,3 @@
-import { requireAnyPermission } from "../../utils"
 import multer from "multer"
 import { extname } from "path"
 
@@ -52,13 +51,10 @@ export const vendorUploadsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["POST"],
     matcher: "/vendor/uploads",
-    middlewares: [
-      // Product media and the store logo/banner both upload through here.
-      requireAnyPermission([
-        { key: "products", right: "edit" },
-        { key: "store", right: "edit" },
-      ]),
-      upload.array("files"),
-    ],
+    // No permission on purpose: every seat changes its own profile photo
+    // through here, so being a member of the store (`ensureSellerMiddleware`)
+    // is the whole rule. What a seat may attach the image to is decided by the
+    // route that saves it.
+    middlewares: [upload.array("files")],
   },
 ]
