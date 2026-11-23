@@ -6,6 +6,7 @@ import { defaultI18nOptions } from "../../../i18n/config";
 import { installApiErrorKeyTranslator } from "../../../i18n/api-error-keys";
 import { createLazyTranslationsBackend } from "../../../i18n/lazy-translations-backend";
 import translations from "../../../i18n/translations";
+import { installZodErrorMap } from "../../../i18n/zod-error-map";
 import customI18nResources from "virtual:mercur/i18n";
 import config from "virtual:mercur/config";
 
@@ -62,6 +63,7 @@ export const I18n = () => {
     });
 
   installApiErrorKeyTranslator();
+  installZodErrorMap();
 
   return null;
 };
