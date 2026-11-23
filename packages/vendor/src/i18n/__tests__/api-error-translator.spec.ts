@@ -371,3 +371,21 @@ describe("a suspended store's refused write", () => {
     expect(isPersian(fa.apiErrors.sellerSuspended)).toBe(true)
   })
 })
+
+/**
+ * A producer's refund of a store checkout is capped at their own order's
+ * share of the payment the cart's orders share. Unmapped, both refusals fell
+ * to the bare 400 text.
+ */
+describe("a refund beyond the order's own payment", () => {
+  it.each([
+    [
+      "Cannot refund more than order order_01 was paid: 500000 is left to refund",
+      "overOrder",
+    ],
+    ["Order order_01 has no payment left to refund", "nothingLeft"],
+  ] as const)("says why for «%s»", (message, key) => {
+    expect(localizeApiMessage(message, 400)).toBe(fa.apiErrors.refund[key])
+    expect(isPersian(fa.apiErrors.refund[key])).toBe(true)
+  })
+})

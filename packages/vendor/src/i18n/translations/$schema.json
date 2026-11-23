@@ -14122,6 +14122,18 @@
         "priceLadderRises": {
           "type": "string"
         },
+        "refund": {
+          "type": "object",
+          "properties": {
+            "overOrder": {
+              "type": "string"
+            },
+            "nothingLeft": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
         "shipping": {
           "type": "object",
           "properties": {
