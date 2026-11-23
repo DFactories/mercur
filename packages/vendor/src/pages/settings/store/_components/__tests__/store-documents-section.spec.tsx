@@ -1,4 +1,6 @@
+import fs from "fs"
 import i18n from "i18next"
+import path from "path"
 import { renderToStaticMarkup } from "react-dom/server"
 import { initReactI18next } from "react-i18next"
 import { beforeAll, describe, expect, it, vi } from "vitest"
@@ -10,9 +12,14 @@ const documents = vi.hoisted(() => ({ useStoreDocuments: vi.fn() }))
 vi.mock("@hooks/api", () => documents)
 // Vite's virtual module, which dashboard-shared reads and only a panel build has.
 vi.mock("virtual:mercur/config", () => ({ default: {} }))
-// The menu links into the router; the section is rendered on its own here.
+// The menu links into the router; the section is rendered on its own here,
+// and the stand-in shows what its action asks.
 vi.mock("@components/common/action-menu", () => ({
-  ActionMenu: () => <span>action-menu</span>,
+  ActionMenu: ({
+    groups,
+  }: {
+    groups: { actions: { permission?: string }[] }[]
+  }) => <span>{`action-menu asks ${groups[0].actions[0].permission}`}</span>,
 }))
 
 import { StoreDocumentsSection } from "../store-documents-section"
@@ -38,7 +45,7 @@ const render = () =>
  * to ask, shown as a fact about the store.
  */
 describe("StoreDocumentsSection", () => {
-  it("tells a refused seat it has no access, and offers no upload", () => {
+  it("tells a refused seat it has no access", () => {
     documents.useStoreDocuments.mockReturnValue({
       store_documents: undefined,
       // What `fetchQuery` throws: a plain Error carrying the status.
@@ -51,7 +58,6 @@ describe("StoreDocumentsSection", () => {
     expect(html).toContain('data-testid="section-no-access"')
     expect(html).toContain(fa.permissions.noAccess)
     expect(html).not.toContain(fa.store.documents.notProvided)
-    expect(html).not.toContain("action-menu")
   })
 
   it("still says «ثبت نشده» to a seat that was allowed to ask", () => {
@@ -64,6 +70,24 @@ describe("StoreDocumentsSection", () => {
 
     expect(html).toContain(fa.store.documents.notProvided)
     expect(html).not.toContain(fa.permissions.noAccess)
-    expect(html).toContain("action-menu")
+  })
+
+  // The host asks `store:edit` on every verb of the route. Like every other
+  // store setting, the action and its form route declare it, so a seat without
+  // it gets a disabled action and the access-denied page, before any request.
+  it("asks store:edit for the upload, on the action and on its route", () => {
+    documents.useStoreDocuments.mockReturnValue({
+      store_documents: {},
+      error: null,
+    })
+    const routeMap = fs.readFileSync(
+      path.resolve(__dirname, "../../../../../get-route-map.tsx"),
+      "utf-8"
+    )
+
+    expect(render()).toContain("action-menu asks store:edit")
+    expect(routeMap).toMatch(
+      /path: "documents",\s*handle: \{ permissions: "store:edit" \}/
+    )
   })
 })

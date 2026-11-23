@@ -62,23 +62,22 @@ export const StoreDocumentsSection = ({
     <Container className="divide-y p-0">
       <div className="flex items-center justify-between px-6 py-4">
         <Heading level="h2">{t("store.documents.header")}</Heading>
-        {!refused && (
-          <ActionMenu
-            groups={[
-              {
-                actions: [
-                  {
-                    label: hasAny
-                      ? t("actions.edit")
-                      : t("store.documents.upload"),
-                    icon: <PencilSquare />,
-                    to: "documents",
-                  },
-                ],
-              },
-            ]}
-          />
-        )}
+        <ActionMenu
+          groups={[
+            {
+              actions: [
+                {
+                  permission: "store:edit",
+                  label: hasAny
+                    ? t("actions.edit")
+                    : t("store.documents.upload"),
+                  icon: <PencilSquare />,
+                  to: "documents",
+                },
+              ],
+            },
+          ]}
+        />
       </div>
       {refused ? (
         <SectionNoAccess />

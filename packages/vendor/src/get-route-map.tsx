@@ -1368,6 +1368,7 @@ export function getRouteMap({
                       },
                       {
                         path: "documents",
+                        handle: { permissions: "store:edit" },
                         lazy: () =>
                           import("./pages/settings/store/documents"),
                       },
