@@ -11,6 +11,12 @@ module.exports = {
     // test and the suite silently exercises unpatched code.
     "node_modules[\\\\/].*(core-flows[\\\\/]dist[\\\\/](cart|order|payment)|order[\\\\/]dist[\\\\/]utils)[\\\\/].*\\.js$":
       "@mercurjs/core/patches/jest-transformer",
+    // ESM-only, require()d by @graphql-codegen's CJS build when the index
+    // engine writes its types at boot.
+    "node_modules[\\\\/]auto-bind[\\\\/].*\\.js$": path.join(
+      __dirname,
+      "esm-interop-transformer.js"
+    ),
     "^.+\\.[jt]s$": [
       // Resolved here, not by name: the `unit` run is rooted at the repo, and
       // bun's isolated linker keeps @swc/jest out of the root node_modules.
@@ -25,10 +31,11 @@ module.exports = {
   },
   testEnvironment: "node",
   // Everything in node_modules is left untransformed except the core-flows cart,
-  // order and payment files the patches target, and the ESM-only htmlparser2
-  // chain that sanitize-html require()s (Jest can't load ESM through require).
+  // order and payment files the patches target, the ESM-only htmlparser2
+  // chain that sanitize-html require()s (Jest can't load ESM through require),
+  // and auto-bind (above).
   transformIgnorePatterns: [
-    "/node_modules/(?!.*(core-flows[\\\\/]dist[\\\\/](cart|order|payment)|order[\\\\/]dist[\\\\/]utils)[\\\\/]|(?:.*[\\\\/])?(htmlparser2|domhandler|domutils|domelementtype|dom-serializer|entities)[\\\\/]dist[\\\\/])",
+    "/node_modules/(?!.*(core-flows[\\\\/]dist[\\\\/](cart|order|payment)|order[\\\\/]dist[\\\\/]utils)[\\\\/]|(?:.*[\\\\/])?(htmlparser2|domhandler|domutils|domelementtype|dom-serializer|entities)[\\\\/]dist[\\\\/]|(?:.*[\\\\/])?auto-bind[\\\\/])",
   ],
   moduleFileExtensions: ["js", "ts", "json"],
   modulePathIgnorePatterns: ["dist/"],
