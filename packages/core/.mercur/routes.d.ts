@@ -825,7 +825,6 @@ export type Routes = {
         payments: typeof import("../src/api/vendor/payments/route") & {
             $id: typeof import("../src/api/vendor/payments/[id]/route") & {
                 capture: typeof import("../src/api/vendor/payments/[id]/capture/route");
-                refund: typeof import("../src/api/vendor/payments/[id]/refund/route");
             };
             paymentProviders: typeof import("../src/api/vendor/payments/payment-providers/route");
         };

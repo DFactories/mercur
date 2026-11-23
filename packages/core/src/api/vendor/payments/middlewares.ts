@@ -13,7 +13,6 @@ import {
 } from "./query-config"
 import {
   VendorCreatePaymentCapture,
-  VendorCreatePaymentRefund,
   VendorGetPaymentParams,
   VendorGetPaymentProvidersParams,
   VendorGetPaymentsParams,
@@ -74,16 +73,6 @@ export const vendorPaymentsMiddlewares: MiddlewareRoute[] = [
       ),
     ],
   },
-  {
-    method: ["POST"],
-    matcher: "/vendor/payments/:id/refund",
-    middlewares: [
-      requirePermission("payments", "edit"),
-      validateAndTransformBody(VendorCreatePaymentRefund),
-      validateAndTransformQuery(
-        VendorGetPaymentParams,
-        vendorPaymentQueryConfig.retrieve
-      ),
-    ],
-  },
+  // No refund route: refunds are the operator's alone (owner's decision 11,
+  // 2026-11-23), made from the admin after a cancel or a dispute decision.
 ]

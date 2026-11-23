@@ -216,11 +216,11 @@ medusaIntegrationTestRunner({
             .flatMap((pc: any) => pc.payments)
             .find((p: any) => p.provider_id === "pp_external_external")
 
-          const sellerHeaders = order.seller?.id === seedB.sellerId ? seedB.headers : seedA.headers
+          // Refunds are the operator's alone (owner's decision 11, 2026-11-23).
           const refund = await api.post(
-            `/vendor/payments/${payment.id}/refund`,
-            { amount: 200, note: "Missing part" },
-            sellerHeaders
+            `/admin/payments/${payment.id}/refund`,
+            { amount: 200, note: "Missing part", order_id: order.id },
+            adminHeaders
           )
           expect(refund.status).toEqual(200)
 

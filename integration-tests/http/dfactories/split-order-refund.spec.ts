@@ -185,29 +185,47 @@ medusaIntegrationTestRunner({
                     .post(`/admin/payments/${paymentId}/refund`, body, headers)
                     .catch((e: any) => e.response)
 
-            const vendorRefund = (
-                paymentId: string,
-                body: Record<string, unknown>,
-                seller: any
-            ) =>
-                api
-                    .post(`/vendor/payments/${paymentId}/refund`, body, seller.headers)
+            // Refunds are the operator's alone (owner's decision 11, 2026-11-23):
+            // no seat of a store, its owner included, has a refund route.
+            it("gives a store no refund of its own order, not even its owner", async () => {
+                const { paymentId, orderOf } = await checkout([sellerA.offer.id])
+
+                const refused = await api
+                    .post(
+                        `/vendor/payments/${paymentId}/refund`,
+                        { amount: 1000 },
+                        sellerA.headers
+                    )
                     .catch((e: any) => e.response)
 
-            it("lets a seller refund their order of a one-seller cart, booked once on it", async () => {
+                expect(refused.status).toEqual(404)
+                expect(refundsOf(await getOrder(orderOf(sellerA)))).toEqual([])
+                expect((await cartPayment(orderOf(sellerA))).refunds).toEqual([])
+            })
+
+            it("refunds the order of a one-seller cart, booked once on it", async () => {
                 const { paymentId, orderOf } = await checkout([sellerA.offer.id])
                 const orderA = orderOf(sellerA)
 
-                expect((await vendorRefund(paymentId, { amount: 1000 }, sellerA)).status).toEqual(200)
+                expect(
+                    (await refund(paymentId, { amount: 1000, order_id: orderA }, adminHeaders))
+                        .status
+                ).toEqual(200)
                 // No amount: what the order was paid and has not been refunded.
-                expect((await vendorRefund(paymentId, {}, sellerA)).status).toEqual(200)
+                expect(
+                    (await refund(paymentId, { order_id: orderA }, adminHeaders)).status
+                ).toEqual(200)
 
                 const a = await getOrder(orderA)
                 expect(refundsOf(a)).toEqual([-1000, -2000])
                 expect(Number(a.summary.refunded_total)).toEqual(SELLER_A_TOTAL)
                 expect(Number(a.summary.pending_difference)).toEqual(0)
 
-                const again = await vendorRefund(paymentId, { amount: 1 }, sellerA)
+                const again = await refund(
+                    paymentId,
+                    { amount: 1, order_id: orderA },
+                    adminHeaders
+                )
                 expect(again.status).toEqual(400)
                 expect(again.data.message).toEqual(
                     `Order ${orderA} has no payment left to refund`
@@ -236,22 +254,27 @@ medusaIntegrationTestRunner({
                 const orderB = orderOf(sellerB)
 
                 // The payment holds both orders' money; A's refund is A's share.
-                const tooMuch = await vendorRefund(
+                const tooMuch = await refund(
                     paymentId,
-                    { amount: SELLER_A_TOTAL + 1 },
-                    sellerA
+                    { amount: SELLER_A_TOTAL + 1, order_id: orderA },
+                    adminHeaders
                 )
                 expect(tooMuch.status).toEqual(400)
                 expect(tooMuch.data.message).toEqual(
                     `Cannot refund more than order ${orderA} was paid: ${SELLER_A_TOTAL} is left to refund`
                 )
 
-                expect((await vendorRefund(paymentId, {}, sellerA)).status).toEqual(200)
+                expect(
+                    (await refund(paymentId, { order_id: orderA }, adminHeaders)).status
+                ).toEqual(200)
                 expect(
                     (await refund(paymentId, { amount: 1500, order_id: orderB }, adminHeaders))
                         .status
                 ).toEqual(200)
-                expect((await vendorRefund(paymentId, { amount: 500 }, sellerB)).status).toEqual(200)
+                expect(
+                    (await refund(paymentId, { amount: 500, order_id: orderB }, adminHeaders))
+                        .status
+                ).toEqual(200)
 
                 expect(refundsOf(await getOrder(orderA))).toEqual([-SELLER_A_TOTAL])
                 expect(refundsOf(await getOrder(orderB))).toEqual([-1500, -500])
@@ -298,7 +321,9 @@ medusaIntegrationTestRunner({
                 expect(
                     (await api.post(`/vendor/orders/${a1}/cancel`, {}, sellerA.headers)).status
                 ).toEqual(200)
-                expect((await vendorRefund(one.paymentId, {}, sellerA)).status).toEqual(200)
+                expect(
+                    (await refund(one.paymentId, { order_id: a1 }, adminHeaders)).status
+                ).toEqual(200)
                 expect(refundsOf(await getOrder(a1))).toEqual([-SELLER_A_TOTAL])
                 expect(
                     (await cartPayment(a1)).refunds.map((r: any) => Number(r.amount))
@@ -339,15 +364,15 @@ medusaIntegrationTestRunner({
                         .status
                 ).toEqual(200)
 
-                for (const response of [
-                    await refund(paymentId, { amount: 500, order_id: orderA }, adminHeaders),
-                    await vendorRefund(paymentId, { amount: 500 }, sellerA),
-                ]) {
-                    expect(response.status).toEqual(400)
-                    expect(response.data.message).toEqual(
-                        `Order ${orderA} has a change in progress: confirm or cancel it before refunding`
-                    )
-                }
+                const response = await refund(
+                    paymentId,
+                    { amount: 500, order_id: orderA },
+                    adminHeaders
+                )
+                expect(response.status).toEqual(400)
+                expect(response.data.message).toEqual(
+                    `Order ${orderA} has a change in progress: confirm or cancel it before refunding`
+                )
                 expect((await cartPayment(orderA)).refunds).toEqual([])
             })
         })

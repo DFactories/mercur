@@ -44,14 +44,3 @@ export const VendorCreatePaymentCapture = z
     amount: z.number().optional(),
   })
   .strict()
-
-export type VendorCreatePaymentRefundType = z.infer<
-  typeof VendorCreatePaymentRefund
->
-export const VendorCreatePaymentRefund = z
-  .object({
-    amount: z.number().optional(),
-    refund_reason_id: z.string().optional(),
-    note: z.string().optional(),
-  })
-  .strict()

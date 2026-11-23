@@ -427,28 +427,26 @@ medusaIntegrationTestRunner({
                     expect((await orderPayment(orderA)).refunds).toHaveLength(0)
                 })
 
-                it("lets a seller refund only their own order's payment", async () => {
+                // Refunds are the operator's alone (owner's decision 11,
+                // 2026-11-23): a seller has no refund route, for its own order
+                // either.
+                it("gives a seller no refund, of its own order's payment either", async () => {
                     const { orderA, orderB } = await checkoutBothSellers()
                     await captureEverything(orderA, orderB)
 
-                    const own = await api.post(
-                        `/vendor/payments/${(await orderPayment(orderA)).id}/refund`,
-                        { amount: 500 },
-                        sellerA.headers
-                    )
-                    expect(own.status).toEqual(200)
-                    expect(
-                        transactionsOf(await getOrder(orderA), "refund")
-                    ).toEqual([-500])
-
-                    const foreign = await api
-                        .post(
-                            `/vendor/payments/${(await orderPayment(orderB)).id}/refund`,
-                            { amount: 500 },
-                            sellerA.headers
-                        )
-                        .catch((e) => e.response)
-                    expect(foreign.status).toEqual(404)
+                    for (const order of [orderA, orderB]) {
+                        const refused = await api
+                            .post(
+                                `/vendor/payments/${(await orderPayment(order)).id}/refund`,
+                                { amount: 500 },
+                                sellerA.headers
+                            )
+                            .catch((e) => e.response)
+                        expect(refused.status).toEqual(404)
+                        expect(
+                            transactionsOf(await getOrder(order), "refund")
+                        ).toEqual([])
+                    }
                 })
             })
 
