@@ -5,13 +5,16 @@ import { useParams } from "react-router-dom";
 import { RouteDrawer } from "../../../components/modals";
 import { useProduct } from "../../../hooks/api/products";
 import { ProductShippingProfileForm } from "./components/product-organization-form";
-import { PRODUCT_DETAIL_QUERY } from "../constants";
 
 export const ProductShippingProfile = () => {
   const { id } = useParams();
   const { t } = useTranslation();
 
-  const { product, isLoading, isError, error } = useProduct(id!, PRODUCT_DETAIL_QUERY);
+  // The picker starts on the product's profile; read without it, an untouched
+  // save would send null and take the product off its profile.
+  const { product, isLoading, isError, error } = useProduct(id!, {
+    fields: "*shipping_profile",
+  });
 
   if (isError) {
     throw error;
