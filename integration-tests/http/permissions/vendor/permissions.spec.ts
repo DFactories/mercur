@@ -140,27 +140,23 @@ medusaIntegrationTestRunner({
         expect(members.status).toEqual(200)
       })
 
-      it("accepts uploads for the store profile as well as for products", async () => {
-        useResolver({ orders: "view" })
-
-        const denied = await api
-          .post("/vendor/uploads", {}, headers)
-          .catch((error) => error.response)
-
-        expect(denied.status).toEqual(403)
-        expect(denied.data.code).toEqual("MISSING_PERMISSION")
-
+      // Owner's decision for this fork: every seat uploads its own profile
+      // photo here, so a seat that edits neither products nor the store is not
+      // refused either. The empty body gets past every guard to the handler.
+      it("accepts uploads from a seat whatever it may edit", async () => {
         for (const permissions of [
+          { orders: "view" },
           { store: "edit" },
           { products: "edit" },
         ] as PermissionMap[]) {
           useResolver(permissions)
 
-          const allowed = await api
+          const response = await api
             .post("/vendor/uploads", {}, headers)
             .catch((error) => error.response)
 
-          expect(allowed.status).not.toEqual(403)
+          expect(response.status).toEqual(400)
+          expect(response.data.message).toEqual("No files were uploaded")
         }
       })
     })
