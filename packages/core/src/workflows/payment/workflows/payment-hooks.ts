@@ -46,7 +46,9 @@ export const capturePaymentWorkflow =
 
 export const refundPaymentWorkflow =
   medusaRefundPaymentWorkflow as unknown as ReturnWorkflow<
-    RefundPaymentWorkflowInput,
+    // The same patch lets a payment whose collection no order links (a cart's)
+    // name the order it refunds; see refundOrderPaymentWorkflow.
+    RefundPaymentWorkflowInput & { order_id?: string },
     PaymentDTO,
     RefundPaymentWorkflowHooks
   >

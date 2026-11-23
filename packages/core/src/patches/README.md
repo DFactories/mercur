@@ -172,7 +172,15 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   `createOrderWorkflow` and `cancelOrderWorkflow`. A ledger that must record
   every capture and refund inside the movement's own transaction, with
   compensation, needs them; the event fires after commit. The refund hook carries
-  `is_replay`: a replay moved no funds.
+  `is_replay`: a replay moved no funds. The same patch lets `refundPaymentWorkflow`
+  take an `order_id` for a payment whose collection is not linked to an order (a
+  cart's, shared by its orders while `split_order_payments` is off): upstream finds
+  the order through that link only and refuses everything else, and an unresolved
+  id would have queried orders unfiltered. Such a refund's order transaction is the
+  caller's to book (`refundOrderPaymentWorkflow`), as `capturePaymentWorkflow`
+  leaves an unlinked capture's. It lives in this patch because the loader keeps one
+  patched source per file: a second patch on `refund-payment.js` would drop the
+  first.
 
 - **`@medusajs+core-flows@2.21.2-seller-promotion-scope.patch`** — scopes
   `prepareAdjustmentsFromPromotionActionsStep` to the promotion's seller. The

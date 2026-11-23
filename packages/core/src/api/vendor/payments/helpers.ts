@@ -101,4 +101,10 @@ export const validateSellerPayment = async (
       `Payment with id: ${paymentId} is shared with other sellers' orders and can only be captured by the marketplace operator`
     )
   }
+
+  // The seller's orders the payment pays: one per cart, as a cart is split
+  // into an order per seller.
+  return orderSellers
+    .filter((link) => (link as { seller_id?: string }).seller_id === sellerId)
+    .map((link) => (link as { order_id: string }).order_id)
 }

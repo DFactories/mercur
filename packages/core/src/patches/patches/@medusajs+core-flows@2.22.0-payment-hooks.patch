@@ -40,10 +40,22 @@ index 404cfaf..e069e4d 100644
  //# sourceMappingURL=capture-payment.js.map
 \ No newline at end of file
 diff --git a/dist/payment/workflows/refund-payment.d.ts b/dist/payment/workflows/refund-payment.d.ts
-index 0767e6a..7ca010f 100644
+index 0767e6a..eefc5ca 100644
 --- a/dist/payment/workflows/refund-payment.d.ts
 +++ b/dist/payment/workflows/refund-payment.d.ts
-@@ -77,5 +77,18 @@ export declare const refundPaymentWorkflowId = "refund-payment-workflow";
+@@ -29,6 +29,11 @@ export type RefundPaymentWorkflowInput = {
+      * even when the response of the original request was lost.
+      */
+     idempotency_key?: string;
++    /**
++     * The order the refund is for, when the payment's collection is not linked
++     * to one (a marketplace cart's). The caller books its order transaction.
++     */
++    order_id?: string;
+ };
+ /**
+  * This step validates that the refund amount does not exceed the captured amount for a payment.
+@@ -77,5 +82,18 @@ export declare const refundPaymentWorkflowId = "refund-payment-workflow";
   *
   * Refund a payment.
   */
@@ -65,10 +77,51 @@ index 0767e6a..7ca010f 100644
  //# sourceMappingURL=refund-payment.d.ts.map
 \ No newline at end of file
 diff --git a/dist/payment/workflows/refund-payment.js b/dist/payment/workflows/refund-payment.js
-index a1b667a..de51ee2 100644
+index a1b667a..bec5bd1 100644
 --- a/dist/payment/workflows/refund-payment.js
 +++ b/dist/payment/workflows/refund-payment.js
-@@ -190,6 +190,20 @@ exports.refundPaymentWorkflow = (0, workflows_sdk_1.createWorkflow)(exports.refu
+@@ -33,6 +33,20 @@ exports.validateRefundPaymentExceedsCapturedAmountStep = (0, workflows_sdk_1.cre
+         throw new utils_1.MedusaError(utils_1.MedusaError.Types.INVALID_DATA, `You are not allowed to refund more than the captured amount`);
+     }
+ });
++// MERCUR: the order a refund is for. A payment linked to an order refunds that
++// order; any other payment refunds only the order its caller names. Never an
++// unfiltered order query, which would answer with an unrelated order.
++const resolveRefundOrderIdStep = (0, workflows_sdk_1.createStep)("mercur-resolve-refund-order-id", async function ({ input, orderPaymentCollection, }) {
++    const linkedOrderId = orderPaymentCollection?.order?.id;
++    if (linkedOrderId && input.order_id && input.order_id !== linkedOrderId) {
++        throw new utils_1.MedusaError(utils_1.MedusaError.Types.INVALID_DATA, `Payment ${input.payment_id} does not pay order ${input.order_id}`);
++    }
++    const orderId = linkedOrderId ?? input.order_id;
++    if (!orderId) {
++        throw new utils_1.MedusaError(utils_1.MedusaError.Types.NOT_FOUND, `Payment ${input.payment_id} is not linked to an order: name the order the refund is for`);
++    }
++    return new workflows_sdk_1.StepResponse(orderId);
++});
+ exports.refundPaymentWorkflowId = "refund-payment-workflow";
+ /**
+  * This workflow refunds a payment. It's used by the
+@@ -91,12 +105,17 @@ exports.refundPaymentWorkflow = (0, workflows_sdk_1.createWorkflow)(exports.refu
+         fields: ["order.id"],
+         variables: { payment_collection_id: payment.payment_collection_id },
+         list: false,
+-        throw_if_key_not_found: true,
++        throw_if_key_not_found: false,
+     }).config({ name: "order-payment-collection" });
++    // MERCUR: a marketplace cart's payment collection pays every order of the
++    // cart and is linked to the cart, not to an order, so the caller names the
++    // order (`order_id`). Such a refund is booked on the order by the caller, as
++    // capturePaymentWorkflow leaves an unlinked capture's order transaction.
++    const orderId = resolveRefundOrderIdStep({ input, orderPaymentCollection });
+     const order = (0, common_1.useRemoteQueryStep)({
+         entry_point: "order",
+         fields: ["id", "summary", "total", "currency_code", "region_id"],
+-        variables: { id: orderPaymentCollection.order.id },
++        variables: { id: orderId },
+         throw_if_key_not_found: true,
+         list: false,
+     }).config({ name: "order" });
+@@ -190,6 +209,20 @@ exports.refundPaymentWorkflow = (0, workflows_sdk_1.createWorkflow)(exports.refu
              data: { id: payment.id },
          });
      });

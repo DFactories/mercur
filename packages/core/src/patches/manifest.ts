@@ -37,7 +37,10 @@ export const PATCHES: PatchEntry[] = [
       "capturePaymentWorkflow and refundPaymentWorkflow end in an event and expose no " +
       "hook, unlike createOrderWorkflow and cancelOrderWorkflow. A ledger that must " +
       "record every capture and refund inside the movement's own transaction, with " +
-      "compensation, needs paymentCaptured and paymentRefunded.",
+      "compensation, needs paymentCaptured and paymentRefunded. refundPaymentWorkflow " +
+      "also finds its order only through the order↔payment_collection link, which a " +
+      "cart's shared collection never has: without order_id no order of a split cart " +
+      "can be refunded.",
   },
   {
     file: "@medusajs+core-flows@2.21.2-seller-promotion-scope.patch",

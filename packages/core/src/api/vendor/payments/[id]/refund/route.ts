@@ -1,10 +1,10 @@
-import { refundPaymentWorkflow } from "@medusajs/core-flows"
 import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
 import { HttpTypes } from "@mercurjs/types"
 
+import { refundOrderPaymentWorkflow } from "../../../../../workflows/payment"
 import { refetchPayment, validateSellerPayment } from "../../helpers"
 import { VendorCreatePaymentRefundType } from "../../validators"
 
@@ -15,10 +15,13 @@ export const POST = async (
   const sellerId = req.seller_context!.seller_id
   const { id } = req.params
 
-  await validateSellerPayment(req.scope, sellerId, id)
+  // A cart's payment can pay other sellers' orders too: only the seller's own
+  // order is refunded, up to what that order was paid.
+  const [orderId] = await validateSellerPayment(req.scope, sellerId, id)
 
-  await refundPaymentWorkflow(req.scope).run({
+  await refundOrderPaymentWorkflow(req.scope).run({
     input: {
+      order_id: orderId,
       payment_id: id,
       created_by: sellerId,
       ...req.validatedBody,

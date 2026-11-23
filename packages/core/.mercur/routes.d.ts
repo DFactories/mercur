@@ -230,7 +230,7 @@ export type Routes = {
         payments: typeof import("@medusajs/medusa/api/admin/payments/route") & {
             $id: typeof import("@medusajs/medusa/api/admin/payments/[id]/route") & {
                 capture: typeof import("@medusajs/medusa/api/admin/payments/[id]/capture/route");
-                refund: typeof import("@medusajs/medusa/api/admin/payments/[id]/refund/route");
+                refund: typeof import("../src/api/admin/payments/[id]/refund/route");
             };
             paymentProviders: typeof import("@medusajs/medusa/api/admin/payments/payment-providers/route");
         };
