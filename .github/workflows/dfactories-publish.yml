@@ -118,21 +118,20 @@ jobs:
         if: steps.node-modules-cache.outputs.cache-hit != 'true'
         run: bun install --frozen-lockfile
 
-      # `packages/core`'s build shells out to `bunx @mercurjs/cli codegen`, which
-      # resolves the CLI and ~1800 transitive deps from npmjs on EVERY run. A
-      # shared runner IP hits npm's anonymous rate limit and the build dies on
-      # `429 GET @medusajs/js-sdk` before a single test has run — twice in a row
-      # on this branch, once even with no other workflow racing it. Retrying is
-      # the honest fix here: the failure is upstream infrastructure, and a gate
-      # that goes red for a reason unrelated to the code is a gate people learn
-      # to ignore.
+      # Retried because core's build used to run `bunx @mercurjs/cli codegen`,
+      # which pulled the CLI and ~1800 dependencies from npmjs on every run and
+      # died on npm's 429 from shared runner IPs. Core runs the workspace CLI
+      # since adb41b558, and its codegen reads the routes manifest the CLI ships
+      # instead of downloading upstream's since 7490e2cab, so no step of the
+      # build is known to need the network any more. The loop stays until this
+      # branch's runs show it never fires.
       - name: Build
         run: |
           for attempt in 1 2 3; do
             if bun run build; then
               exit 0
             fi
-            echo "::warning::build attempt $attempt failed (likely an npm 429); retrying"
+            echo "::warning::build attempt $attempt failed; retrying"
             sleep $((attempt * 30))
           done
           echo "::error::build failed three times"
@@ -156,12 +155,8 @@ jobs:
 
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
-          # 22, not 20: core's build shells out to `bunx @mercurjs/cli codegen`,
-          # which resolves @latest on a runner, and its execa now needs
-          # `Set.prototype.union` — Node 22+. Lint has never pinned Node, so it
-          # kept passing on the runner default while this workflow broke the day
-          # that dependency moved. 24 since the regression job needs it: what is
-          # published is built on the Node it was tested on.
+          # The regression job's Node (see there): what is published is built
+          # on the Node it was tested on.
           node-version: "24"
           package-manager-cache: false
 
@@ -180,20 +175,15 @@ jobs:
       # Publishing is irreversible on the registry (a version number cannot be
       # reused), so the panel unit tests and the generated i18n schema are
       # checked here too rather than relying on the Lint workflow racing this one.
-      # Both this step and the Build below run turbo, which builds packages/core,
-      # whose build script shells out to `bunx @mercurjs/cli codegen` and pulls
-      # roughly 1800 transitive dependencies from npmjs every single time. A
-      # shared runner IP gets `429` on @medusajs/* and the job dies before it has
-      # tested or published anything — it has now happened on three consecutive
-      # runs. Retrying is the containable fix; the real one is upstream, in a
-      # build script that should not hit the network at all.
+      # This step and the Build below build packages/core through turbo, and are
+      # retried for the reason given at the regression job's Build.
       - name: Run unit tests
         run: |
           for attempt in 1 2 3; do
             if bun run test:unit; then
               exit 0
             fi
-            echo "::warning::unit tests attempt $attempt failed (likely an npm 429); retrying"
+            echo "::warning::unit tests attempt $attempt failed; retrying"
             sleep $((attempt * 30))
           done
           echo "::error::unit tests failed three times"
@@ -208,7 +198,7 @@ jobs:
             if bun run build; then
               exit 0
             fi
-            echo "::warning::build attempt $attempt failed (likely an npm 429); retrying"
+            echo "::warning::build attempt $attempt failed; retrying"
             sleep $((attempt * 30))
           done
           echo "::error::build failed three times"
