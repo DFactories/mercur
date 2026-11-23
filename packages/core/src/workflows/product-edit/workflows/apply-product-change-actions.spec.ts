@@ -9,7 +9,9 @@ import { afterEach, describe, expect, it, vi } from "vitest"
 describe("applyProductChangeActionsWorkflow composition", () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it("names every when() that returns a value", async () => {
+  // The import compiles the workflow's module graph against the test's own
+  // clock, which runs past vitest's 5 s on a loaded machine.
+  it("names every when() that returns a value", { timeout: 30_000 }, async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
 
     await import("./apply-product-change-actions")

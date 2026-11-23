@@ -9,7 +9,9 @@ vi.mock("virtual:mercur/config", () => ({ default: {} }))
 
 // Zod 4 dropped `required_error` and `invalid_type_error`: the form's own
 // message was ignored and an empty first day read zod's default instead.
-test("an empty first day reads the form's own message", async () => {
+// The import inside compiles the form's module graph against the test's own
+// clock: about a second on an idle machine, over vitest's 5 s under load.
+test("an empty first day reads the form's own message", { timeout: 30_000 }, async () => {
   await i18n.init({ lng: "fa", resources: { fa: { translation: fa } } })
   // The schema reads its message from i18n when the module loads.
   const { StoreClosureSchema } = await import("../store-closure-form")
