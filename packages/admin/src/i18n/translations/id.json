@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "Tampilan dibuat",
-      "createFailed": "Gagal membuat tampilan",
-      "updateActiveFailed": "Gagal memperbarui tampilan aktif",
-      "updated": "Tampilan diperbarui",
-      "updateFailed": "Gagal memperbarui tampilan",
-      "deleted": "Tampilan berhasil dihapus",
-      "deleteFailed": "Gagal menghapus tampilan"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "Nama Aturan",
-      "attribute": "Atribut",
-      "fee": "Biaya"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "Terjadi kesalahan yang tidak diketahui",
@@ -2833,12 +2815,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "Tanggal mulai penutupan wajib diisi",
-        "closedFromInPast": "Tanggal mulai penutupan tidak boleh di masa lalu"
-      }
-    },
     "domain": "Toko",
     "manageYourStoresDetails": "Kelola detail toko Anda",
     "editStore": "Edit toko",
@@ -2949,6 +2925,10 @@
         "closedFrom": "Tutup mulai",
         "closedTo": "Tutup hingga",
         "closedToHint": "Jika kosong, toko akan tetap tutup tanpa batas waktu."
+      },
+      "validation": {
+        "closedFromRequired": "Tanggal mulai penutupan wajib diisi",
+        "closedFromInPast": "Tanggal mulai penutupan tidak boleh di masa lalu"
       }
     }
   },
@@ -3828,6 +3808,15 @@
         "confirmText": "Perbarui",
         "cancelText": "Batal"
       }
+    },
+    "toasts": {
+      "created": "Tampilan dibuat",
+      "createFailed": "Gagal membuat tampilan",
+      "updateActiveFailed": "Gagal memperbarui tampilan aktif",
+      "updated": "Tampilan diperbarui",
+      "updateFailed": "Gagal memperbarui tampilan",
+      "deleted": "Tampilan berhasil dihapus",
+      "deleteFailed": "Gagal menghapus tampilan"
     }
   },
   "requests": {
@@ -4098,6 +4087,11 @@
       "storesRequired": "Silakan pilih setidaknya satu toko",
       "productTypesRequired": "Silakan pilih setidaknya satu jenis produk",
       "categoriesRequired": "Silakan pilih setidaknya satu kategori"
+    },
+    "rulesTable": {
+      "name": "Nama Aturan",
+      "attribute": "Atribut",
+      "fee": "Biaya"
     }
   },
   "commissionRates": {

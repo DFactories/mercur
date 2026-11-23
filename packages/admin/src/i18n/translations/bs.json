@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "Prikaz je kreiran",
-      "createFailed": "Kreiranje prikaza nije uspjelo",
-      "updateActiveFailed": "Ažuriranje aktivnog prikaza nije uspjelo",
-      "updated": "Prikaz je ažuriran",
-      "updateFailed": "Ažuriranje prikaza nije uspjelo",
-      "deleted": "Prikaz je uspješno obrisan",
-      "deleteFailed": "Brisanje prikaza nije uspjelo"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "Naziv pravila",
-      "attribute": "Atribut",
-      "fee": "Provizija"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "Došlo je do nepoznate greške",
@@ -2835,12 +2817,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "Datum početka zatvaranja je obavezan",
-        "closedFromInPast": "Datum početka zatvaranja ne može biti u prošlosti"
-      }
-    },
     "domain": "Trgovina",
     "manageYourStoresDetails": "Upravljajte podacima svoje trgovine",
     "editStore": "Uredi trgovinu",
@@ -2951,6 +2927,10 @@
         "closedFrom": "Zatvoreno od",
         "closedTo": "Zatvoreno do",
         "closedToHint": "Ako je prazno, prodavnica će ostati zatvorena neograničeno."
+      },
+      "validation": {
+        "closedFromRequired": "Datum početka zatvaranja je obavezan",
+        "closedFromInPast": "Datum početka zatvaranja ne može biti u prošlosti"
       }
     }
   },
@@ -3830,6 +3810,15 @@
         "confirmText": "Ažuriraj",
         "cancelText": "Otkaži"
       }
+    },
+    "toasts": {
+      "created": "Prikaz je kreiran",
+      "createFailed": "Kreiranje prikaza nije uspjelo",
+      "updateActiveFailed": "Ažuriranje aktivnog prikaza nije uspjelo",
+      "updated": "Prikaz je ažuriran",
+      "updateFailed": "Ažuriranje prikaza nije uspjelo",
+      "deleted": "Prikaz je uspješno obrisan",
+      "deleteFailed": "Brisanje prikaza nije uspjelo"
     }
   },
   "requests": {
@@ -4100,6 +4089,11 @@
       "storesRequired": "Odaberite najmanje jednu prodavnicu",
       "productTypesRequired": "Odaberite najmanje jednu vrstu proizvoda",
       "categoriesRequired": "Odaberite najmanje jednu kategoriju"
+    },
+    "rulesTable": {
+      "name": "Naziv pravila",
+      "attribute": "Atribut",
+      "fee": "Provizija"
     }
   },
   "commissionRates": {

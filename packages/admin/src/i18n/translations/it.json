@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "Vista creata",
-      "createFailed": "Impossibile creare la vista",
-      "updateActiveFailed": "Impossibile aggiornare la vista attiva",
-      "updated": "Vista aggiornata",
-      "updateFailed": "Impossibile aggiornare la vista",
-      "deleted": "Vista eliminata con successo",
-      "deleteFailed": "Impossibile eliminare la vista"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "Nome della regola",
-      "attribute": "Attributo",
-      "fee": "Commissione"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "Si è verificato un errore sconosciuto",
@@ -2837,12 +2819,6 @@
     "deleteUserSuccess": "L'utente {{name}} è stato rimosso con successo."
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "La data di inizio della chiusura è obbligatoria",
-        "closedFromInPast": "La data di inizio della chiusura non può essere nel passato"
-      }
-    },
     "domain": "Negozio",
     "manageYourStoresDetails": "Gestisci i dettagli del tuo negozio",
     "editStore": "Modifica negozio",
@@ -2953,6 +2929,10 @@
         "closedFrom": "Chiuso dal",
         "closedTo": "Chiuso fino al",
         "closedToHint": "Se vuoto, il negozio rimarrà chiuso a tempo indeterminato."
+      },
+      "validation": {
+        "closedFromRequired": "La data di inizio della chiusura è obbligatoria",
+        "closedFromInPast": "La data di inizio della chiusura non può essere nel passato"
       }
     }
   },
@@ -3833,6 +3813,15 @@
         "confirmText": "Aggiorna",
         "cancelText": "Annulla"
       }
+    },
+    "toasts": {
+      "created": "Vista creata",
+      "createFailed": "Impossibile creare la vista",
+      "updateActiveFailed": "Impossibile aggiornare la vista attiva",
+      "updated": "Vista aggiornata",
+      "updateFailed": "Impossibile aggiornare la vista",
+      "deleted": "Vista eliminata con successo",
+      "deleteFailed": "Impossibile eliminare la vista"
     }
   },
   "requests": {
@@ -4103,6 +4092,11 @@
       "storesRequired": "Seleziona almeno un negozio",
       "productTypesRequired": "Seleziona almeno un tipo di prodotto",
       "categoriesRequired": "Seleziona almeno una categoria"
+    },
+    "rulesTable": {
+      "name": "Nome della regola",
+      "attribute": "Attributo",
+      "fee": "Commissione"
     }
   },
   "commissionRates": {

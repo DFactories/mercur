@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "Görünüm oluşturuldu",
-      "createFailed": "Görünüm oluşturulamadı",
-      "updateActiveFailed": "Aktif görünüm güncellenemedi",
-      "updated": "Görünüm güncellendi",
-      "updateFailed": "Görünüm güncellenemedi",
-      "deleted": "Görünüm başarıyla silindi",
-      "deleteFailed": "Görünüm silinemedi"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "Kural Adı",
-      "attribute": "Özellik",
-      "fee": "Ücret"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "Bilinmeyen bir hata oluştu",
@@ -2836,12 +2818,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "Kapanış başlangıç tarihi zorunludur",
-        "closedFromInPast": "Kapanış başlangıç tarihi geçmişte olamaz"
-      }
-    },
     "domain": "Mağaza",
     "manageYourStoresDetails": "Mağazanızın detaylarını yönetin",
     "editStore": "Mağazayı Düzenle",
@@ -2952,6 +2928,10 @@
         "closedFrom": "Kapanış başlangıcı",
         "closedTo": "Kapanış bitişi",
         "closedToHint": "Boş bırakılırsa, mağaza süresiz olarak kapalı kalacaktır."
+      },
+      "validation": {
+        "closedFromRequired": "Kapanış başlangıç tarihi zorunludur",
+        "closedFromInPast": "Kapanış başlangıç tarihi geçmişte olamaz"
       }
     }
   },
@@ -3832,6 +3812,15 @@
         "confirmText": "Güncelle",
         "cancelText": "İptal"
       }
+    },
+    "toasts": {
+      "created": "Görünüm oluşturuldu",
+      "createFailed": "Görünüm oluşturulamadı",
+      "updateActiveFailed": "Aktif görünüm güncellenemedi",
+      "updated": "Görünüm güncellendi",
+      "updateFailed": "Görünüm güncellenemedi",
+      "deleted": "Görünüm başarıyla silindi",
+      "deleteFailed": "Görünüm silinemedi"
     }
   },
   "requests": {
@@ -4102,6 +4091,11 @@
       "storesRequired": "Lütfen en az bir mağaza seçin",
       "productTypesRequired": "Lütfen en az bir ürün türü seçin",
       "categoriesRequired": "Lütfen en az bir kategori seçin"
+    },
+    "rulesTable": {
+      "name": "Kural Adı",
+      "attribute": "Özellik",
+      "fee": "Ücret"
     }
   },
   "commissionRates": {

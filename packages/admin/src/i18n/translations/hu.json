@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "Nézet létrehozva",
-      "createFailed": "A nézet létrehozása nem sikerült",
-      "updateActiveFailed": "Az aktív nézet frissítése nem sikerült",
-      "updated": "Nézet frissítve",
-      "updateFailed": "A nézet frissítése nem sikerült",
-      "deleted": "Nézet sikeresen törölve",
-      "deleteFailed": "A nézet törlése nem sikerült"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "Szabály neve",
-      "attribute": "Attribútum",
-      "fee": "Díj"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "Ismeretlen hiba történt",
@@ -2835,12 +2817,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "A zárás kezdő dátuma kötelező",
-        "closedFromInPast": "A zárás kezdő dátuma nem lehet a múltban"
-      }
-    },
     "domain": "Áruház",
     "manageYourStoresDetails": "Kezelje áruházának részleteit",
     "editStore": "Áruház szerkesztése",
@@ -2951,6 +2927,10 @@
         "closedFrom": "Bezárás ettől",
         "closedTo": "Bezárás eddig",
         "closedToHint": "Ha üresen hagyja, az áruház határozatlan ideig zárva marad."
+      },
+      "validation": {
+        "closedFromRequired": "A zárás kezdő dátuma kötelező",
+        "closedFromInPast": "A zárás kezdő dátuma nem lehet a múltban"
       }
     }
   },
@@ -3831,6 +3811,15 @@
         "confirmText": "Frissítés",
         "cancelText": "Mégse"
       }
+    },
+    "toasts": {
+      "created": "Nézet létrehozva",
+      "createFailed": "A nézet létrehozása nem sikerült",
+      "updateActiveFailed": "Az aktív nézet frissítése nem sikerült",
+      "updated": "Nézet frissítve",
+      "updateFailed": "A nézet frissítése nem sikerült",
+      "deleted": "Nézet sikeresen törölve",
+      "deleteFailed": "A nézet törlése nem sikerült"
     }
   },
   "requests": {
@@ -4101,6 +4090,11 @@
       "storesRequired": "Kérjük, válasszon legalább egy áruházat",
       "productTypesRequired": "Válasszon legalább egy terméktípust",
       "categoriesRequired": "Kérjük, válasszon legalább egy kategóriát"
+    },
+    "rulesTable": {
+      "name": "Szabály neve",
+      "attribute": "Attribútum",
+      "fee": "Díj"
     }
   },
   "commissionRates": {

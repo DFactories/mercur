@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "Weergave aangemaakt",
-      "createFailed": "Aanmaken van weergave mislukt",
-      "updateActiveFailed": "Bijwerken van actieve weergave mislukt",
-      "updated": "Weergave bijgewerkt",
-      "updateFailed": "Bijwerken van weergave mislukt",
-      "deleted": "Weergave succesvol verwijderd",
-      "deleteFailed": "Verwijderen van weergave mislukt"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "Regelnaam",
-      "attribute": "Attribuut",
-      "fee": "Vergoeding"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "Er is een onbekende fout opgetreden",
@@ -2835,12 +2817,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "Startdatum van sluiting is verplicht",
-        "closedFromInPast": "Startdatum van sluiting mag niet in het verleden liggen"
-      }
-    },
     "domain": "Winkel",
     "manageYourStoresDetails": "Beheer de gegevens van uw winkel",
     "editStore": "Winkel bewerken",
@@ -2951,6 +2927,10 @@
         "closedFrom": "Gesloten vanaf",
         "closedTo": "Gesloten tot",
         "closedToHint": "Indien leeg, blijft de winkel voor onbepaalde tijd gesloten."
+      },
+      "validation": {
+        "closedFromRequired": "Startdatum van sluiting is verplicht",
+        "closedFromInPast": "Startdatum van sluiting mag niet in het verleden liggen"
       }
     }
   },
@@ -3831,6 +3811,15 @@
         "confirmText": "Bijwerken",
         "cancelText": "Annuleren"
       }
+    },
+    "toasts": {
+      "created": "Weergave aangemaakt",
+      "createFailed": "Aanmaken van weergave mislukt",
+      "updateActiveFailed": "Bijwerken van actieve weergave mislukt",
+      "updated": "Weergave bijgewerkt",
+      "updateFailed": "Bijwerken van weergave mislukt",
+      "deleted": "Weergave succesvol verwijderd",
+      "deleteFailed": "Verwijderen van weergave mislukt"
     }
   },
   "requests": {
@@ -4101,6 +4090,11 @@
       "storesRequired": "Selecteer ten minste één winkel",
       "productTypesRequired": "Selecteer ten minste één producttype",
       "categoriesRequired": "Selecteer ten minste één categorie"
+    },
+    "rulesTable": {
+      "name": "Regelnaam",
+      "attribute": "Attribuut",
+      "fee": "Vergoeding"
     }
   },
   "commissionRates": {
