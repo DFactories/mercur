@@ -148,6 +148,7 @@
     "back": "بازگشت",
     "close": "بستن",
     "showMore": "نمایش بیشتر",
+    "showLess": "نمایش کمتر",
     "continue": "ادامه",
     "continueWithEmail": "ادامه با ایمیل",
     "idCopiedToClipboard": "شناسه در حافظه کپی شد",
@@ -179,6 +180,16 @@
     "in": "در"
   },
   "app": {
+    "topbar": {
+      "version": "نسخهٔ {{version}}",
+      "feedback": {
+        "label": "بازخورد",
+        "placeholder": "بازخورد خود را اینجا بنویسید...",
+        "submit": "ارسال",
+        "successToast": "از بازخورد شما سپاسگزاریم",
+        "errorToast": "بازخورد شما ارسال نشد. لطفاً دوباره تلاش کنید."
+      }
+    },
     "search": {
       "label": "جستجو",
       "title": "جستجو",
@@ -486,6 +497,13 @@
         "header": "اطلاعات محصول",
         "description": "ویژگی‌هایی که برای مقاصد اطلاع‌رسانی استفاده می‌شوند"
       }
+    },
+    "changeRequest": {
+      "title": "درخواست اصلاح",
+      "message": "پیام",
+      "requestedAt": "زمان درخواست",
+      "noMessage": "مدیر بدون گذاشتن پیام درخواست اصلاح داده است.",
+      "hint": "محصول را اصلاح کنید تا دوباره برای بررسی ارسال شود."
     },
     "create": {
       "title": "ایجاد محصول",
@@ -1390,6 +1408,9 @@
     }
   },
   "orders": {
+    "requiresAction": {
+      "actionUnavailable": "تا زمانی که این سفارش پذیرفته نشود، در دسترس نیست"
+    },
     "domain": "سفارشات",
     "claim": "ادعا",
     "exchange": "تعویض",
@@ -3334,6 +3355,14 @@
         "unsupportedType": "فقط فایل JPG، PNG، WebP، HEIC یا PDF پذیرفته می‌شود.",
         "contentMismatch": "محتوای این فایل با نوع آن هم‌خوانی ندارد. عکس یا PDF اصلی را بارگذاری کنید."
       }
+    },
+    "leadtime": {
+      "label": "زمان آماده‌سازی پیش‌فرض",
+      "hint": "تعداد روزهای کاری که پیش از ارسال سفارش لازم دارید. پیشنهادهایی که زمان آماده‌سازی جداگانه ندارند از همین مقدار استفاده می‌کنند. اگر خالی بماند، پیش‌فرض بازار به کار می‌رود.",
+      "marketplaceDefault": "پیش‌فرض بازار",
+      "days_one": "{{count}} روز کاری",
+      "days_other": "{{count}} روز کاری",
+      "invalid": "تعداد روز را به‌صورت عدد صحیح وارد کنید"
     }
   },
   "regions": {
@@ -4176,6 +4205,7 @@
       "sku": "SKU",
       "variant": "تنوع اصلی",
       "shippingProfile": "پروفایل ارسال",
+      "condition": "وضعیت کالا",
       "ean": "EAN",
       "upc": "UPC",
       "requiredQuantity": "مقدار مورد نیاز",
@@ -4196,7 +4226,10 @@
       "allowBackorders": "اجازهٔ خرید بدون موجودی",
       "manageInventory": "مدیریت موجودی",
       "store": "فروشگاه",
-      "include": "عرضه"
+      "include": "عرضه",
+      "leadtime": "زمان آماده‌سازی",
+      "leadtimeHint": "تعداد روزهای کاری که پیش از ارسال این پیشنهاد لازم دارید. اگر خالی بماند، پیش‌فرض فروشگاه شما به کار می‌رود.",
+      "storeDefault": "پیش‌فرض فروشگاه"
     },
     "status": {
       "published": "منتشر شده",
@@ -4232,20 +4265,92 @@
       "duplicateInventoryItem": "این قلم موجودی قبلاً پیوست شده است.",
       "selectAtLeastOneVariant": "برای ادامه، حداقل یک تنوع انتخاب کنید.",
       "noPublishableRows": "برای انتشار، یک SKU اضافه کنید، یک مکان موجودی فعال کنید یا قیمتی تعیین کنید.",
-      "noPricedRows": "Enter a price for at least one variant. Variants without a price are skipped.",
-      "duplicateBatchEntry": "یک قلم موجودی فقط می‌تواند در یک گروه ظاهر شود (ایجاد، به‌روزرسانی یا حذف)."
-    }
+      "noPricedRows": "حداقل برای یک تنوع قیمت وارد کنید. تنوع‌های بدون قیمت نادیده گرفته می‌شوند.",
+      "duplicateBatchEntry": "یک قلم موجودی فقط می‌تواند در یک گروه ظاهر شود (ایجاد، به‌روزرسانی یا حذف).",
+      "noCurrencies": "هنوز منطقه‌ای به فروشگاه شما اختصاص داده نشده است؛ به همین دلیل ارزی برای قیمت‌گذاری در دسترس نیست."
+    },
+    "regionPrices": "قیمت‌های منطقه‌ای"
   },
   "payouts": {
     "domain": "تسویه‌ها",
     "payout": "تسویه",
     "noRecords": "تسویه‌ای یافت نشد",
+    "order": "سفارش",
+    "statusReason": "دلیل",
     "status": {
       "pending": "در انتظار",
+      "on_hold": "معلق",
       "processing": "در حال پردازش",
       "paid": "پرداخت‌شده",
       "failed": "ناموفق",
+      "aborted": "لغوشده",
       "canceled": "لغوشده"
+    },
+    "reversals": {
+      "header": "مبالغ برگشتی",
+      "refund": "بازپرداخت",
+      "noRecordsTitle": "مبلغ برگشتی‌ای وجود ندارد",
+      "noRecordsMessage": "بازپرداخت‌های این سفارش چیزی از تسویهٔ شما کم نکرده است."
+    },
+    "account": {
+      "header": "حساب تسویه",
+      "empty": "حساب تسویهٔ شما در حال راه‌اندازی است. پس از آنکه ارائه‌دهندهٔ تسویه آن را بسازد، اینجا نمایش داده می‌شود.",
+      "enabled": "فعال",
+      "notEnabled": "هنوز فعال نشده",
+      "linkReady": "لینک جدید راه‌اندازی آماده است.",
+      "onboardingPanel": {
+        "title": "راه‌اندازی در حال انجام است",
+        "description": "برای شروع دریافت تسویه، اطلاعات تسویهٔ خود را کامل کنید."
+      },
+      "fields": {
+        "payouts": "تسویه‌ها",
+        "kycStatus": "وضعیت احراز هویت"
+      },
+      "actions": {
+        "continueOnboarding": "ادامهٔ راه‌اندازی",
+        "openDashboard": "مدیریت اطلاعات تسویه",
+        "refreshLink": "تازه‌سازی لینک راه‌اندازی"
+      },
+      "status": {
+        "pending": "در انتظار",
+        "active": "فعال",
+        "restricted": "محدود شده",
+        "rejected": "رد شده"
+      },
+      "kyc": {
+        "pending_submission": "در انتظار ارسال مدارک",
+        "pending_approval": "در انتظار تأیید",
+        "approved": "تأیید شده",
+        "refused": "رد شده"
+      },
+      "disabled": {
+        "pastDue": "تسویه‌ها متوقف شده است: ارائه‌دهندهٔ تسویه منتظر اطلاعاتی است که مهلت ارسال آن گذشته است.",
+        "pendingVerification": "تا زمانی که ارائه‌دهندهٔ تسویه اطلاعات شما را بررسی می‌کند، تسویه‌ها متوقف است.",
+        "requirements": "تا زمانی که راه‌اندازی حساب خود نزد ارائه‌دهندهٔ تسویه را کامل نکنید، تسویه‌ها متوقف است.",
+        "rejected": "ارائه‌دهندهٔ تسویه این حساب را رد کرده است. با پشتیبانی تماس بگیرید.",
+        "underReview": "ارائه‌دهندهٔ تسویه در حال بررسی حساب شماست. تا پایان بررسی، تسویه‌ها متوقف است.",
+        "other": "ارائه‌دهندهٔ تسویه، تسویه‌های این حساب را متوقف کرده است."
+      }
+    },
+    "references": {
+      "header": "موارد مرتبط",
+      "empty": "این تسویه به سفارشی متصل نیست."
+    },
+    "statusReasons": {
+      "account_not_ready": "حساب تسویهٔ شما هنوز نمی‌تواند تسویه دریافت کند.",
+      "account_payouts_disabled": "تسویه در حساب تسویهٔ شما غیرفعال است.",
+      "order_not_ready": "سفارش هنوز پردازش نشده است.",
+      "order_aborted": "سفارش لغو شده است.",
+      "payment_not_ready": "پرداخت سفارش هنوز دریافت نشده است.",
+      "payment_failed": "پرداخت سفارش ناموفق بود.",
+      "payment_canceled": "پرداخت سفارش لغو شده است.",
+      "payment_refunded": "کل مبلغ پرداخت سفارش بازپرداخت شده است.",
+      "payout_not_ready": "تسویهٔ این سفارش هنوز پرداخت نشده است.",
+      "refund_aborted": "بازپرداخت لغو شده است.",
+      "refund_absorbed": "مبلغ بازپرداخت پیش از پرداخت تسویه از آن کسر شده است.",
+      "invalid_amount": "مبلغ تسویه معتبر نیست.",
+      "provider_error": "ارائه‌دهندهٔ تسویه با خطا پاسخ داد.",
+      "other": "این تسویه نیاز به رسیدگی دارد."
     }
   },
   "translations": {
@@ -4414,11 +4519,17 @@
         "handle": "شناسه پیوند",
         "handleTooltip": "شناسه پیوند به آدرس URL فروشگاه شما تبدیل می‌شود. برای ساخت خودکار از روی نام، خالی بگذارید.",
         "handlePlaceholder": "نام-فروشگاه-من",
+        "handleRequired": "شناسه پیوند الزامی است",
+        "handleInvalid": "از حروف کوچک، اعداد و خط‌تیره استفاده کنید؛ دو خط‌تیره پشت سر هم مجاز نیست",
+        "handleChecking": "در حال بررسی آزاد بودن شناسه…",
+        "handleAvailable": "این شناسه پیوند آزاد است",
+        "handleTaken": "این شناسه پیوند قبلاً استفاده شده است",
         "currency": "واحد پول",
         "selectCurrency": "انتخاب",
         "currencyHint": "پس از ایجاد فروشگاه قابل تغییر نیست — با دقت انتخاب کنید. برای فروش در بازار ایران، IRR را انتخاب کنید."
       },
       "skip": "رد کردن",
+      "finish": "پایان",
       "address": {
         "title": "آدرس خود را وارد کنید",
         "name": "نام",
@@ -4708,5 +4819,121 @@
     "selectCity": "انتخاب شهر",
     "province": "استان",
     "city": "شهر"
+  },
+  "permissions": {
+    "noAccess": "شما دسترسی مشاهدهٔ این بخش را ندارید.",
+    "accessDenied": {
+      "title": "دسترسی ندارید",
+      "description": "شما دسترسی لازم برای مشاهدهٔ این صفحه را ندارید.",
+      "requiredPermission": "دسترسی لازم: {{permission}}",
+      "action": "شما دسترسی لازم برای این کار را ندارید."
+    },
+    "requiredPermissions": {
+      "title": "دسترسی‌های لازم",
+      "none": "در این بخش دسترسی‌ای تعریف نشده است.",
+      "anyOf": "یکی از این‌ها",
+      "allOf": "همهٔ این‌ها",
+      "source": "منبع: {{source}}"
+    },
+    "resources": {
+      "api_key": "کلید API",
+      "campaign": "کمپین",
+      "commission_line": "ردیف کمیسیون",
+      "commission_rate": "نرخ کمیسیون",
+      "commission_rule": "قانون کمیسیون",
+      "currency": "ارز",
+      "customer": "مشتری",
+      "customer_address": "آدرس مشتری",
+      "customer_group": "گروه مشتری",
+      "file": "فایل",
+      "fulfillment": "پردازش سفارش",
+      "fulfillment_provider": "ارائه‌دهنده پردازش",
+      "fulfillment_set": "مجموعهٔ ارسال",
+      "inventory_item": "قلم موجودی",
+      "inventory_level": "میزان موجودی",
+      "invite": "دعوت",
+      "member_invite": "دعوت عضو",
+      "notification": "اعلان",
+      "offer": "پیشنهاد",
+      "order": "سفارش",
+      "order_change": "تغییر سفارش",
+      "order_claim": "ادعای سفارش",
+      "order_claim_item": "قلم ادعای سفارش",
+      "order_exchange": "تعویض سفارش",
+      "order_group": "گروه سفارش",
+      "order_item": "قلم سفارش",
+      "payment": "پرداخت",
+      "payment_collection": "مجموعهٔ پرداخت",
+      "payment_method": "روش پرداخت",
+      "payment_session": "نشست پرداخت",
+      "payout": "تسویه",
+      "payout_account": "حساب تسویه",
+      "price": "قیمت",
+      "price_list": "لیست قیمت",
+      "price_preference": "تنظیمات قیمت",
+      "product": "محصول",
+      "product_attribute": "ویژگی محصول",
+      "product_attribute_value": "مقدار ویژگی محصول",
+      "product_category": "دسته‌بندی محصول",
+      "product_change": "تغییر محصول",
+      "product_collection": "مجموعهٔ محصولات",
+      "product_option": "گزینه محصول",
+      "product_option_value": "مقدار گزینه محصول",
+      "product_tag": "برچسب محصول",
+      "product_type": "نوع محصول",
+      "product_variant": "تنوع محصول",
+      "promotion": "تخفیف",
+      "rbac_policy": "سیاست دسترسی",
+      "rbac_role": "نقش",
+      "refund_reason": "دلیل بازپرداخت",
+      "region": "منطقه",
+      "reservation_item": "رزرو موجودی",
+      "return": "مرجوعی",
+      "return_reason": "دلیل بازگشت",
+      "review": "نظر",
+      "sales_channel": "کانال فروش",
+      "seller": "تولیدکننده",
+      "seller_member": "عضو تیم تولیدکننده",
+      "service_zone": "منطقه خدمات",
+      "shipping_option": "گزینه ارسال",
+      "shipping_option_type": "نوع گزینه ارسال",
+      "shipping_profile": "پروفایل ارسال",
+      "stock_location": "مکان موجودی",
+      "store": "فروشگاه",
+      "store_locale": "زبان فروشگاه",
+      "tax_provider": "ارائه‌دهنده مالیات",
+      "tax_rate": "نرخ مالیات",
+      "tax_region": "منطقه مالیاتی",
+      "translation": "ترجمه",
+      "translation_setting": "تنظیمات ترجمه",
+      "user": "کاربر",
+      "workflow_execution": "اجرای گردش کاری"
+    },
+    "actions": {
+      "read": "مشاهده",
+      "create": "ایجاد",
+      "update": "به‌روزرسانی",
+      "delete": "حذف"
+    }
+  },
+  "richTextEditor": {
+    "bold": "پررنگ",
+    "italic": "مورب",
+    "underline": "زیرخط‌دار",
+    "strike": "خط‌خورده",
+    "paragraph": "پاراگراف",
+    "heading2": "عنوان",
+    "heading3": "زیرعنوان",
+    "bulletList": "فهرست نشانه‌دار",
+    "orderedList": "فهرست شماره‌دار",
+    "blockquote": "نقل‌قول",
+    "link": "لینک",
+    "linkPlaceholder": "https://example.com",
+    "removeLink": "حذف لینک",
+    "image": "درج تصویر",
+    "uploadingImage": "در حال بارگذاری تصویر...",
+    "imageUploadFailed": "بارگذاری تصویر ناموفق بود",
+    "undo": "برگشت",
+    "redo": "انجام دوباره"
   }
 }
