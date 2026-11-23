@@ -91,6 +91,28 @@ addToCartWorkflow.hooks.setPricingContext(async ({ cart, items }) => {
 
 updateLineItemInCartWorkflow.hooks.setPricingContext(
   async ({ cart, item }, { container }) => {
+    // Only this line is repriced, so only its own offer is named: a variant's
+    // offers share its price set, and with every offer of the cart in the
+    // context the cheapest matched (the refresh after it does not reprice).
+    if (item?.id) {
+      const query = container.resolve(ContainerRegistrationKeys.QUERY)
+      const { data: rows } = await query.graph({
+        entity: "line_item",
+        fields: ["offer.id", "metadata"],
+        filters: { id: item.id },
+      })
+      const line = rows[0] as
+        | {
+            offer?: { id?: string } | null
+            metadata?: Record<string, unknown> | null
+          }
+        | undefined
+      const own = line?.offer?.id ?? readOfferIdFromItem(line)
+      if (own) {
+        return new StepResponse({ offer_id: [own] })
+      }
+    }
+
     const ids = new Set<string>()
     for (const cartItem of (cart?.items ?? []) as Array<{
       id: string

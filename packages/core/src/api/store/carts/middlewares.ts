@@ -1,7 +1,11 @@
 import {
+    MedusaNextFunction,
+    MedusaRequest,
+    MedusaResponse,
     validateAndTransformBody,
     validateAndTransformQuery,
 } from "@medusajs/framework/http"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { MiddlewareRoute } from "@medusajs/medusa"
 
 import { ORIGINAL_MIDDLEWARES } from "../../../utils/disable-medusa-middlewares"
@@ -33,6 +37,44 @@ const baseCartsMiddlewares = capturedBase.filter((route) => {
     )
 })
 
+// A refresh prices a line by its metadata.offer_id (the line-offer-price
+// patch), and Medusa's line update replaces the metadata with the client's: a
+// buyer could name a cheaper offer of the same variant. The line's own offer
+// is written back over whatever the client sent.
+const keepLineOffer = async (
+    req: MedusaRequest,
+    _res: MedusaResponse,
+    next: MedusaNextFunction
+) => {
+    try {
+        const bodies = [req.body, req.validatedBody].filter(
+            (body): body is { metadata?: Record<string, unknown> | null } =>
+                !!body && typeof body === "object" && "metadata" in body
+        )
+        if (bodies.length) {
+            const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+            const { data: rows } = await query.graph({
+                entity: "line_item",
+                fields: ["offer.id", "metadata"],
+                filters: { id: req.params.line_id },
+            })
+            const line = rows[0] as
+                | {
+                      offer?: { id?: string } | null
+                      metadata?: Record<string, unknown> | null
+                  }
+                | undefined
+            const offerId = line?.offer?.id ?? line?.metadata?.offer_id
+            for (const body of offerId ? bodies : []) {
+                body.metadata = { ...(body.metadata ?? {}), offer_id: offerId }
+            }
+        }
+        next()
+    } catch (e) {
+        next(e)
+    }
+}
+
 export const storeCartsMiddlewares: MiddlewareRoute[] = [
     ...baseCartsMiddlewares,
     {
@@ -49,5 +91,10 @@ export const storeCartsMiddlewares: MiddlewareRoute[] = [
         method: ["POST"],
         matcher: "/store/carts/:id/line-items",
         middlewares: [validateAndTransformBody(StoreAddCartLineItem)],
+    },
+    {
+        method: ["POST"],
+        matcher: "/store/carts/:id/line-items/:line_id",
+        middlewares: [keepLineOffer],
     },
 ]

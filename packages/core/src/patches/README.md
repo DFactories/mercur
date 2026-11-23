@@ -124,4 +124,19 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   last item and their shipping method stays on the cart. Dropping it belongs to
   Mercur's own cart flows.
 
-Removable once the equivalent fix lands upstream in Medusa.
+- **`@medusajs+core-flows@2.18.0-line-offer-price.patch`** — prices each cart
+  line with its own offer. The offers of a variant share its price set and are
+  told apart by an `offer_id` rule; `getVariantsAndItemsWithPrices` builds every
+  line's context from one base, and the refresh's `setPricingContext` hook
+  (`workflows/cart/hooks/set-pricing-context.ts`) puts every offer of the cart in
+  it, so on each refresh all lines of a variant sold by two offers took the
+  cheaper offer's price (the pricing module orders matching prices by amount).
+  The line's offer comes from `offer_id` or `metadata.offer_id`, both set by the
+  store's add-to-cart route; a line with neither keeps the shared context.
+  Medusa's line update replaces the metadata with the client's, so the store's
+  line update writes the line's own offer back into it
+  (`api/store/carts/middlewares.ts`). The patch covers a forced refresh only: a
+  quantity change is priced by the update hook, which names the line's own
+  offer. Pinned in `integration-tests/http/dfactories/cart-shared-variant-prices.spec.ts`.
+
+Removable once the equivalent fixes land upstream in Medusa.
