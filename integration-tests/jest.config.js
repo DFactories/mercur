@@ -38,6 +38,9 @@ module.exports = {
     "/node_modules/(?!.*(core-flows[\\\\/]dist[\\\\/](cart|order|payment)|order[\\\\/]dist[\\\\/]utils)[\\\\/]|(?:.*[\\\\/])?(htmlparser2|domhandler|domutils|domelementtype|dom-serializer|entities)[\\\\/]dist[\\\\/]|(?:.*[\\\\/])?auto-bind[\\\\/])",
   ],
   moduleFileExtensions: ["js", "ts", "json"],
+  moduleNameMapper: {
+    "^@medusajs/telemetry$": path.join(__dirname, "no-telemetry.js"),
+  },
   modulePathIgnorePatterns: ["dist/"],
   setupFiles: [path.join(__dirname, "setup.js")],
   // Balance `--shard` partitions by estimated duration instead of file count
