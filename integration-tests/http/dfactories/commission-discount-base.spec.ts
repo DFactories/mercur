@@ -4,7 +4,7 @@ import {
   ContainerRegistrationKeys,
   Modules,
 } from "@medusajs/framework/utils"
-import { MercurModules } from "@mercurjs/types"
+import { CommissionCalculationContext, MercurModules } from "@mercurjs/types"
 import { adminHeaders, createAdminUser } from "../../helpers/create-admin-user"
 
 import { refreshOrderCommissionLinesWorkflow } from "@mercurjs/core/workflows"
@@ -144,6 +144,61 @@ medusaIntegrationTestRunner({
           // 50 - 10 = 40, at 10% -> 4
           expect(lines[0].amount).toEqual(4)
         })
+      })
+
+      // Checkout prices every order through getCommissionLinesBatch, while the
+      // vendor's preview uses getCommissionLines: the two must never disagree.
+      it("getCommissionLinesBatch charges exactly what getCommissionLines charges", async () => {
+        const def = await getDefaultRate()
+        await commissionService.updateCommissionRates({
+          id: def.id,
+          value: 10,
+          include_shipping: true,
+        })
+
+        const contexts: CommissionCalculationContext[] = [
+          {
+            currency_code: "irr",
+            items: [
+              {
+                id: "item_parity_irr",
+                subtotal: 123457,
+                marketplace_borne_discount: 12345.7,
+              },
+            ],
+            shipping_methods: [
+              {
+                id: "sm_parity_irr",
+                subtotal: 50007,
+                marketplace_borne_discount: 3,
+              },
+            ],
+          },
+          {
+            currency_code: "usd",
+            items: [
+              {
+                id: "item_parity_usd",
+                subtotal: 100,
+                marketplace_borne_discount: 33.33,
+              },
+            ],
+            shipping_methods: [],
+          },
+        ]
+
+        const single = await Promise.all(
+          contexts.map((context) => commissionService.getCommissionLines(context))
+        )
+        const batch = await commissionService.getCommissionLinesBatch(contexts)
+
+        // (123457 - 12345.7) * 10% = 11111.13 and (50007 - 3) * 10% = 5000.4,
+        // each to a whole Rial; a USD amount is left as it is.
+        expect(single.map((lines) => lines.map((l) => l.amount))).toEqual([
+          [11111, 5000],
+          [6.667],
+        ])
+        expect(batch).toEqual(single)
       })
 
       it("emits a shipping line from the default rate only when include_shipping is on", async () => {

@@ -142,6 +142,22 @@ class CommissionModuleService extends MedusaService({
     }
   }
 
+  /**
+   * The lines a provider priced for one context, as the module hands them out.
+   * Shared by the single and the batch method so checkout (batch) can never
+   * charge differently from the vendor's preview (single).
+   */
+  private finalizeLines(
+    lines: CreateCommissionLineDTO[],
+    currencyCode: string
+  ): CreateCommissionLineDTO[] {
+    return lines.map((line) => ({
+      ...line,
+      amount: this.roundCommissionForCurrency(line.amount, currencyCode),
+      provider_id: line.provider_id ?? this.defaultProviderId_,
+    }))
+  }
+
   async getCommissionLines(
     context: CommissionCalculationContext
   ): Promise<CreateCommissionLineDTO[]> {
@@ -152,14 +168,7 @@ class CommissionModuleService extends MedusaService({
       this.onWhatTheSellerKeeps(context)
     )
 
-    return lines.map((line) => ({
-      ...line,
-      amount: this.roundCommissionForCurrency(
-        line.amount,
-        context.currency_code
-      ),
-      provider_id: line.provider_id ?? this.defaultProviderId_,
-    }))
+    return this.finalizeLines(lines, context.currency_code)
   }
 
   async getCommissionLinesBatch(
@@ -172,17 +181,15 @@ class CommissionModuleService extends MedusaService({
     const provider = this.commissionProviderService_.retrieveProvider(
       this.defaultProviderId_
     )
+    const kept = contexts.map((context) => this.onWhatTheSellerKeeps(context))
     const batches = provider.getCommissionLinesBatch
-      ? await provider.getCommissionLinesBatch(contexts)
+      ? await provider.getCommissionLinesBatch(kept)
       : await promiseAll(
-          contexts.map((context) => provider.getCommissionLines(context))
+          kept.map((context) => provider.getCommissionLines(context))
         )
 
-    return batches.map((lines) =>
-      lines.map((line) => ({
-        ...line,
-        provider_id: line.provider_id ?? this.defaultProviderId_,
-      }))
+    return batches.map((lines, index) =>
+      this.finalizeLines(lines, contexts[index].currency_code)
     )
   }
 

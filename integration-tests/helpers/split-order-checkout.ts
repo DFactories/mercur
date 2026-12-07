@@ -28,8 +28,10 @@ export const seedSellerOfferWithShipping = async (opts: {
     name: string
     stocked: number
     offerPrice: number
+    currencyCode?: string
 }) => {
     const { container, api, salesChannelId } = opts
+    const currencyCode = opts.currencyCode ?? "usd"
 
     const result = await createSellerUser(container, {
         email: opts.email,
@@ -91,7 +93,7 @@ export const seedSellerOfferWithShipping = async (opts: {
                 description: "Standard",
                 code: "standard",
             },
-            prices: [{ currency_code: "usd", amount: 500 }],
+            prices: [{ currency_code: currencyCode, amount: 500 }],
             rules: [
                 {
                     attribute: "enabled_in_store",
@@ -133,7 +135,7 @@ export const seedSellerOfferWithShipping = async (opts: {
                         ],
                     },
                 ],
-                prices: [{ amount: opts.offerPrice, currency_code: "usd" }],
+                prices: [{ amount: opts.offerPrice, currency_code: currencyCode }],
             },
             headers
         )
@@ -155,6 +157,7 @@ type SplitOrderCheckoutOptions = {
      * guest customer — and the resulting orders stop belonging to the buyer.
      */
     email: string
+    currencyCode?: string
 }
 
 export const completeSplitOrderCheckout = async (
@@ -189,7 +192,7 @@ export const completeSplitOrderGroupCheckout = async (
             {
                 region_id: opts.regionId,
                 sales_channel_id: opts.salesChannelId,
-                currency_code: "usd",
+                currency_code: opts.currencyCode ?? "usd",
             },
             storeHeaders
         )
