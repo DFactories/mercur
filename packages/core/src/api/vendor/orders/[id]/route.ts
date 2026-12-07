@@ -6,6 +6,7 @@ import {
 import { HttpTypes } from "@mercurjs/types"
 
 import {
+  keepOwnOfferPrices,
   normalizeOrderPaymentCollections,
   validateSellerOrder,
   withCartPaymentCollectionFields,
@@ -28,6 +29,7 @@ export const GET = async (
   })
 
   normalizeOrderPaymentCollections(result as never)
+  keepOwnOfferPrices(result)
 
   res.json({ order: result as HttpTypes.VendorOrderResponse["order"] })
 }

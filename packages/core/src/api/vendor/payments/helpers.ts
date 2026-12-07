@@ -31,7 +31,7 @@ export const validateSellerPayment = async (
 
   // The payment collection is shared across all split orders of a cart, so it
   // is not linked directly to any single order. Resolve the owning cart and
-  // check the seller owns one of that cart's orders.
+  // check the seller owns every one of that cart's orders.
   const {
     data: [payment],
   } = await query.graph({
@@ -70,18 +70,31 @@ export const validateSellerPayment = async (
     )
   }
 
-  const {
-    data: [sellerOrder],
-  } = await query.graph({
+  const { data: orderSellers } = await query.graph({
     entity: "order_seller",
-    filters: { seller_id: sellerId, order_id: orderIds },
-    fields: ["seller_id"],
+    filters: { order_id: orderIds },
+    fields: ["order_id", "seller_id"],
   })
 
-  if (!sellerOrder) {
+  const ownOrderIds = new Set(
+    (orderSellers as { order_id: string; seller_id: string }[])
+      .filter((link) => link.seller_id === sellerId)
+      .map((link) => link.order_id)
+  )
+
+  if (!ownOrderIds.size) {
     throw new MedusaError(
       MedusaError.Types.NOT_FOUND,
       `Payment with id: ${paymentId} was not found`
+    )
+  }
+
+  // A cart payment shared with other sellers' orders carries the whole
+  // purchase, so only the marketplace operator may read or move it.
+  if (orderIds.some((id) => !ownOrderIds.has(id))) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      `Payment with id: ${paymentId} is shared with other sellers' orders and can only be managed by the marketplace operator`
     )
   }
 }

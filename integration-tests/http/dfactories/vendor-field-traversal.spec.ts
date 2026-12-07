@@ -1,0 +1,499 @@
+import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import {
+    IProductModuleService,
+    IRegionModuleService,
+    ISalesChannelModuleService,
+    MedusaContainer,
+} from "@medusajs/framework/types"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { MercurModules } from "@mercurjs/types"
+
+import { OFFER_PRODUCT_DETAIL_FIELDS } from "../../../packages/vendor/src/pages/offers/common/constants"
+import { DEFAULT_FIELDS as PANEL_ORDER_FIELDS } from "../../../packages/vendor/src/pages/orders/[id]/constants"
+import {
+    adminHeaders,
+    createAdminUser,
+    generatePublishableKey,
+    generateStoreHeaders,
+} from "../../helpers/create-admin-user"
+import { createCustomerUser } from "../../helpers/create-customer-user"
+import { assignProductsToSeller } from "../../helpers/create-product"
+import {
+    completeSplitOrderGroupCheckout,
+    seedSellerOfferWithShipping,
+} from "../../helpers/split-order-checkout"
+
+jest.setTimeout(240000)
+
+const B_IBAN = "IR990000000000000000000099"
+const A_IBAN = "IR110000000000000000000011"
+// Store B's price on the variant both stores sell: nothing else in a body is this number.
+const B_PRICE_ON_SHARED_VARIANT = 98765
+
+/**
+ * What a store reads through `fields`, `order` and its own payments.
+ *
+ * Vendor routes hand the caller's `fields` straight to `query.graph`. On
+ * Medusa 2.18 a query config's `allowed` list is inert (rbac_filter_fields is
+ * off) and `req.disallowed` is never read, so nothing stopped a path that
+ * starts at the store's own record from walking into another store:
+ *
+ *  - R2-31 / R2-02: a product, a buyer or a category is shared by every store
+ *    that sells or serves it, so `sellers.payment_details` and
+ *    `sellers.member_invites.token` reached other stores' bank details and
+ *    invite tokens, from /vendor/sellers/me as well;
+ *  - MHCH-1C: an offer's prices live on its variant's shared price set, so
+ *    `variants.prices` read every store's prices of that variant;
+ *  - R2-05 (#1800): an offer's `line_items` are buyers' cart lines, the order
+ *    defaults returned the cart and its payment sessions' provider data;
+ *  - MHCH-3: a store owning one order of a two-store checkout read and
+ *    captured the payment that pays both.
+ *
+ * The store's own data must still come back: the store page reads its bank
+ * details through these routes.
+ */
+medusaIntegrationTestRunner({
+    testSuite: ({ getContainer, api, dbConnection }) => {
+        describe("Vendor - a store's queries stay on its own data", () => {
+            let appContainer: MedusaContainer
+            let sellerA: any
+            let sellerB: any
+            let productId: string
+            let customerId: string
+            let orderA: string
+            let orderB: string
+            let cartId: string
+            let sharedPaymentId: string
+            let soloPaymentId: string
+            let inviteToken: string
+            let priceListId: string
+
+            const query = () =>
+                appContainer.resolve(ContainerRegistrationKeys.QUERY)
+
+            const cartOf = async (orderId: string) => {
+                const {
+                    data: [order],
+                } = await query().graph({
+                    entity: "order",
+                    filters: { id: orderId },
+                    fields: ["id", "cart.id", "cart.payment_collection.payments.id"],
+                })
+                return (order as any).cart
+            }
+
+            const capturesOf = async (paymentId: string) => {
+                const {
+                    data: [payment],
+                } = await query().graph({
+                    entity: "payment",
+                    filters: { id: paymentId },
+                    fields: ["id", "captures.id"],
+                })
+                return (payment as any).captures
+            }
+
+            beforeAll(async () => {
+                appContainer = getContainer()
+                await createAdminUser(dbConnection, adminHeaders, appContainer)
+
+                const buyer = await createCustomerUser(appContainer, {
+                    email: "traversal-buyer@test.com",
+                    first_name: "Traversal",
+                    last_name: "Buyer",
+                })
+                customerId = buyer.customer.id
+                const apiKey = await generatePublishableKey(appContainer)
+                const storeHeaders = {
+                    headers: {
+                        ...generateStoreHeaders({ publishableKey: apiKey }).headers,
+                        ...buyer.headers.headers,
+                    },
+                }
+
+                const salesChannel = await appContainer
+                    .resolve<ISalesChannelModuleService>(Modules.SALES_CHANNEL)
+                    .createSalesChannels({ name: "Traversal Channel" })
+                const region = await appContainer
+                    .resolve<IRegionModuleService>(Modules.REGION)
+                    .createRegions({
+                        name: "Traversal Region",
+                        currency_code: "usd",
+                        countries: ["us"],
+                    })
+                await appContainer.resolve(ContainerRegistrationKeys.LINK).create({
+                    [Modules.REGION]: { region_id: region.id },
+                    [Modules.PAYMENT]: { payment_provider_id: "pp_system_default" },
+                })
+
+                sellerA = await seedSellerOfferWithShipping({
+                    container: appContainer,
+                    api,
+                    salesChannelId: salesChannel.id,
+                    email: "traversal-a@test.com",
+                    name: "TraversalA",
+                    stocked: 20,
+                    offerPrice: 2500,
+                })
+                sellerB = await seedSellerOfferWithShipping({
+                    container: appContainer,
+                    api,
+                    salesChannelId: salesChannel.id,
+                    email: "traversal-b@test.com",
+                    name: "TraversalB",
+                    stocked: 20,
+                    offerPrice: 4000,
+                })
+
+                // Store A's product is sold by both stores, and B prices its variant too.
+                productId = sellerA.offer.product_id
+                await assignProductsToSeller(appContainer, sellerA.sellerId, [productId])
+                await assignProductsToSeller(appContainer, sellerB.sellerId, [productId])
+                await api.post(
+                    `/vendor/offers`,
+                    {
+                        sku: "TRAVERSAL-B-ON-A",
+                        variant_id: sellerA.offer.variant_id,
+                        shipping_profile_id: sellerB.offer.shipping_profile_id,
+                        inventory_items: [{ title: "Traversal B stock", required_quantity: 1 }],
+                        prices: [{ amount: B_PRICE_ON_SHARED_VARIANT, currency_code: "usd" }],
+                    },
+                    sellerB.headers
+                )
+                priceListId = (
+                    await api.post(
+                        `/vendor/price-lists`,
+                        {
+                            title: "Traversal sale",
+                            description: "traversal",
+                            type: "override",
+                            status: "active",
+                            prices: [
+                                {
+                                    variant_id: sellerA.offer.variant_id,
+                                    currency_code: "usd",
+                                    amount: 2222,
+                                },
+                            ],
+                        },
+                        sellerA.headers
+                    )
+                ).data.price_list.id
+
+                await api.post(
+                    `/vendor/sellers/${sellerB.sellerId}/payment-details`,
+                    { holder_name: "Store B", iban: B_IBAN, account_number: "B-ACCOUNT" },
+                    sellerB.headers
+                )
+                await api.post(
+                    `/vendor/sellers/${sellerA.sellerId}/payment-details`,
+                    { holder_name: "Store A", iban: A_IBAN },
+                    sellerA.headers
+                )
+                const invite = await appContainer
+                    .resolve<any>(MercurModules.SELLER)
+                    .createMemberInvites({
+                        seller_id: sellerB.sellerId,
+                        phone: "+989120000099",
+                        role_id: "role_traversal",
+                    })
+                inviteToken = invite.token
+
+                const productModule = appContainer.resolve<IProductModuleService>(
+                    Modules.PRODUCT
+                )
+                const category = await productModule.createProductCategories({
+                    name: "Traversal Shared",
+                    handle: "traversal-shared",
+                    is_active: true,
+                })
+                await productModule.updateProducts(productId, {
+                    category_ids: [category.id],
+                })
+
+                // One cart, both stores: the buyer becomes a customer of both, and
+                // one payment pays both orders.
+                const checkout = {
+                    container: appContainer,
+                    api,
+                    storeHeaders,
+                    regionId: region.id,
+                    salesChannelId: salesChannel.id,
+                    email: buyer.customer.email!,
+                }
+                const orders = await completeSplitOrderGroupCheckout({
+                    ...checkout,
+                    offerIds: [sellerA.offer.id, sellerB.offer.id],
+                })
+                const { data: links } = await query().graph({
+                    entity: "order_seller",
+                    filters: { order_id: orders.map((o) => o.id) },
+                    fields: ["order_id", "seller_id"],
+                })
+                const orderOf = (seller: any) =>
+                    (links as any[]).find((l) => l.seller_id === seller.sellerId)
+                        .order_id as string
+                orderA = orderOf(sellerA)
+                orderB = orderOf(sellerB)
+                const sharedCart = await cartOf(orderA)
+                cartId = sharedCart.id
+                sharedPaymentId = sharedCart.payment_collection.payments[0].id
+
+                // A cart of store A alone: its payment is A's own.
+                const [solo] = await completeSplitOrderGroupCheckout({
+                    ...checkout,
+                    offerIds: [sellerA.offer.id],
+                })
+                soloPaymentId = (await cartOf(solo.id)).payment_collection.payments[0].id
+            })
+
+            const get = (url: string, headers: any) =>
+                api.get(url, headers).catch((e: any) => e.response)
+            const post = (url: string, body: any, headers: any) =>
+                api.post(url, body, headers).catch((e: any) => e.response)
+
+            const text = (res: any) => JSON.stringify(res.data)
+
+            const amountsIn = (node: any): number[] =>
+                Array.isArray(node)
+                    ? node.flatMap(amountsIn)
+                    : node && typeof node === "object"
+                      ? Object.entries(node).flatMap(([key, value]) =>
+                            key === "amount" ? [Number(value)] : amountsIn(value)
+                        )
+                      : []
+
+            describe("R2-31 / R2-02: another store's bank details and invite tokens", () => {
+                it.each([
+                    [
+                        "a shared product",
+                        () =>
+                            `/vendor/products/${productId}?fields=id,sellers.id,sellers.payment_details.*,sellers.member_invites.token`,
+                    ],
+                    [
+                        "a shared buyer",
+                        () =>
+                            `/vendor/customers/${customerId}?fields=id,sellers.id,sellers.payment_details.*,sellers.member_invites.token`,
+                    ],
+                    [
+                        "a category",
+                        () =>
+                            `/vendor/product-categories?fields=id,products.id,products.sellers.payment_details.*,products.sellers.member_invites.token`,
+                    ],
+                    [
+                        "the store's own record (/vendor/sellers/me)",
+                        () =>
+                            `/vendor/sellers/me?fields=id,products.id,products.sellers.payment_details.*,products.sellers.member_invites.token`,
+                    ],
+                    [
+                        "a differently cased path",
+                        () =>
+                            `/vendor/Sellers/Me/?fields=id,products.id,products.sellers.payment_details.*`,
+                    ],
+                ])("are not reachable through %s", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(text(res)).not.toContain(B_IBAN)
+                    expect(text(res)).not.toContain(inviteToken)
+                    expect(res.status).toEqual(400)
+                })
+
+                it("refuses a sort key that walks into another store", async () => {
+                    const res = await get(
+                        `/vendor/customers?order=sellers.payment_details.iban`,
+                        sellerA.headers
+                    )
+
+                    expect(res.status).toEqual(400)
+                })
+
+                it("still returns the store's own bank details to its owner, as the store page asks", async () => {
+                    const own = await get(
+                        `/vendor/sellers/me?fields=+payment_details.*,+professional_details.*`,
+                        sellerA.headers
+                    )
+                    expect(own.status).toEqual(200)
+                    expect(own.data.seller.payment_details.iban).toEqual(A_IBAN)
+
+                    const me = await get(
+                        `/vendor/members/me?fields=+seller.*,+seller.address.*,+seller.payment_details.*,+seller.professional_details.*`,
+                        sellerA.headers
+                    )
+                    expect(me.status).toEqual(200)
+                    expect(me.data.seller_member.seller.payment_details.iban).toEqual(A_IBAN)
+
+                    const byId = await get(
+                        `/vendor/sellers/${sellerA.sellerId}?fields=+address.*,+payment_details.*,+professional_details.*`,
+                        sellerA.headers
+                    )
+                    expect(byId.status).toEqual(200)
+                    expect(byId.data.seller.payment_details.iban).toEqual(A_IBAN)
+                })
+            })
+
+            describe("MHCH-1C: another store's prices on a shared variant", () => {
+                it.each([
+                    ["a product", () => `/vendor/products/${productId}?fields=id,+variants.prices.*`],
+                    ["a differently cased path", () => `/vendor/Products/${productId}/?fields=id,+variants.prices.*`],
+                    ["a product's variants", () => `/vendor/products/${productId}/variants?fields=id,prices.*`],
+                    ["a category", () => `/vendor/product-categories?fields=id,products.variants.prices.*`],
+                    ["an offer's variant", () => `/vendor/offers/${sellerA.offer.id}?fields=id,product_variant.prices.*`],
+                    ["a price list's price set", () => `/vendor/price-lists/${priceListId}?fields=id,prices.price_set.prices.*`],
+                ])("are not reachable through %s", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(amountsIn(res.data)).not.toContain(B_PRICE_ON_SHARED_VARIANT)
+                    expect(res.status).toEqual(400)
+                })
+
+                it("the offer page and the price list editor still load the store's own prices", async () => {
+                    const offerPage = await get(
+                        `/vendor/products/${productId}?fields=${OFFER_PRODUCT_DETAIL_FIELDS}`,
+                        sellerA.headers
+                    )
+                    expect(offerPage.status).toEqual(200)
+                    expect(amountsIn(offerPage.data)).toContain(2500)
+                    expect(amountsIn(offerPage.data)).not.toContain(B_PRICE_ON_SHARED_VARIANT)
+
+                    // use-price-list-edit-grid.tsx
+                    const editor = await get(
+                        `/vendor/price-lists/${priceListId}?fields=id,title,+prices.amount,+prices.currency_code,+prices.price_set.variant.id,+prices.price_rules.attribute,+prices.price_rules.value`,
+                        sellerA.headers
+                    )
+                    expect(editor.status).toEqual(200)
+                    expect(amountsIn(editor.data)).toEqual([2222])
+                })
+
+                it("the order page still loads, with only the store's own prices on its lines", async () => {
+                    const res = await get(
+                        `/vendor/orders/${orderA}?fields=${PANEL_ORDER_FIELDS}`,
+                        sellerA.headers
+                    )
+
+                    expect(res.status).toEqual(200)
+                    const prices = res.data.order.items.flatMap(
+                        (item: any) => item.variant?.prices ?? []
+                    )
+                    expect(prices.map((p: any) => Number(p.amount))).not.toContain(
+                        B_PRICE_ON_SHARED_VARIANT
+                    )
+                    expect(prices.map((p: any) => Number(p.amount))).toContain(2500)
+                    expect(res.data.order.payment_status).toEqual("authorized")
+                })
+            })
+
+            describe("R2-05: buyers' carts and payment provider data", () => {
+                it("an offer's line items, which are buyers' cart lines, are refused", async () => {
+                    const res = await get(
+                        `/vendor/offers/${sellerA.offer.id}?fields=id,+line_items.cart_id,+line_items.cart.email`,
+                        sellerA.headers
+                    )
+
+                    expect(text(res)).not.toContain(cartId)
+                    expect(res.status).toEqual(400)
+                })
+
+                it("the order group, which names the cart and every store's order, is refused", async () => {
+                    const res = await get(
+                        `/vendor/orders/${orderA}?fields=+order_group.*,+order_group.orders.id`,
+                        sellerA.headers
+                    )
+
+                    expect(text(res)).not.toContain(cartId)
+                    expect(text(res)).not.toContain(orderB)
+                    expect(res.status).toEqual(400)
+                })
+
+                it("a buyer's orders with other stores are refused", async () => {
+                    const res = await get(
+                        `/vendor/customers/${customerId}?fields=id,orders.id`,
+                        sellerA.headers
+                    )
+
+                    expect(text(res)).not.toContain(orderB)
+                    expect(res.status).toEqual(400)
+                })
+
+                it("the order page shows the payment status but no payment provider data", async () => {
+                    const res = await get(`/vendor/orders/${orderA}`, sellerA.headers)
+
+                    expect(res.status).toEqual(200)
+                    const [collection] = res.data.order.payment_collections
+                    for (const session of collection.payment_sessions ?? []) {
+                        expect(session).not.toHaveProperty("data")
+                        expect(session).not.toHaveProperty("context")
+                    }
+                    for (const payment of collection.payments ?? []) {
+                        expect(payment).not.toHaveProperty("data")
+                    }
+                    expect(collection.status).toBeDefined()
+                    expect(res.data.order.payment_status).toEqual("authorized")
+                    expect(res.data.order).not.toHaveProperty("cart")
+                })
+
+                it("an order action answers without the buyer's cart", async () => {
+                    const res = await post(
+                        `/vendor/orders/${orderA}/complete`,
+                        {},
+                        sellerA.headers
+                    )
+
+                    expect(text(res)).not.toContain(cartId)
+                    expect(res.status).toEqual(200)
+                    expect(res.data.order).not.toHaveProperty("cart")
+                })
+
+                it("a payment's provider data is not returned", async () => {
+                    const res = await get(
+                        `/vendor/payments/${soloPaymentId}?fields=+data,+payment_session.*,+payment_collection.payment_sessions.*`,
+                        sellerA.headers
+                    )
+
+                    expect(res.status).toEqual(200)
+                    expect(res.data.payment).not.toHaveProperty("data")
+                    expect(res.data.payment.payment_session).not.toHaveProperty("data")
+                    expect(res.data.payment.payment_session).not.toHaveProperty("context")
+                    for (const session of res.data.payment.payment_collection.payment_sessions) {
+                        expect(session).not.toHaveProperty("data")
+                        expect(session).not.toHaveProperty("context")
+                    }
+                })
+            })
+
+            describe("MHCH-3: the payment of a two-store checkout", () => {
+                it("is not shown to one of its stores", async () => {
+                    const res = await get(`/vendor/payments/${sharedPaymentId}`, sellerA.headers)
+
+                    expect(res.status).toEqual(400)
+                    expect(res.data.message).toEqual(
+                        `Payment with id: ${sharedPaymentId} is shared with other sellers' orders and can only be managed by the marketplace operator`
+                    )
+                })
+
+                it("is not captured by one of its stores", async () => {
+                    const res = await post(
+                        `/vendor/payments/${sharedPaymentId}/capture`,
+                        {},
+                        sellerA.headers
+                    )
+
+                    expect(await capturesOf(sharedPaymentId)).toEqual([])
+                    expect(res.status).toEqual(400)
+                })
+
+                it("a store still reads and captures a payment of its own orders alone", async () => {
+                    expect((await get(`/vendor/payments/${soloPaymentId}`, sellerA.headers)).status).toEqual(200)
+                    expect((await get(`/vendor/payments/${soloPaymentId}`, sellerB.headers)).status).toEqual(404)
+
+                    const res = await post(
+                        `/vendor/payments/${soloPaymentId}/capture`,
+                        {},
+                        sellerA.headers
+                    )
+                    expect(res.status).toEqual(200)
+                    expect(await capturesOf(soloPaymentId)).toHaveLength(1)
+                })
+            })
+        })
+    },
+})

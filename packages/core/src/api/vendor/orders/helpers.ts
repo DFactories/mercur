@@ -9,6 +9,31 @@ export {
   withCartPaymentCollectionFields,
 } from "../../utils/split-order-payment-status"
 
+type PriceRows = { id?: string }[] | null
+
+type OrderLinePrices = {
+  variant?: { prices?: PriceRows } | null
+  offer?: { prices?: PriceRows } | null
+}
+
+/**
+ * A variant's prices are every store's: its price set holds each store's offer
+ * and price-list prices for it. The order page reads `items.variant.prices`,
+ * so a line keeps only the prices of its own offer.
+ */
+export const keepOwnOfferPrices = (order: { items?: unknown[] | null }) => {
+  for (const item of (order.items ?? []) as OrderLinePrices[]) {
+    const variant = item?.variant
+    if (!variant?.prices) {
+      continue
+    }
+    const own = new Set(item.offer?.prices?.map((price) => price.id))
+    variant.prices = variant.prices.filter(
+      (price) => !!price.id && own.has(price.id)
+    )
+  }
+}
+
 export const validateSellerOrder = async (
   scope: MedusaContainer,
   sellerId: string,

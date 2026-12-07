@@ -1,0 +1,211 @@
+import type {
+  MedusaNextFunction,
+  MedusaRequest,
+  MedusaResponse,
+} from "@medusajs/framework/http"
+import { MedusaError } from "@medusajs/framework/utils"
+
+import { vendorStoreDisallowedFields } from "../vendor/stores/query-config"
+
+/**
+ * What a `fields` or `order` path may walk on a vendor route.
+ *
+ * Vendor routes hand the caller's `fields` to `query.graph`, and Medusa 2.18
+ * enforces neither usual guard: a query config's `allowed` list applies only
+ * behind the off-by-default `rbac_filter_fields` flag, and `req.disallowed`
+ * (upstream #1649, and `restrictVendorFields` on the 2.4.1 line) is never
+ * read. A path starting at the store's own record walked into every other
+ * store through the records stores share: a product, a buyer or a category is
+ * linked to each store that sells or serves it.
+ *
+ * The raw query is checked here, before any route's validator parses it, and
+ * a path into another store, a buyer's cart or a shared price set is refused
+ * with a 400. The panels never send one: `guard-vendor-fields.spec.ts` runs
+ * every field list they send through `vendorFieldRefusal`.
+ */
+
+/** Another store, its team or an invite to it. */
+const OTHER_STORES = new Set(["sellers", "seller_members", "token", "token_hash"])
+
+const STORE_PRIVATE = new Set([
+  "payment_details",
+  "professional_details",
+  "member_invites",
+  "members",
+])
+
+/** What the store page reads of the caller's own store. */
+const OWN_STORE_READABLE = new Set(["payment_details", "professional_details"])
+
+/**
+ * An offer's `line_items` are the cart lines of buyers' open carts (#1800), a
+ * buyer's `orders` are its orders with every store, and an order group names
+ * the cart and each store's order.
+ */
+const SHARED_RECORDS = new Set(["line_items", "orders", "order_group", "order_groups"])
+
+/** A cart id unlocks the cart on the store API: `cart`, `cart_id`, `order_cart`... */
+const CART = /(^|_)carts?(_|$)/
+
+/** A variant's price set holds every store's offer and price-list prices for it. */
+const VARIANT = new Set(["variant", "variants", "product_variant", "product_variants"])
+const PRICE_SET = new Set(["price_set", "price_sets"])
+
+const SELLER_ROOTED =
+  /^\/vendor\/sellers\/[^/]+(\/(address|payment-details|professional-details))?$/
+const MEMBER_ROOTED = /^\/vendor\/members\/me$/
+const VARIANT_ROOTED = /^\/vendor\/(product-variants|products\/[^/]+\/variants)(\/|$)/
+// The order page asks for `items.variant.prices`; these handlers keep only the
+// line's own offer prices (keepOwnOfferPrices).
+const ORDER_READS = /^\/vendor\/orders(\/[^/]+)?$/
+
+const segmentsOf = (path: string): string[] =>
+  path
+    .trim()
+    .replace(/^[\s+\-*]+/, "")
+    .replace(/(\.\*)+$/, "")
+    .split(".")
+    .map((segment) => segment.trim().replace(/^\*+/, "").toLowerCase())
+    .filter((segment) => segment && segment !== "*")
+
+const isRefused = (segments: string[], route: string, method: string): boolean =>
+  segments.some((segment, i) => {
+    const parent = segments[i - 1]
+
+    // That route's static `disallowed` drops these itself and still answers 200.
+    if (route === "/vendor/stores" && vendorStoreDisallowedFields.includes(segment)) {
+      return false
+    }
+    if (CART.test(segment) || OTHER_STORES.has(segment) || SHARED_RECORDS.has(segment)) {
+      return true
+    }
+    // Below the root a store is another store (upstream #1828).
+    if (segment === "seller" && i > 0) {
+      return true
+    }
+    if (STORE_PRIVATE.has(segment)) {
+      const own =
+        OWN_STORE_READABLE.has(segment) &&
+        ((i === 0 && SELLER_ROOTED.test(route)) ||
+          (i === 1 && parent === "seller" && MEMBER_ROOTED.test(route)))
+      return !own
+    }
+    if (segment === "prices" || PRICE_SET.has(segment)) {
+      if (parent === undefined ? VARIANT_ROOTED.test(route) : VARIANT.has(parent)) {
+        return !(
+          segment === "prices" &&
+          parent !== undefined &&
+          method === "GET" &&
+          ORDER_READS.test(route)
+        )
+      }
+      return segment === "prices" && parent !== undefined && PRICE_SET.has(parent)
+    }
+    return false
+  })
+
+/**
+ * The first of `paths` that `route` may not return. Express matches a route
+ * case-insensitively and with or without a trailing slash, so `route` is
+ * compared the same way.
+ */
+export const vendorFieldRefusal = (
+  route: string,
+  method: string,
+  paths: string[]
+): string | undefined => {
+  const at = route.toLowerCase().replace(/\/+$/, "")
+  return paths.find((path) => isRefused(segmentsOf(path), at, method.toUpperCase()))
+}
+
+const requestedPaths = (value: unknown): string[] | undefined => {
+  if (value === undefined) {
+    return []
+  }
+  if (typeof value === "string") {
+    return value.split(",")
+  }
+  if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
+    return (value as string[]).flatMap((item) => item.split(","))
+  }
+  return undefined
+}
+
+const PAYMENT_RECORDS = new Set([
+  "payment",
+  "payments",
+  "payment_session",
+  "payment_sessions",
+  "account_holder",
+  "account_holders",
+])
+
+/**
+ * Provider data and session context are the buyer's payment page: the cart id,
+ * the redirect URL, the gateway's raw answers and the customer record. They
+ * leave no vendor response, whichever field list or server default (the order
+ * routes load the cart's sessions for the payment status) selected them.
+ */
+export const dropPaymentProviderData = (
+  node: unknown,
+  key?: string,
+  seen = new WeakSet<object>()
+): void => {
+  if (Array.isArray(node)) {
+    node.forEach((item) => dropPaymentProviderData(item, key, seen))
+    return
+  }
+  if (!node || typeof node !== "object") {
+    return
+  }
+  const record = node as Record<string, unknown>
+  if (key && PAYMENT_RECORDS.has(key)) {
+    delete record.data
+    delete record.context
+  }
+  if (seen.has(record)) {
+    return
+  }
+  seen.add(record)
+  for (const [childKey, child] of Object.entries(record)) {
+    dropPaymentProviderData(child, childKey, seen)
+  }
+}
+
+export const guardVendorFields = (
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  const fields = requestedPaths(req.query.fields)
+  const order = requestedPaths(req.query.order)
+
+  if (!fields || !order) {
+    return next(
+      new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "fields and order must be comma-separated strings"
+      )
+    )
+  }
+
+  // A methodless middleware runs before the route is matched, so `req.route`
+  // is unset; `baseUrl` is the path the `/vendor/*` matcher consumed.
+  const refused = vendorFieldRefusal(req.baseUrl, req.method, [...fields, ...order])
+  if (refused !== undefined) {
+    return next(
+      new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `Field ${refused.trim()} is not available on this route`
+      )
+    )
+  }
+
+  const json = res.json.bind(res)
+  res.json = ((body: unknown) => {
+    dropPaymentProviderData(body)
+    return json(body)
+  }) as typeof res.json
+
+  return next()
+}
