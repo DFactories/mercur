@@ -31,7 +31,9 @@ import {
  * on another store's order line, where that store's fulfilment then consumes
  * it. A return, claim or exchange shipping method also takes no other store's
  * shipping option: Medusa books a return's fulfilment at the warehouse of the
- * option's service zone and sends the buyer to that warehouse's address.
+ * option's service zone and sends the buyer to that warehouse's address. Nor
+ * is a line added to an order tied to another store's offer, whose stock every
+ * later confirmed edit would reserve.
  *
  * Both stores sell in one checkout, so each has an order of its own. Every
  * refusal is sent by the intruder, on its own order, naming the owner's
@@ -538,6 +540,107 @@ medusaIntegrationTestRunner({
                         outbound,
                         shippingOptionNotFound(owner.shippingOptionId)
                     )
+                })
+            })
+
+            describe("lines added to an order", () => {
+                // An added line carries its offer in metadata.offer_id until the
+                // confirm subscriber links it; a variant line kept the request's
+                // own metadata, and every later confirmed edit reserves stock for
+                // each line through its offer.
+                it("POST /vendor/order-edits/:id/items cannot tie a line to another store's offer through its metadata", async () => {
+                    const {
+                        data: [ownOffer],
+                    } = await query().graph({
+                        entity: "offer",
+                        fields: ["id", "variant_id"],
+                        filters: { id: intruder.offerId },
+                    })
+
+                    const confirmEdit = async (items: unknown[]) => {
+                        await send(
+                            `/vendor/order-edits`,
+                            { order_id: intruder.orderId },
+                            intruder.headers
+                        )
+                        const added = await send(
+                            `/vendor/order-edits/${intruder.orderId}/items`,
+                            { items },
+                            intruder.headers
+                        )
+                        expect(added.status).toEqual(200)
+                        await send(
+                            `/vendor/order-edits/${intruder.orderId}/request`,
+                            {},
+                            intruder.headers
+                        )
+                        const confirmed = await send(
+                            `/vendor/order-edits/${intruder.orderId}/confirm`,
+                            {},
+                            intruder.headers
+                        )
+                        expect(confirmed.status).toEqual(200)
+                    }
+
+                    const linesOf = async () => {
+                        const {
+                            data: [order],
+                        } = await query().graph({
+                            entity: "order",
+                            fields: ["id", "items.id", "items.offer.id"],
+                            filters: { id: intruder.orderId },
+                        })
+                        return (
+                            order as {
+                                items: { id: string; offer?: { id?: string } | null }[]
+                            }
+                        ).items
+                    }
+
+                    const addedOwnLines = (
+                        lines: Awaited<ReturnType<typeof linesOf>>
+                    ) =>
+                        lines.filter(
+                            (line) =>
+                                line.id !== intruder.lineItemId &&
+                                line.offer?.id === intruder.offerId
+                        )
+
+                    await confirmEdit([
+                        { offer_id: intruder.offerId, quantity: 1 },
+                        {
+                            variant_id: (ownOffer as { variant_id: string }).variant_id,
+                            quantity: 1,
+                            unit_price: 1000,
+                            metadata: { offer_id: owner.offerId },
+                        },
+                    ])
+
+                    // The subscriber links both lines in one pass.
+                    let lines = await linesOf()
+                    for (
+                        let attempt = 0;
+                        attempt < 40 && !addedOwnLines(lines).length;
+                        attempt++
+                    ) {
+                        await new Promise((resolve) => setTimeout(resolve, 250))
+                        lines = await linesOf()
+                    }
+                    expect(addedOwnLines(lines)).toHaveLength(1)
+
+                    await confirmEdit([{ offer_id: intruder.offerId, quantity: 1 }])
+
+                    const ownerReservations = await inventory().listReservationItems({
+                        inventory_item_id: owner.itemId,
+                    })
+                    expect(ownerReservations.map((r) => r.line_item_id)).toEqual([
+                        owner.lineItemId,
+                    ])
+                    expect(
+                        (await linesOf()).filter(
+                            (line) => line.offer?.id === owner.offerId
+                        )
+                    ).toHaveLength(0)
                 })
             })
 

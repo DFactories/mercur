@@ -84,12 +84,36 @@ export default async function linkOrderLineItemsToOffersHandler({
     return
   }
 
-  await link.create(
-    pairs.map((pair) => ({
-      [Modules.ORDER]: { order_line_item_id: pair.line_item_id },
-      [MercurModules.OFFER]: { offer_id: pair.offer_id },
-    }))
+  // A variant line keeps the metadata its request sent, so the marker may name
+  // another store's offer; once linked, later edits reserve that offer's stock.
+  const {
+    data: [orderSeller],
+  } = await query.graph({
+    entity: "order_seller",
+    fields: ["seller_id"],
+    filters: { order_id: orderId },
+  })
+  const sellerId = (orderSeller as { seller_id?: string } | undefined)?.seller_id
+  const { data: offers } = await query.graph({
+    entity: "offer",
+    fields: ["id", "seller_id"],
+    filters: { id: pairs.map((pair) => pair.offer_id) },
+  })
+  const linkableOfferIds = new Set(
+    (offers as { id: string; seller_id: string | null }[])
+      .filter((offer) => !sellerId || offer.seller_id === sellerId)
+      .map((offer) => offer.id)
   )
+  const linkable = pairs.filter((pair) => linkableOfferIds.has(pair.offer_id))
+
+  if (linkable.length) {
+    await link.create(
+      linkable.map((pair) => ({
+        [Modules.ORDER]: { order_line_item_id: pair.line_item_id },
+        [MercurModules.OFFER]: { offer_id: pair.offer_id },
+      }))
+    )
+  }
 
   // Clean up the metadata marker so the link isn't re-attempted on later
   // events for the same order.
