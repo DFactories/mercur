@@ -148,7 +148,7 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                 }
             )
 
-            const { ordersToCreate, sellerOrdersMap, offerIdsByOrderId } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data }, ({ cart, shippingOptionsData }) => {
+            const { ordersToCreate, sellerOrdersMap, orderLineOfferPairs } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data }, ({ cart, shippingOptionsData }) => {
                 const cartSellerIds = new Set<string>(
                     (cart.items ?? [])
                         .map((item: any) => item.offer?.seller_id)
@@ -163,7 +163,10 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
 
                 const sellerOrdersMap: Record<string, string> = {}
                 const ordersToCreate: (CreateOrderDTO & { id: string })[] = []
-                const offerIdsByOrderId: Record<string, (string | null)[]> = {}
+                const orderLineOfferPairs: Array<{
+                    order_line_item_id: string
+                    offer_id: string
+                }> = []
 
                 Array.from(cartSellerIds).map((sellerId) => {
                     const sellerCartItems = (cart.items ?? []).filter(
@@ -202,7 +205,17 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                             taxLines: item.tax_lines ?? [],
                             adjustments: item.adjustments ?? [],
                         }
-                        return prepareLineItemData(input)
+                        const lineItem = prepareLineItemData(input)
+                        // createOrders returns order.items in no defined order, so pair by
+                        // the line id generated here, not by position.
+                        const offerId = (item as { offer?: { id: string } | null }).offer?.id
+                        if (offerId) {
+                            orderLineOfferPairs.push({
+                                order_line_item_id: lineItem.id,
+                                offer_id: offerId,
+                            })
+                        }
+                        return lineItem
                     })
 
                     const shippingMethods = sellerCartShippingMethods.map((sm) => {
@@ -280,16 +293,12 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                     })
 
                     sellerOrdersMap[sellerId] = orderId
-                    offerIdsByOrderId[orderId] = sellerCartItems.map(
-                        (item: any) =>
-                            (item.offer?.id as string | undefined) ?? null,
-                    )
                 })
 
                 return {
                     sellerOrdersMap,
                     ordersToCreate,
-                    offerIdsByOrderId,
+                    orderLineOfferPairs,
                 }
             })
 
@@ -328,30 +337,6 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
             const [createdOrderGroup, createdOrders] = parallelize(
                 createOrderGroupStep(orderGroupData),
                 createOrdersStep(ordersToCreate)
-            )
-
-            const orderLineOfferPairs = transform(
-                { createdOrders, offerIdsByOrderId },
-                ({ createdOrders, offerIdsByOrderId }) => {
-                    const pairs: Array<{
-                        order_line_item_id: string
-                        offer_id: string
-                    }> = []
-                    for (const order of createdOrders) {
-                        const offerIds = offerIdsByOrderId[order.id] ?? []
-                        const items = order.items ?? []
-                        for (let i = 0; i < items.length; i++) {
-                            const offerId = offerIds[i]
-                            if (offerId) {
-                                pairs.push({
-                                    order_line_item_id: items[i].id,
-                                    offer_id: offerId,
-                                })
-                            }
-                        }
-                    }
-                    return pairs
-                }
             )
 
             mirrorLineItemOfferLinksToOrderStep({
