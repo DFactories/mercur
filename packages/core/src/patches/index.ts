@@ -115,6 +115,7 @@ function applyToCopy(
 export function applyMercurPatches(options: ApplyPatchesOptions = {}): void {
   const disabled = new Set(options.disabled ?? [])
   const logger = options.logger ?? console
+  const patchedPackages = new Set<string>()
 
   for (const entry of PATCHES) {
     if (disabled.has(entry.file)) {
@@ -153,10 +154,17 @@ export function applyMercurPatches(options: ApplyPatchesOptions = {}): void {
         `${entry.package}`
     )
 
-    // Load the patched package now rather than leaving it to Medusa: the
-    // override only bites on first require, so failing here keeps the failure
-    // next to the patch that caused it.
-    require(entry.package)
+    patchedPackages.add(entry.package)
+  }
+
+  // Load the patched packages now rather than leaving it to Medusa: the
+  // override only bites on first require, so failing here keeps the failure
+  // next to the patches that caused it. Only once every patch is registered:
+  // requiring the package after its first patch compiled the files a later
+  // patch targets unpatched, and a step compiled unpatched stays in every
+  // workflow composed around it, whatever the reload does afterwards.
+  for (const packageName of patchedPackages) {
+    require(packageName)
   }
 }
 

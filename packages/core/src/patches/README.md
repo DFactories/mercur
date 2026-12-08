@@ -17,7 +17,12 @@ normal `@mercurjs/core` upgrade.
 **In memory, never to disk.** A server boot has no business mutating installed
 packages, and workers would race each other doing it. `loader.ts` installs a
 `.js` loader hook and compiles the patched source in place of the original on
-first require.
+first require. Every patch is registered before `applyMercurPatches` requires a
+patched package: a file compiled once from its unpatched source stays unpatched
+in whatever composed it, and while the reload below rescues a workflow module,
+which re-registers under its id, a step's handler is held by every workflow
+composed around it. `load-order.unit.spec.ts` fails when a patched file is first
+compiled unpatched.
 
 `withMercur()` is not always the first thing to pull in a target package —
 `@medusajs/test-utils` requires `@medusajs/core-flows` before it loads
