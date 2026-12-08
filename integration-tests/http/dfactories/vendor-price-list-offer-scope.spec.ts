@@ -10,6 +10,8 @@ import { MercurModules, SellerStatus } from "@mercurjs/types"
 import { createSellerUser } from "../../helpers/create-seller-user"
 import { createVendorProduct } from "../../helpers/create-product"
 import {
+  adminHeaders,
+  createAdminUser,
   generatePublishableKey,
   generateStoreHeaders,
 } from "../../helpers/create-admin-user"
@@ -38,7 +40,12 @@ import {
  *   - a variant the seller has no offer on cannot be priced;
  *   - with several own offers on a variant, the caller must say which;
  *   - `update` / `delete` only touch prices that are in this price list, and an
- *     edited row is re-pinned, so an old unscoped row heals when it is saved.
+ *     edited row is re-pinned, so an old unscoped row heals when it is saved;
+ *   - the amount is a real price, as on the offer itself (B2B-2): `0` sold the
+ *     offer for nothing while the list was active, and a negative amount was
+ *     taken as well. The operator's routes are held to it too: the admin grid
+ *     pins its prices to offers the same way, and Medusa's validators took any
+ *     number.
  */
 
 jest.setTimeout(180000)
@@ -51,7 +58,7 @@ type Seller = {
 }
 
 medusaIntegrationTestRunner({
-  testSuite: ({ getContainer, api }) => {
+  testSuite: ({ getContainer, api, dbConnection }) => {
     describe("Vendor - price-list prices are scoped to the seller's offers", () => {
       let appContainer: MedusaContainer
       let storeHeaders: any
@@ -540,6 +547,110 @@ medusaIntegrationTestRunner({
             after.price_rules.map((r: any) => [r.attribute, r.value])
           )
         ).toEqual({ offer_id: offerA.id, region_id: region.id })
+      })
+
+      it("refuses a price list created with a price of 0 or below, and creates no list", async () => {
+        for (const amount of [0, -100]) {
+          const response = await createPriceList(sellerA, [
+            { variant_id: variantId, currency_code: "usd", amount },
+          ])
+
+          expect(response.status).toEqual(400)
+        }
+
+        const { data } = await api.get(`/vendor/price-lists`, sellerA.headers)
+        expect(data.price_lists).toEqual([])
+        expect(Object.fromEntries(await storeOfferPrices())).toEqual({
+          [offerA.id]: 1000,
+          [offerB.id]: 2000,
+        })
+      })
+
+      it("refuses a batch price of 0 or below, added or edited, and writes nothing", async () => {
+        const created = await createPriceList(sellerA, [
+          { variant_id: variantId, currency_code: "usd", amount: 800 },
+        ])
+        expect(created.status).toEqual(201)
+        const priceListId = created.data.price_list.id
+        const [row] = await listRows(priceListId)
+
+        for (const amount of [0, -1]) {
+          const added = await batch(sellerA, priceListId, {
+            create: [{ variant_id: variantId, currency_code: "usd", amount }],
+          })
+          const edited = await batch(sellerA, priceListId, {
+            update: [
+              {
+                id: row.id,
+                variant_id: variantId,
+                currency_code: "usd",
+                amount,
+              },
+            ],
+          })
+
+          expect([added.status, edited.status]).toEqual([400, 400])
+        }
+
+        const rows = await listRows(priceListId)
+        expect(rows.map((r) => [r.id, r.amount])).toEqual([[row.id, 800]])
+        expect(Object.fromEntries(await storeOfferPrices())).toEqual({
+          [offerA.id]: 800,
+          [offerB.id]: 2000,
+        })
+      })
+
+      it("refuses the operator's price-list prices of 0 or below too, which the operator's grid pins to offers the same way", async () => {
+        await createAdminUser(dbConnection, adminHeaders, appContainer)
+        type Answer = { status: number; data: { price_list: { id: string } } }
+        const asOperator = (url: string, body: unknown): Promise<Answer> =>
+          api
+            .post(url, body, adminHeaders)
+            .catch((e: { response: Answer }) => e.response)
+        const operatorList = (amount: number) =>
+          asOperator(`/admin/price-lists`, {
+            title: `Operator sale ${++seq}`,
+            description: "operator price list",
+            type: "override",
+            status: "active",
+            prices: [
+              {
+                variant_id: variantId,
+                currency_code: "usd",
+                amount,
+                rules: { offer_id: offerA.id },
+              },
+            ],
+          })
+        // A negative row can break the read itself, so its failure is shown too.
+        const shown = () =>
+          storeOfferPrices().then(Object.fromEntries, (e: Error) => e.message)
+
+        const zero = await operatorList(0)
+        expect({ status: zero.status, shown: await shown() }).toEqual({
+          status: 400,
+          shown: { [offerA.id]: 1000, [offerB.id]: 2000 },
+        })
+
+        const created = await operatorList(900)
+        expect(created.status).toEqual(200)
+        const negative = await asOperator(
+          `/admin/price-lists/${created.data.price_list.id}/prices/batch`,
+          {
+            create: [
+              {
+                variant_id: variantId,
+                currency_code: "usd",
+                amount: -1,
+                rules: { offer_id: offerB.id },
+              },
+            ],
+          }
+        )
+        expect({ status: negative.status, shown: await shown() }).toEqual({
+          status: 400,
+          shown: { [offerA.id]: 900, [offerB.id]: 2000 },
+        })
       })
     })
   },
