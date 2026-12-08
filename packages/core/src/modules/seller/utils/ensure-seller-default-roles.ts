@@ -1,3 +1,4 @@
+import { MedusaError } from "@medusajs/framework/utils"
 import { IRbacModuleService, RbacRoleDTO } from "@medusajs/types"
 import { SellerRole } from "@mercurjs/types"
 
@@ -87,6 +88,24 @@ export const SELLER_ROLES: SellerRoleDefinition[] = [
     ],
   },
 ]
+
+export const isSellerRole = (id: unknown) =>
+  Object.values<unknown>(SellerRole).includes(id)
+
+/**
+ * A seat's role is handed to RBAC as the member's role on every vendor request,
+ * so a role id taken as free text could put any role in the system, an
+ * operator's included, on a store's team.
+ */
+export const assertSellerRoleIds = (roleIds: unknown[]) => {
+  const invalid = roleIds.filter((id) => id != null && !isSellerRole(id))
+  if (invalid.length) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `Not a seller role: ${invalid.join(", ")}`
+    )
+  }
+}
 
 export async function ensureSellerDefaultRoles(
   rbacService: IRbacModuleService
