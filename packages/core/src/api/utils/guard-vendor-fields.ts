@@ -45,6 +45,15 @@ const OWN_STORE_READABLE = new Set(["payment_details", "professional_details"])
 const SHARED_RECORDS = new Set(["line_items", "orders", "order_group", "order_groups"])
 
 /**
+ * Every link is also walkable through its pivot, `<alias>_link`, past the
+ * names refused here: `line_item_link.line_item` is a buyer's cart line,
+ * `seller_link.seller_id` every store of a shared buyer or product. The panels
+ * read only an offer's `inventory_item_link` (its required quantity).
+ */
+const isPivot = (segment: string) =>
+  segment.endsWith("_link") && segment !== "inventory_item_link"
+
+/**
  * Below the root these are any store's: a store is another store, and a shared
  * product's reviews name every store's orders and buyers (upstream #1828).
  */
@@ -85,7 +94,12 @@ const isRefused = (segments: string[], route: string, method: string): boolean =
     if (route === "/vendor/stores" && vendorStoreDisallowedFields.includes(segment)) {
       return false
     }
-    if (CART.test(segment) || OTHER_STORES.has(segment) || SHARED_RECORDS.has(segment)) {
+    if (
+      CART.test(segment) ||
+      OTHER_STORES.has(segment) ||
+      SHARED_RECORDS.has(segment) ||
+      isPivot(segment)
+    ) {
       return true
     }
     if (segment === "groups") {

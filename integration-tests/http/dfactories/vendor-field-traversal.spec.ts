@@ -72,6 +72,8 @@ medusaIntegrationTestRunner({
             let inviteToken: string
             let priceListId: string
             let bOnlyPaymentId: string
+            let bOnlyCustomerId: string
+            let bOnlyOrderId: string
 
             const query = () =>
                 appContainer.resolve(ContainerRegistrationKeys.QUERY)
@@ -271,6 +273,8 @@ medusaIntegrationTestRunner({
                     offerIds: [sellerB.offer.id],
                 })
                 bOnlyPaymentId = (await cartOf(bOnlyOrder.id)).payment_collection.payments[0].id
+                bOnlyCustomerId = bOnly.customer.id
+                bOnlyOrderId = bOnlyOrder.id
                 const review = await appContainer
                     .resolve<{
                         createReviews: (data: Record<string, unknown>) => Promise<{ id: string }>
@@ -413,6 +417,32 @@ medusaIntegrationTestRunner({
                     expect(res.status).toEqual(400)
                 })
 
+                // A link is also walkable through its pivot, `<alias>_link`, whose rows
+                // name the records at both ends.
+                it.each([
+                    [
+                        "a shared buyer's stores",
+                        () => `/vendor/customers/${customerId}?fields=id,seller_link.seller_id`,
+                        () => [sellerB.sellerId as string],
+                    ],
+                    [
+                        "a shared product's stores",
+                        () => `/vendor/products/${productId}?fields=id,seller_link.seller_id`,
+                        () => [sellerB.sellerId as string],
+                    ],
+                    [
+                        "a shared product's reviews",
+                        () =>
+                            `/vendor/products/${productId}?fields=id,reviews.customer_link.customer_id,reviews.order_link.order_id`,
+                        () => [bOnlyCustomerId, bOnlyOrderId],
+                    ],
+                ])("are refused through the link pivot of %s", async (_name, url, foreignIds) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(foreignIds().filter((id) => text(res).includes(id))).toEqual([])
+                    expect(res.status).toEqual(400)
+                })
+
                 it.each([
                     ["/vendor/products", () => `/vendor/products`],
                     ["/vendor/products/:id", () => `/vendor/products/${productId}`],
@@ -476,11 +506,27 @@ medusaIntegrationTestRunner({
                     // The order reads keep only `items.variant.prices`, filtered to the line's offer.
                     ["an order line's offer variant", () => `/vendor/orders/${orderA}?fields=id,items.offer.product_variant.prices.amount`],
                     ["an order line's product", () => `/vendor/orders/${orderA}?fields=id,items.variant.product.variants.prices.amount`],
+                    ["a variant's price-set link", () => `/vendor/products/${productId}?fields=id,variants.price_set_link.price_set.prices.amount`],
                 ])("are not reachable through %s", async (_name, url) => {
                     const res = await get(url(), sellerA.headers)
 
                     expect(amountsIn(res.data)).not.toContain(B_PRICE_ON_SHARED_VARIANT)
                     expect(res.status).toEqual(400)
+                })
+
+                // `variants.offers` is no relation: the product routes fill it with the
+                // store's own offers, and elsewhere it resolves to nothing.
+                it.each([
+                    ["a product", () => `/vendor/products/${productId}?fields=id,variants.id,variants.offers.prices.amount`, true],
+                    ["the product list", () => `/vendor/products?fields=id,variants.id,variants.offers.prices.amount`, true],
+                    ["the variant list", () => `/vendor/product-variants?fields=id,offers.prices.amount`, false],
+                    ["a category", () => `/vendor/product-categories?fields=id,products.variants.offers.prices.amount`, false],
+                ])("a variant's offers through %s are only the store's own", async (_name, url, ownShown) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(res.status).toEqual(200)
+                    expect(amountsIn(res.data)).not.toContain(B_PRICE_ON_SHARED_VARIANT)
+                    expect(amountsIn(res.data).includes(2500)).toBe(ownShown)
                 })
 
                 it("the offer page and the price list editor still load the store's own prices", async () => {
@@ -525,6 +571,18 @@ medusaIntegrationTestRunner({
                         `/vendor/offers/${sellerA.offer.id}?fields=id,+line_items.cart_id,+line_items.cart.email`,
                         sellerA.headers
                     )
+
+                    expect(text(res)).not.toContain(cartId)
+                    expect(res.status).toEqual(400)
+                })
+
+                // A link is also walkable through its pivot, under `<alias>_link`.
+                it.each([
+                    ["an offer", () => `/vendor/offers/${sellerA.offer.id}?fields=id,line_item_link.line_item.*`],
+                    ["an order line's offer", () => `/vendor/orders/${orderA}?fields=id,items.offer.line_item_link.line_item.*`],
+                    ["an inventory item's offers", () => `/vendor/inventory-items?fields=id,offers.line_item_link.line_item.*`],
+                ])("buyers' cart lines are refused through the link pivot of %s", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
 
                     expect(text(res)).not.toContain(cartId)
                     expect(res.status).toEqual(400)

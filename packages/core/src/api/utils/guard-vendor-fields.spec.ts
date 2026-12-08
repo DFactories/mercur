@@ -241,6 +241,8 @@ describe("vendorFieldRefusal", () => {
     // R2-05: buyers' carts and every store's orders
     ["/vendor/offers/offer_1", "line_items.cart_id"],
     ["/vendor/offers", "+line_items.*"],
+    ["/vendor/offers/offer_1", "line_item_link.line_item.*"],
+    ["/vendor/inventory-items", "offers.line_item_link.line_item.quantity"],
     ["/vendor/orders/order_1", "+cart.id"],
     ["/vendor/orders/order_1", "order_group.*"],
     ["/vendor/orders", "order_group.orders.id"],
@@ -248,6 +250,13 @@ describe("vendorFieldRefusal", () => {
     ["/vendor/payments/pay_1", "payment_collection.cart_payment_collection.*"],
     ["/vendor/customers/cus_1", "orders.id"],
     ["/vendor/customers/cus_1", "*carts"],
+    // the same records through a link's pivot, `<alias>_link`
+    ["/vendor/customers/cus_1", "seller_link.seller_id"],
+    ["/vendor/products/prod_1", "seller_link.seller_id"],
+    ["/vendor/products/prod_1", "reviews.customer_link.customer_id"],
+    ["/vendor/products/prod_1", "reviews.order_link.order_id"],
+    ["/vendor/products/prod_1", "variants.price_set_link.price_set_id"],
+    ["/vendor/orders/order_1", "order_group_link.order_group_id"],
   ])("GET %s refuses %s", (route, path) => {
     expect(vendorFieldRefusal(route, "GET", ["id", path])).toEqual(path)
   })
@@ -264,6 +273,7 @@ describe("vendorFieldRefusal", () => {
     ["GET", "/vendor/price-lists/plist_1", "+prices.price_set.variant.id"],
     ["GET", "/vendor/products/prod_1", "variants.offers.prices.amount"],
     ["GET", "/vendor/reservations", "+line_item.order_id"],
+    ["GET", "/vendor/offers/offer_1", "inventory_item_link.required_quantity"],
     // the customer routes keep only the store's own groups
     ["GET", "/vendor/customers", "groups.customers.email"],
     ["GET", "/vendor/customers/cus_1", " *groups.customers"],
