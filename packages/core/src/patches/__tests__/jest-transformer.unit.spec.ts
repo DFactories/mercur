@@ -49,6 +49,17 @@ describe("jest transformer", () => {
         expect(code).toContain("const shouldCleanupOrphanProfiles = false")
     })
 
+    it("scopes promotion adjustments to the promotion's seller in prepare-adjustments-from-promotion-actions", () => {
+        const sourcePath = join(
+            copy().dir,
+            "dist/cart/steps/prepare-adjustments-from-promotion-actions.js"
+        )
+        const { code } = transform(readFileSync(sourcePath, "utf8"), sourcePath)
+
+        expect(code).toContain('fields: ["id", "code", "seller.id"]')
+        expect(code).toContain("inSellerScope(adjustment.promotion_id")
+    })
+
     it("leaves files it does not target untouched", () => {
         const source = "module.exports = 1\n"
         expect(transform(source, "/tmp/somewhere/else.js").code).toEqual(source)

@@ -38,16 +38,19 @@ import { CreateOrderGroupDTO, MercurModules, SellerDTO } from "@mercurjs/types"
 import { createOrderGroupStep } from "../../order-group"
 import { OrderGroupWorkflowEvents } from "../../events"
 import {
+    getPromotionSellerIdsStep,
     mirrorLineItemOfferLinksToOrderStep,
     validateSellerCartItemsStep,
     validateSellerCartShippingStep,
 } from "../steps"
 import {
     completeCartFields,
+    isAdjustmentInSellerScope,
     prepareAdjustmentsData,
     PrepareLineItemDataInput,
     prepareLineItemData,
     prepareTaxLinesData,
+    PromotionSellerIds,
 } from "../utils"
 import { registerUsageStep } from "../../promotion"
 import { refreshOrderCommissionLinesWorkflow } from "../../commission/workflows/refresh-order-commission-lines"
@@ -148,7 +151,26 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                 }
             )
 
-            const { ordersToCreate, sellerOrdersMap, orderLineOfferPairs } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data }, ({ cart, shippingOptionsData }) => {
+            const cartPromotionIds = transform({ cart: cartData.data }, ({ cart }) => {
+                const adjustments = [
+                    ...(cart.items ?? []).flatMap((item) => item.adjustments ?? []),
+                    ...(cart.shipping_methods ?? []).flatMap((sm) => sm.adjustments ?? []),
+                ]
+                return { promotion_ids: adjustments.map((adjustment) => adjustment.promotion_id) }
+            })
+
+            const promotionSellerIds = getPromotionSellerIdsStep(cartPromotionIds)
+
+            const { ordersToCreate, sellerOrdersMap, orderLineOfferPairs } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, promotionSellerIds }, ({ cart, shippingOptionsData, promotionSellerIds }) => {
+                const sellerIdOfPromotion = (promotionId?: string | null) =>
+                    promotionId ? ((promotionSellerIds as PromotionSellerIds)[promotionId] ?? null) : null
+                const sellerAdjustments = <T extends { promotion_id?: string | null }>(
+                    adjustments: T[],
+                    sellerId: string
+                ) =>
+                    adjustments.filter((adjustment) =>
+                        isAdjustmentInSellerScope(sellerIdOfPromotion(adjustment.promotion_id), sellerId)
+                    )
                 const cartSellerIds = new Set<string>(
                     (cart.items ?? [])
                         .map((item: any) => item.offer?.seller_id)
@@ -203,7 +225,7 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                             unitPrice: item.unit_price,
                             isTaxInclusive: item.is_tax_inclusive,
                             taxLines: item.tax_lines ?? [],
-                            adjustments: item.adjustments ?? [],
+                            adjustments: sellerAdjustments(item.adjustments ?? [], sellerId),
                         }
                         const lineItem = prepareLineItemData(input)
                         // createOrders returns order.items in no defined order, so pair by
@@ -228,7 +250,9 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                             data: sm.data,
                             metadata: sm.metadata,
                             tax_lines: prepareTaxLinesData(sm.tax_lines ?? []),
-                            adjustments: prepareAdjustmentsData(sm.adjustments ?? []),
+                            adjustments: prepareAdjustmentsData(
+                                sellerAdjustments(sm.adjustments ?? [], sellerId)
+                            ),
                         }
                     })
 
