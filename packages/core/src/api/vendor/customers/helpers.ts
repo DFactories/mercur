@@ -36,3 +36,39 @@ export const validateSellerCustomer = async (
     )
   }
 }
+
+/** A buyer belongs to the customer groups of every store that serves it. */
+export const keepOwnCustomerGroups = async (
+  scope: MedusaContainer,
+  sellerId: string,
+  customers: { groups?: { id: string }[] | null }[]
+) => {
+  const groupIds = customers.flatMap((customer) =>
+    (customer.groups ?? []).map((group) => group.id)
+  )
+
+  if (!groupIds.length) {
+    return
+  }
+
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+
+  const { data: ownedLinks } = await query.graph({
+    entity: "customer_group_seller",
+    fields: ["customer_group_id"],
+    filters: {
+      seller_id: sellerId,
+      customer_group_id: groupIds,
+    },
+  })
+
+  const ownedGroupIds = new Set(ownedLinks.map((link) => link.customer_group_id))
+
+  for (const customer of customers) {
+    if (customer.groups) {
+      customer.groups = customer.groups.filter((group) =>
+        ownedGroupIds.has(group.id)
+      )
+    }
+  }
+}

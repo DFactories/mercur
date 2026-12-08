@@ -44,6 +44,12 @@ const OWN_STORE_READABLE = new Set(["payment_details", "professional_details"])
  */
 const SHARED_RECORDS = new Set(["line_items", "orders", "order_group", "order_groups"])
 
+/**
+ * Below the root these are any store's: a store is another store, and a shared
+ * product's reviews name every store's orders and buyers (upstream #1828).
+ */
+const NESTED_PIVOTS = new Set(["seller", "order", "customer", "customers"])
+
 /** A cart id unlocks the cart on the store API: `cart`, `cart_id`, `order_cart`... */
 const CART = /(^|_)carts?(_|$)/
 
@@ -54,6 +60,9 @@ const PRICE_SET = new Set(["price_set", "price_sets"])
 const SELLER_ROOTED =
   /^\/vendor\/sellers\/[^/]+(\/(address|payment-details|professional-details))?$/
 const MEMBER_ROOTED = /^\/vendor\/members\/me$/
+// A buyer's customer groups are every store's that serves it; these handlers
+// keep the store's own (keepOwnCustomerGroups), whose members are its customers.
+const CUSTOMER_ROOTED = /^\/vendor\/customers(\/[^/]+(\/customer-groups)?)?$/
 const VARIANT_ROOTED = /^\/vendor\/(product-variants|products\/[^/]+\/variants)(\/|$)/
 // The order page asks for `items.variant.prices`; these handlers keep only the
 // line's own offer prices (keepOwnOfferPrices).
@@ -79,9 +88,16 @@ const isRefused = (segments: string[], route: string, method: string): boolean =
     if (CART.test(segment) || OTHER_STORES.has(segment) || SHARED_RECORDS.has(segment)) {
       return true
     }
-    // Below the root a store is another store (upstream #1828).
-    if (segment === "seller" && i > 0) {
-      return true
+    if (segment === "groups") {
+      return !(i === 0 && CUSTOMER_ROOTED.test(route))
+    }
+    if (NESTED_PIVOTS.has(segment) && i > 0) {
+      return !(
+        segment === "customers" &&
+        i === 1 &&
+        parent === "groups" &&
+        CUSTOMER_ROOTED.test(route)
+      )
     }
     if (STORE_PRIVATE.has(segment)) {
       const own =
@@ -94,7 +110,9 @@ const isRefused = (segments: string[], route: string, method: string): boolean =
       if (parent === undefined ? VARIANT_ROOTED.test(route) : VARIANT.has(parent)) {
         return !(
           segment === "prices" &&
-          parent !== undefined &&
+          i === 2 &&
+          segments[0] === "items" &&
+          parent === "variant" &&
           method === "GET" &&
           ORDER_READS.test(route)
         )

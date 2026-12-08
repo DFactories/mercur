@@ -29,6 +29,9 @@ const B_IBAN = "IR990000000000000000000099"
 const A_IBAN = "IR110000000000000000000011"
 // Store B's price on the variant both stores sell: nothing else in a body is this number.
 const B_PRICE_ON_SHARED_VARIANT = 98765
+// A buyer of store B alone, and a customer group of B's: neither is store A's.
+const B_ONLY_EMAIL = "traversal-b-only@test.com"
+const B_GROUP = "Traversal B regulars"
 
 /**
  * What a store reads through `fields`, `order` and its own payments.
@@ -41,7 +44,8 @@ const B_PRICE_ON_SHARED_VARIANT = 98765
  *  - R2-31 / R2-02: a product, a buyer or a category is shared by every store
  *    that sells or serves it, so `sellers.payment_details` and
  *    `sellers.member_invites.token` reached other stores' bank details and
- *    invite tokens, from /vendor/sellers/me as well;
+ *    invite tokens, from /vendor/sellers/me as well; a product's reviews and
+ *    a buyer's customer groups name other stores' orders and buyers;
  *  - MHCH-1C: an offer's prices live on its variant's shared price set, so
  *    `variants.prices` read every store's prices of that variant;
  *  - R2-05 (#1800): an offer's `line_items` are buyers' cart lines, the order
@@ -67,6 +71,7 @@ medusaIntegrationTestRunner({
             let soloPaymentId: string
             let inviteToken: string
             let priceListId: string
+            let bOnlyPaymentId: string
 
             const query = () =>
                 appContainer.resolve(ContainerRegistrationKeys.QUERY)
@@ -245,6 +250,54 @@ medusaIntegrationTestRunner({
                     offerIds: [sellerA.offer.id],
                 })
                 soloPaymentId = (await cartOf(solo.id)).payment_collection.payments[0].id
+
+                // A buyer of B alone reviews the product both stores sell, so the
+                // review names B's order and buyer; B also groups that buyer with
+                // the shared one.
+                const bOnly = await createCustomerUser(appContainer, {
+                    email: B_ONLY_EMAIL,
+                    first_name: "Traversal",
+                    last_name: "BOnly",
+                })
+                const [bOnlyOrder] = await completeSplitOrderGroupCheckout({
+                    ...checkout,
+                    storeHeaders: {
+                        headers: {
+                            ...generateStoreHeaders({ publishableKey: apiKey }).headers,
+                            ...bOnly.headers.headers,
+                        },
+                    },
+                    email: B_ONLY_EMAIL,
+                    offerIds: [sellerB.offer.id],
+                })
+                bOnlyPaymentId = (await cartOf(bOnlyOrder.id)).payment_collection.payments[0].id
+                const review = await appContainer
+                    .resolve<{
+                        createReviews: (data: Record<string, unknown>) => Promise<{ id: string }>
+                    }>(MercurModules.REVIEW)
+                    .createReviews({ reference: "product", rating: 1, status: "published" })
+                await appContainer.resolve(ContainerRegistrationKeys.LINK).create([
+                    {
+                        [Modules.PRODUCT]: { product_id: productId },
+                        [MercurModules.REVIEW]: { review_id: review.id },
+                    },
+                    {
+                        [Modules.ORDER]: { order_id: bOnlyOrder.id },
+                        [MercurModules.REVIEW]: { review_id: review.id },
+                    },
+                    {
+                        [Modules.CUSTOMER]: { customer_id: bOnly.customer.id },
+                        [MercurModules.REVIEW]: { review_id: review.id },
+                    },
+                ])
+                const group = (
+                    await api.post(`/vendor/customer-groups`, { name: B_GROUP }, sellerB.headers)
+                ).data.customer_group
+                await api.post(
+                    `/vendor/customer-groups/${group.id}/customers`,
+                    { add: [customerId, bOnly.customer.id] },
+                    sellerB.headers
+                )
             })
 
             const get = (url: string, headers: any) =>
@@ -331,6 +384,87 @@ medusaIntegrationTestRunner({
                 })
             })
 
+            describe("R2-31: another store's buyers and orders, through what stores share", () => {
+                const leaks = (res: { data: unknown }) =>
+                    [B_ONLY_EMAIL, B_GROUP, B_IBAN, inviteToken].filter((secret) =>
+                        text(res).includes(secret)
+                    )
+
+                it.each([
+                    [
+                        "a shared product's reviews",
+                        () =>
+                            `/vendor/products/${productId}?fields=id,reviews.id,reviews.order.email,reviews.customer.email`,
+                    ],
+                    [
+                        "a category's products' reviews",
+                        () =>
+                            `/vendor/product-categories?fields=id,products.reviews.order.email,products.reviews.customer.email`,
+                    ],
+                    [
+                        "the buyer of the store's own order",
+                        () =>
+                            `/vendor/orders/${orderA}?fields=id,customer.groups.name,customer.groups.customers.email`,
+                    ],
+                ])("are refused through %s", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(leaks(res)).toEqual([])
+                    expect(res.status).toEqual(400)
+                })
+
+                it.each([
+                    ["/vendor/products", () => `/vendor/products`],
+                    ["/vendor/products/:id", () => `/vendor/products/${productId}`],
+                    ["/vendor/products/:id/variants", () => `/vendor/products/${productId}/variants`],
+                    ["/vendor/product-variants", () => `/vendor/product-variants`],
+                    ["/vendor/product-categories", () => `/vendor/product-categories`],
+                    ["/vendor/offers", () => `/vendor/offers`],
+                    ["/vendor/customers", () => `/vendor/customers`],
+                    ["/vendor/customers/:id", () => `/vendor/customers/${customerId}`],
+                    ["/vendor/sellers/me", () => `/vendor/sellers/me`],
+                ])("a plain read of %s returns nothing of another store's", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(res.status).toEqual(200)
+                    expect(leaks(res)).toEqual([])
+                    expect(amountsIn(res.data)).not.toContain(B_PRICE_ON_SHARED_VARIANT)
+                })
+
+                it("the customer routes answer a buyer's groups with the store's own groups only", async () => {
+                    const list = await get(
+                        `/vendor/customers?fields=id,groups.name,groups.customers.email`,
+                        sellerA.headers
+                    )
+                    expect(list.status).toEqual(200)
+                    expect(leaks(list)).toEqual([])
+
+                    const groupChange = await post(
+                        `/vendor/customers/${customerId}/customer-groups`,
+                        { add: [], remove: [] },
+                        sellerA.headers
+                    )
+                    expect(groupChange.status).toEqual(200)
+                    expect(leaks(groupChange)).toEqual([])
+
+                    // pages/customers/[id]/customer-detail-page.tsx
+                    const page = await get(
+                        `/vendor/customers/${customerId}?fields=*groups, *groups.customers`,
+                        sellerA.headers
+                    )
+                    expect(page.status).toEqual(200)
+                    expect(page.data.customer.id).toEqual(customerId)
+                    expect(leaks(page)).toEqual([])
+                })
+
+                it("a store's payment list shows neither the shared payment nor another store's", async () => {
+                    const res = await get(`/vendor/payments`, sellerA.headers)
+
+                    expect(text(res)).not.toContain(sharedPaymentId)
+                    expect(text(res)).not.toContain(bOnlyPaymentId)
+                })
+            })
+
             describe("MHCH-1C: another store's prices on a shared variant", () => {
                 it.each([
                     ["a product", () => `/vendor/products/${productId}?fields=id,+variants.prices.*`],
@@ -339,6 +473,9 @@ medusaIntegrationTestRunner({
                     ["a category", () => `/vendor/product-categories?fields=id,products.variants.prices.*`],
                     ["an offer's variant", () => `/vendor/offers/${sellerA.offer.id}?fields=id,product_variant.prices.*`],
                     ["a price list's price set", () => `/vendor/price-lists/${priceListId}?fields=id,prices.price_set.prices.*`],
+                    // The order reads keep only `items.variant.prices`, filtered to the line's offer.
+                    ["an order line's offer variant", () => `/vendor/orders/${orderA}?fields=id,items.offer.product_variant.prices.amount`],
+                    ["an order line's product", () => `/vendor/orders/${orderA}?fields=id,items.variant.product.variants.prices.amount`],
                 ])("are not reachable through %s", async (_name, url) => {
                     const res = await get(url(), sellerA.headers)
 

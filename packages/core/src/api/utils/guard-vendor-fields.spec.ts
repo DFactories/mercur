@@ -165,6 +165,12 @@ const PANEL_ORDERS: [route: string, order: string, source: string][] = [
   ["/vendor/campaigns", "-created_at", "hooks/table/query/use-campaign-table-query.tsx"],
   ["/vendor/tax-regions", "country_code", "pages/settings/tax-regions/_components/tax-region-list-view.tsx"],
   ["/vendor/offers", "id", "host apps/vendor/src/hooks/api/offer-pricing.tsx"],
+  ["/vendor/requests/product-categories", "-created_at", "host apps/vendor/src/hooks/table/query/use-request-table-query.tsx"],
+  ["/vendor/requests/product-collections", "-created_at", "host apps/vendor/src/hooks/table/query/use-request-table-query.tsx"],
+  ["/vendor/requests/product-tags", "-created_at", "host apps/vendor/src/hooks/table/query/use-request-table-query.tsx"],
+  ["/vendor/requests/product-types", "-created_at", "host apps/vendor/src/hooks/table/query/use-request-table-query.tsx"],
+  ["/vendor/requests/product-types", "updated_at", "host apps/vendor/src/routes/requests/types/page.tsx (sort menu)"],
+  ["/vendor/messages", "-last_message_at", "host apps/vendor/src/hooks/table/query/use-conversation-table-query.tsx"],
 ]
 
 describe("the vendor panels' requests pass the field guard", () => {
@@ -199,6 +205,16 @@ describe("vendorFieldRefusal", () => {
     ["/vendor/members/me", "payment_details.*"],
     ["/vendor/orders/order_1", "items.offer.seller.email"],
     ["/vendor/orders/order_1", "payment_details.*"],
+    // another store's orders and buyers, through what stores share
+    ["/vendor/products/prod_1", "reviews.order.email"],
+    ["/vendor/product-categories", "products.reviews.customer.phone"],
+    ["/vendor/returns", "order.customer.email"],
+    ["/vendor/orders/order_1", "customer.groups.name"],
+    ["/vendor/customer-groups/cusgroup_1", "customers.groups.customers.email"],
+    ["/vendor/products", "*groups"],
+    // R2-02: the host links a store's province and city to every buyer and store there
+    ["/vendor/sellers/me", "province.customers.phone"],
+    ["/vendor/sellers/me", "city.sellers.email"],
     // the 2.18 parser turns `-x` into a selection of `x` once any field is unprefixed
     ["/vendor/products", "-sellers"],
     // `+` arrives as a space after URL decoding
@@ -216,6 +232,9 @@ describe("vendorFieldRefusal", () => {
     ["/vendor/price-lists/plist_1", "prices.price_set.prices.*"],
     ["/vendor/inventory-items", "variants.prices.amount"],
     ["/vendor/returns", "order.items.variant.prices"],
+    // the order reads trim only `items.variant.prices`
+    ["/vendor/orders/order_1", "items.offer.product_variant.prices.amount"],
+    ["/vendor/orders", "items.variant.product.variants.prices"],
     // Express matches routes case-insensitively and with a trailing slash
     ["/vendor/Products/prod_1/", "variants.prices"],
     ["/VENDOR/PRODUCT-VARIANTS/", "prices"],
@@ -245,6 +264,13 @@ describe("vendorFieldRefusal", () => {
     ["GET", "/vendor/price-lists/plist_1", "+prices.price_set.variant.id"],
     ["GET", "/vendor/products/prod_1", "variants.offers.prices.amount"],
     ["GET", "/vendor/reservations", "+line_item.order_id"],
+    // the customer routes keep only the store's own groups
+    ["GET", "/vendor/customers", "groups.customers.email"],
+    ["GET", "/vendor/customers/cus_1", " *groups.customers"],
+    ["POST", "/vendor/customers/cus_1/customer-groups", "*groups"],
+    ["GET", "/vendor/customer-groups/cusgroup_1", "customers.email"],
+    ["GET", "/vendor/reviews", "customer.email"],
+    ["GET", "/vendor/returns", "order.display_id"],
     // the route's own `disallowed` drops it and answers 200 (stores.spec.ts)
     ["GET", "/vendor/stores", "+members.*"],
   ])("%s %s allows %s", (method, route, path) => {
