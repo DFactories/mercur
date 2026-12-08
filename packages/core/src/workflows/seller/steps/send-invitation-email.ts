@@ -2,6 +2,8 @@ import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import { Modules } from "@medusajs/framework/utils"
 import { INotificationModuleService } from "@medusajs/framework/types"
 
+import { escapeHtml } from "../../../utils/escape-html"
+
 type SendInvitationEmailInput = {
   email: string
   registration_url?: string
@@ -11,7 +13,7 @@ function buildInvitationHtml(email: string, registrationUrl?: string): string {
   const ctaBlock = registrationUrl
     ? `<tr>
         <td style="padding: 24px 0 0;">
-          <a href="${registrationUrl}" style="display: inline-block; background-color: #000; color: #fff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">Create your seller account</a>
+          <a href="${escapeHtml(registrationUrl)}" style="display: inline-block; background-color: #000; color: #fff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-size: 14px; font-weight: 500;">Create your seller account</a>
         </td>
       </tr>`
     : ""
@@ -31,7 +33,7 @@ function buildInvitationHtml(email: string, registrationUrl?: string): string {
           </tr>
           <tr>
             <td style="font-size:14px;color:#52525b;line-height:1.6;">
-              An invitation has been sent to <strong>${email}</strong> to join as a seller. You can set up your store, list products, and start selling.
+              An invitation has been sent to <strong>${escapeHtml(email)}</strong> to join as a seller. You can set up your store, list products, and start selling.
             </td>
           </tr>
           ${ctaBlock}
