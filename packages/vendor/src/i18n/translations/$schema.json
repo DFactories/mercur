@@ -9406,6 +9406,15 @@
           },
           "additionalProperties": false
         },
+        "validation": {
+          "type": "object",
+          "properties": {
+            "amountPositive": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
         "fields": {
           "type": "object",
           "properties": {

@@ -3133,6 +3133,9 @@
         "description": "Update prices for products in the price list"
       }
     },
+    "validation": {
+      "amountPositive": "A price must be greater than zero. Leave the cell empty for no price."
+    },
     "fields": {
       "priceOverrides": {
         "label": "Price overrides",
