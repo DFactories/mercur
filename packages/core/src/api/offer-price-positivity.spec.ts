@@ -1,11 +1,22 @@
+import { createBatchBody } from "@medusajs/medusa/api/utils/validators"
 import { describe, expect, it } from "vitest"
 
 import { AdminCreateOffersBatch } from "./admin/offers/validators"
+import {
+  AdminCreatePriceList,
+  AdminCreatePriceListPrice,
+  AdminUpdatePriceListPrice,
+} from "./admin/price-lists/validators"
 import {
   VendorCreateOffer,
   VendorCreateOffersBatch,
   VendorUpdateOffer,
 } from "./vendor/offers/validators"
+import {
+  VendorCreatePriceList,
+  VendorCreatePriceListPrice,
+  VendorUpdatePriceListPrice,
+} from "./vendor/price-lists/validators"
 
 /**
  * No offer price write may accept a non-positive amount. Any of them.
@@ -42,6 +53,17 @@ const offerBody = (amount: number) => ({
   prices: [price(amount)],
 })
 
+/** The body `POST /vendor/price-lists/:id/prices/batch` validates, built as its middleware builds it. */
+const vendorPriceListBatch = createBatchBody(
+  VendorCreatePriceListPrice,
+  VendorUpdatePriceListPrice
+)
+
+const adminPriceListBatch = createBatchBody(
+  AdminCreatePriceListPrice,
+  AdminUpdatePriceListPrice
+)
+
 /**
  * `WithAdditionalData(schema)` returns a FACTORY, not a schema — calling it is
  * what produces something with `.parse`. Reaching for `.parse` directly throws
@@ -69,6 +91,56 @@ const surfaces: { name: string; parse: (amount: number) => unknown }[] = [
       AdminCreateOffersBatch().parse({
         seller_id: "sel_1",
         offers: [offerBody(amount)],
+      }),
+  },
+  // A price-list price is an offer's price too: it is pinned to the seller's
+  // offer by an `offer_id` rule and wins over the offer's own price while the
+  // list is active. B2B-2: these took any number.
+  {
+    name: "POST /vendor/price-lists",
+    parse: (amount) =>
+      VendorCreatePriceList.parse({
+        title: "Sale",
+        description: "Sale",
+        prices: [{ ...price(amount), variant_id: "variant_1" }],
+      }),
+  },
+  {
+    name: "POST /vendor/price-lists/:id/prices/batch (create)",
+    parse: (amount) =>
+      vendorPriceListBatch.parse({
+        create: [{ ...price(amount), variant_id: "variant_1" }],
+      }),
+  },
+  {
+    name: "POST /vendor/price-lists/:id/prices/batch (update)",
+    parse: (amount) =>
+      vendorPriceListBatch.parse({
+        update: [{ ...price(amount), id: "price_1", variant_id: "variant_1" }],
+      }),
+  },
+  // The operator's routes are Medusa's, with the body validator swapped.
+  {
+    name: "POST /admin/price-lists",
+    parse: (amount) =>
+      AdminCreatePriceList.parse({
+        title: "Sale",
+        description: "Sale",
+        prices: [{ ...price(amount), variant_id: "variant_1" }],
+      }),
+  },
+  {
+    name: "POST /admin/price-lists/:id/prices/batch (create)",
+    parse: (amount) =>
+      adminPriceListBatch.parse({
+        create: [{ ...price(amount), variant_id: "variant_1" }],
+      }),
+  },
+  {
+    name: "POST /admin/price-lists/:id/prices/batch (update)",
+    parse: (amount) =>
+      adminPriceListBatch.parse({
+        update: [{ ...price(amount), id: "price_1", variant_id: "variant_1" }],
       }),
   },
 ]

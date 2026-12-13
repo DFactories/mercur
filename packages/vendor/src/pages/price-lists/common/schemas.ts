@@ -1,4 +1,23 @@
+import i18n from "i18next"
 import { z } from "zod"
+
+import { castNumber } from "@lib/cast-number"
+
+// A blank cell is "no price". Anything typed is sold at that amount while the
+// list is active, so 0 would be free (the currency input takes a minus sign
+// too). The message is read at validation time, once translations are loaded.
+const PriceListAmountSchema = z
+  .string()
+  .or(z.number())
+  .optional()
+  .superRefine((amount, ctx) => {
+    if (amount !== undefined && amount !== "" && !(castNumber(amount) > 0)) {
+      ctx.addIssue({
+        code: "custom",
+        message: i18n.t("priceLists.validation.amountPositive"),
+      })
+    }
+  })
 
 const PriceListCustomerGroupSchema = z.object({
   id: z.string(),
@@ -14,7 +33,7 @@ export const PriceListRulesSchema = z.object({
 })
 
 const PriceListCreateCurrencyPriceSchema = z.object({
-  amount: z.string().or(z.number()).optional(),
+  amount: PriceListAmountSchema,
 })
 
 export type PriceListCreateCurrencyPrice = z.infer<
@@ -22,7 +41,7 @@ export type PriceListCreateCurrencyPrice = z.infer<
 >
 
 const PriceListCreateRegionPriceSchema = z.object({
-  amount: z.string().or(z.number()).optional(),
+  amount: PriceListAmountSchema,
 })
 
 export type PriceListCreateRegionPriceSchema = z.infer<
@@ -60,20 +79,20 @@ export type PriceListCreateProductsSchema = z.infer<
 // same variant offered by two sellers stays separate.
 export const PriceListCreateOfferSchema = z.object({
   variant_id: z.string(),
-  currency_prices: z.record(PriceListCreateCurrencyPriceSchema.optional()),
-  region_prices: z.record(PriceListCreateRegionPriceSchema.optional()),
+  currency_prices: z.record(z.string(), PriceListCreateCurrencyPriceSchema.optional()),
+  region_prices: z.record(z.string(), PriceListCreateRegionPriceSchema.optional()),
 })
 
 export type PriceListCreateOffer = z.infer<typeof PriceListCreateOfferSchema>
 
-export const PriceListCreateOffersSchema = z.record(PriceListCreateOfferSchema)
+export const PriceListCreateOffersSchema = z.record(z.string(), PriceListCreateOfferSchema)
 
 export type PriceListCreateOffersSchema = z.infer<
   typeof PriceListCreateOffersSchema
 >
 
 export const PriceListUpdateCurrencyPriceSchema = z.object({
-  amount: z.string().or(z.number()).optional(),
+  amount: PriceListAmountSchema,
   id: z.string().nullish(),
 })
 
@@ -82,7 +101,7 @@ export type PriceListUpdateCurrencyPrice = z.infer<
 >
 
 export const PriceListUpdateRegionPriceSchema = z.object({
-  amount: z.string().or(z.number()).optional(),
+  amount: PriceListAmountSchema,
   id: z.string().nullish(),
 })
 
@@ -113,11 +132,11 @@ export type PriceListUpdateProductsSchema = z.infer<
 
 export const PriceListUpdateOfferSchema = z.object({
   variant_id: z.string(),
-  currency_prices: z.record(PriceListUpdateCurrencyPriceSchema.optional()),
-  region_prices: z.record(PriceListUpdateRegionPriceSchema.optional()),
+  currency_prices: z.record(z.string(), PriceListUpdateCurrencyPriceSchema.optional()),
+  region_prices: z.record(z.string(), PriceListUpdateRegionPriceSchema.optional()),
 })
 
-export const PriceListUpdateOffersSchema = z.record(PriceListUpdateOfferSchema)
+export const PriceListUpdateOffersSchema = z.record(z.string(), PriceListUpdateOfferSchema)
 
 export type PriceListUpdateOffersSchema = z.infer<
   typeof PriceListUpdateOffersSchema

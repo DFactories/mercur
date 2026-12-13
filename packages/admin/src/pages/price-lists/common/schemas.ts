@@ -60,13 +60,13 @@ export type PriceListCreateProductsSchema = z.infer<
 // same variant offered by two sellers stays separate.
 export const PriceListCreateOfferSchema = z.object({
   variant_id: z.string(),
-  currency_prices: z.record(PriceListCreateCurrencyPriceSchema.optional()),
-  region_prices: z.record(PriceListCreateRegionPriceSchema.optional()),
+  currency_prices: z.record(z.string(), PriceListCreateCurrencyPriceSchema.optional()),
+  region_prices: z.record(z.string(), PriceListCreateRegionPriceSchema.optional()),
 })
 
 export type PriceListCreateOffer = z.infer<typeof PriceListCreateOfferSchema>
 
-export const PriceListCreateOffersSchema = z.record(PriceListCreateOfferSchema)
+export const PriceListCreateOffersSchema = z.record(z.string(), PriceListCreateOfferSchema)
 
 export type PriceListCreateOffersSchema = z.infer<
   typeof PriceListCreateOffersSchema
@@ -113,11 +113,11 @@ export type PriceListUpdateProductsSchema = z.infer<
 
 export const PriceListUpdateOfferSchema = z.object({
   variant_id: z.string(),
-  currency_prices: z.record(PriceListUpdateCurrencyPriceSchema.optional()),
-  region_prices: z.record(PriceListUpdateRegionPriceSchema.optional()),
+  currency_prices: z.record(z.string(), PriceListUpdateCurrencyPriceSchema.optional()),
+  region_prices: z.record(z.string(), PriceListUpdateRegionPriceSchema.optional()),
 })
 
-export const PriceListUpdateOffersSchema = z.record(PriceListUpdateOfferSchema)
+export const PriceListUpdateOffersSchema = z.record(z.string(), PriceListUpdateOfferSchema)
 
 export type PriceListUpdateOffersSchema = z.infer<
   typeof PriceListUpdateOffersSchema

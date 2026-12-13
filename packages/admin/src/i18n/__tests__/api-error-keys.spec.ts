@@ -63,4 +63,19 @@ describe("localizeApiErrorKey", () => {
   ] as const)("words a refund beyond the order's share: «%s»", (message, key) => {
     expect(localizeApiErrorKey(message)).toBe(fa.apiErrors.refund[key])
   })
+
+  // Medusa's wording for a price-list (or offer) price of 0 or below.
+  it.each([
+    "Invalid request: Value for field 'prices, 0, amount' too small, expected at least: '0'",
+    "Invalid request: Value for field 'create, 0, amount' too small, expected at least: '0'; Value for field 'update, 1, amount' too small, expected at least: '0'",
+    "Invalid request: Value for field 'offers, 0, prices, 0, amount' too small, expected at least: '0'",
+  ])("words the refusal of a price of 0 or below: «%s»", (message) => {
+    expect(localizeApiErrorKey(message)).toBe(fa.apiErrors.amountPositive)
+  })
+
+  it("does not call a refund's amount a price", () => {
+    const message =
+      "Invalid request: Value for field 'amount' too small, expected at least: '0'"
+    expect(localizeApiErrorKey(message)).toBe(message)
+  })
 })

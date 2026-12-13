@@ -4569,6 +4569,7 @@
       "variantOptionsTaken": "Variant \"{{detail}}\" already has these attribute values. To add a new variant, first add the new value to the product's variant attribute."
     },
     "shippingProviderNotEnabled": "No shipping provider is enabled for this location. Enable one under the location's fulfillment providers.",
+    "amountPositive": "A price must be greater than zero.",
     "refund": {
       "overOrder": "The refund is more than what is left of this order's payment. Enter a smaller amount.",
       "nothingLeft": "Nothing is left of this order's payment to refund.",
