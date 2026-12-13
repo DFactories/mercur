@@ -215,6 +215,7 @@ medusaIntegrationTestRunner({
           ["get", "/VENDOR/SELLERS"],
           ["get", "/VENDOR/STORES"],
           ["post", "/VENDOR/SELLERS/SELECT"],
+          ["post", "/VENDOR/MEMBERS/INVITES/ACCEPT"],
         ] as const) {
           answers.push(`anonymous ${path} ${(await call(method, path)).status}`)
         }
@@ -232,6 +233,34 @@ medusaIntegrationTestRunner({
           "anonymous /VENDOR/SELLERS 401",
           "anonymous /VENDOR/STORES 401",
           "anonymous /VENDOR/SELLERS/SELECT 401",
+          "anonymous /VENDOR/MEMBERS/INVITES/ACCEPT 401",
+        ])
+      })
+
+      it("judges no other store's bank details in the store list by the selected store's role, on any spelling", async () => {
+        // Both own the store they select; A's owner holds a seat with no role
+        // on B, C's owner is Support on B.
+        const found: [string, string[]][] = []
+        for (const [who, own] of [
+          ["A's owner", a],
+          ["C's owner", c],
+        ] as const) {
+          const session = await signIn(tokenFor(own.ownerId))
+          await select(session, own.sellerId)
+          for (const path of ["/VENDOR/SELLERS", "/Vendor/Sellers/"]) {
+            const list = await call(
+              "get",
+              `${path}?fields=seller.id,seller.payment_details.iban`,
+              session
+            )
+            found.push([`${who} ${path}`, leaked(list, IBAN.B)])
+          }
+        }
+        expect(found).toEqual([
+          ["A's owner /VENDOR/SELLERS", []],
+          ["A's owner /Vendor/Sellers/", []],
+          ["C's owner /VENDOR/SELLERS", []],
+          ["C's owner /Vendor/Sellers/", []],
         ])
       })
 
@@ -275,7 +304,28 @@ medusaIntegrationTestRunner({
         for (const url of urls) {
           found.push([url, leaked(await call("get", url, owner), IBAN.B, IBAN.C)])
         }
-        expect(found).toEqual(urls.map((url) => [url, []]))
+
+        const update = "/vendor/members/me?fields=id,member.sellers.payment_details.iban"
+        found.push([
+          `POST ${update}`,
+          leaked(await call("post", update, owner, { first_name: "Owner A" }), IBAN.B, IBAN.C),
+        ])
+
+        const session = await signIn(tokenFor(a.ownerId))
+        await select(session, a.sellerId)
+        for (const url of [
+          "/VENDOR/MEMBERS/ME?fields=id,member.sellers.payment_details.iban",
+          "/vendor/members/me/?fields=id,member.sellers.payment_details.iban",
+        ]) {
+          found.push([`session ${url}`, leaked(await call("get", url, session), IBAN.B, IBAN.C)])
+        }
+
+        expect(found).toEqual([
+          ...urls.map((url) => [url, []]),
+          [`POST ${update}`, []],
+          ["session /VENDOR/MEMBERS/ME?fields=id,member.sellers.payment_details.iban", []],
+          ["session /vendor/members/me/?fields=id,member.sellers.payment_details.iban", []],
+        ])
       })
 
       it("still shows a store's own bank details to the roles that may read them, as the store page asks", async () => {
