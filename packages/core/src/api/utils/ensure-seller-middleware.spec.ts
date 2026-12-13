@@ -40,7 +40,12 @@ const invoke = async (
     role_id: string | null
     is_owner: boolean
   },
-  rbac: ReturnType<typeof stubRbac> = stubRbac()
+  rbac: ReturnType<typeof stubRbac> = stubRbac(),
+  auth_context: {
+    actor_id: string
+    app_metadata: Record<string, unknown>
+  } = { actor_id: "mem_1", app_metadata: {} },
+  session: Record<string, unknown> = {}
 ) => {
   // The selection the middleware asks for, captured so a test cannot pass by
   // asserting on a field the real query never requests. That is exactly how
@@ -51,8 +56,8 @@ const invoke = async (
 
   const req = {
     get: () => "sel_1",
-    session: {},
-    auth_context: { actor_id: "mem_1", app_metadata: {} as Record<string, unknown> },
+    session,
+    auth_context,
     scope: {
       resolve: (key: string) => {
         if (key === "query") {
@@ -89,6 +94,7 @@ const invoke = async (
   await ensureSellerMiddleware(req as any, {} as any, next)
 
   return {
+    req,
     next,
     roles: req.auth_context.app_metadata.roles as string[] | undefined,
     requestedFields,
@@ -144,13 +150,51 @@ describe("ensureSellerMiddleware", () => {
   })
 
   it("gives an owner administration policies even with no role at all", async () => {
-    // A seat with a null role otherwise sets no roles, and an empty role list
-    // is treated as "unrestricted" by hasPermission — fail-open. For an owner
-    // the outcome is the same either way, but saying it explicitly means the
-    // owner's access does not depend on that quirk.
+    // A seat with a null role gets an empty role list, which every route
+    // policy refuses: Medusa 2.18's checkPermissions answers Forbidden before
+    // hasPermission is asked. So an owner with no role would be locked out of
+    // their own store, not let through.
     const { roles } = await invoke({ role_id: null, is_owner: true })
 
     expect(roles).toEqual(["role_seller_administration"])
+  })
+
+  it("writes [] for a non-owner seat with no role, whatever the request arrived with", async () => {
+    // R2-36: on a panel session the request starts from the roles the
+    // previous request left behind, so a role-less seat that wrote nothing
+    // passed every policy with another store's role.
+    const { roles } = await invoke(
+      { role_id: null, is_owner: false },
+      stubRbac(),
+      {
+        actor_id: "mem_1",
+        app_metadata: { roles: ["role_seller_administration"] },
+      }
+    )
+
+    expect(roles).toEqual([])
+  })
+
+  it("never writes the role onto the session's own auth context", async () => {
+    // On a cookie session `authenticate` hands over `req.session.auth_context`
+    // itself, and express-session saves whatever is written to it.
+    const stored = {
+      actor_id: "mem_1",
+      app_metadata: {} as Record<string, unknown>,
+    }
+    const session = { auth_context: stored }
+
+    const { req, roles } = await invoke(
+      { role_id: "role_seller_inventory_management", is_owner: false },
+      stubRbac(),
+      stored,
+      session
+    )
+
+    expect(roles).toEqual(["role_seller_inventory_management"])
+    expect(stored.app_metadata.roles).toBeUndefined()
+    expect(req.auth_context).not.toBe(stored)
+    expect(req.auth_context.actor_id).toBe("mem_1")
   })
 
   it("leaves a non-owner on their own role", async () => {

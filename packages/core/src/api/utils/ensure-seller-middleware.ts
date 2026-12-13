@@ -134,11 +134,17 @@ export async function ensureSellerMiddleware(
     const rbacService: IRbacModuleService = req.scope.resolve(Modules.RBAC)
 
     await ensureSellerDefaultRolesOnce(rbacService)
+  }
 
-    req.auth_context.app_metadata = {
+  // A copy: on a session `req.auth_context` IS `req.session.auth_context`, and
+  // express-session would save this store's role for the next request. `[]`
+  // for a seat with no role, so no role a request arrived with stands in.
+  req.auth_context = {
+    ...req.auth_context,
+    app_metadata: {
       ...req.auth_context.app_metadata,
-      roles: [effectiveRole],
-    }
+      roles: effectiveRole ? [effectiveRole] : [],
+    },
   }
 
   next()
