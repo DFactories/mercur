@@ -1,6 +1,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { IInventoryService, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { MercurModules } from "@mercurjs/types"
 import { createSellerUser } from "../../helpers/create-seller-user"
 import { createVendorProduct } from "../../helpers/create-product"
 
@@ -79,6 +80,28 @@ medusaIntegrationTestRunner({
                     (data[0] as { inventory_items?: { id: string }[] })
                         ?.inventory_items ?? []
                 ).map((item) => item.id)
+            }
+
+            const weightOf = async (offerId: string, itemId: string) => {
+                const query = appContainer.resolve(ContainerRegistrationKeys.QUERY)
+                const { data } = await query.graph({
+                    entity: "offer",
+                    fields: [
+                        "inventory_item_link.inventory_item_id",
+                        "inventory_item_link.required_quantity",
+                    ],
+                    filters: { id: offerId },
+                })
+                return (
+                    data[0] as {
+                        inventory_item_link?: {
+                            inventory_item_id: string
+                            required_quantity: number
+                        }[]
+                    }
+                )?.inventory_item_link?.find(
+                    (link) => link.inventory_item_id === itemId
+                )?.required_quantity
             }
 
             const offersWithSku = async (sellerId: string, sku: string) => {
@@ -651,6 +674,32 @@ medusaIntegrationTestRunner({
                         intruder.itemId,
                     ])
                     expect(response.status).toEqual(404)
+                })
+
+                // Without a link Medusa refuses the update by itself, so the
+                // test above passes with or without the check. A store that
+                // linked another store's item while the route was open still
+                // holds the link, and its weight sets how much of that store's
+                // stock each sale reserves.
+                it("POST /vendor/offers/:id/inventory-items/batch refuses to re-weigh another store's item already on its offer", async () => {
+                    await appContainer.resolve(ContainerRegistrationKeys.LINK).create({
+                        [MercurModules.OFFER]: { offer_id: intruder.offerId },
+                        [Modules.INVENTORY]: { inventory_item_id: owner.itemId },
+                        data: { required_quantity: 1 },
+                    })
+
+                    const response = await send(
+                        `/vendor/offers/${intruder.offerId}/inventory-items/batch`,
+                        {
+                            update: [
+                                { inventory_item_id: owner.itemId, required_quantity: 5 },
+                            ],
+                        },
+                        intruder.headers
+                    )
+
+                    expect(await weightOf(intruder.offerId, owner.itemId)).toEqual(1)
+                    expectRefused(response, itemNotFound(owner.itemId))
                 })
 
                 it("POST /vendor/offers refuses stock at another store's warehouse", async () => {
