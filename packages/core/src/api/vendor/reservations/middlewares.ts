@@ -13,6 +13,7 @@ import {
   MedusaError,
 } from "@medusajs/framework/utils"
 
+import { validateSellerStockLocations } from "../stock-locations/helpers"
 import { vendorReservationQueryConfig } from "./query-config"
 import {
   VendorCreateReservation,
@@ -159,14 +160,69 @@ const assertReservationOwnership = async (
   }
 }
 
+type ReservationBody = {
+  inventory_item_id?: string
+  location_id?: string
+  line_item_id?: string | null
+}
+
+// Reports an order line of another store as missing, like an unknown one, so
+// the refusal does not name that store's order.
+const assertSellerOwnsLineItem = async (
+  req: AuthenticatedMedusaRequest,
+  lineItemId: string
+) => {
+  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+  const {
+    data: [orderItem],
+  } = await query.graph({
+    entity: "order_item",
+    fields: ["order_id"],
+    filters: { item_id: lineItemId },
+  })
+
+  const { data: sellerOrders } = orderItem?.order_id
+    ? await query.graph({
+        entity: "order_seller",
+        fields: ["order_id"],
+        filters: {
+          seller_id: req.seller_context!.seller_id,
+          order_id: orderItem.order_id,
+        },
+      })
+    : { data: [] }
+
+  if (!sellerOrders.length) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      `Line item with id: ${lineItemId} was not found`
+    )
+  }
+}
+
+const assertReservationBodyOwnership = async (
+  req: AuthenticatedMedusaRequest
+) => {
+  const body = (req.validatedBody ?? {}) as ReservationBody
+
+  if (body.location_id) {
+    await validateSellerStockLocations(req.scope, req.seller_context!.seller_id, [
+      body.location_id,
+    ])
+  }
+
+  if (body.line_item_id) {
+    await assertSellerOwnsLineItem(req, body.line_item_id)
+  }
+}
+
 const assertCreateReservationOwnership = async (
   req: AuthenticatedMedusaRequest,
   _res: MedusaResponse,
   next: MedusaNextFunction
 ) => {
   try {
-    const itemId = (req.validatedBody as { inventory_item_id?: string })
-      ?.inventory_item_id
+    const itemId = (req.validatedBody as ReservationBody)?.inventory_item_id
     const owned = itemId ? await getSellerInventoryItemIds(req, [itemId]) : []
 
     if (!owned.length) {
@@ -176,6 +232,21 @@ const assertCreateReservationOwnership = async (
       )
     }
 
+    await assertReservationBodyOwnership(req)
+
+    return next()
+  } catch (error) {
+    return next(error)
+  }
+}
+
+const assertUpdateReservationOwnership = async (
+  req: AuthenticatedMedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  try {
+    await assertReservationBodyOwnership(req)
     return next()
   } catch (error) {
     return next(error)
@@ -224,6 +295,7 @@ export const vendorReservationsMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       validateAndTransformBody(VendorUpdateReservation),
       assertReservationOwnership,
+      assertUpdateReservationOwnership,
       validateAndTransformQuery(
         VendorGetReservationParams,
         vendorReservationQueryConfig.retrieve

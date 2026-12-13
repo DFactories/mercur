@@ -7,6 +7,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { HttpTypes } from "@mercurjs/types"
 
 import { validateSellerReturn } from "../helpers"
+import { validateSellerStockLocations } from "../../stock-locations/helpers"
 import { VendorPostReturnsReturnReqType } from "../validators"
 
 export const GET = async (
@@ -42,6 +43,11 @@ export const POST = async (
   const { id } = req.params
 
   await validateSellerReturn(req.scope, req.seller_context!.seller_id, id)
+  await validateSellerStockLocations(
+    req.scope,
+    req.seller_context!.seller_id,
+    req.validatedBody.location_id ? [req.validatedBody.location_id] : []
+  )
 
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
 
