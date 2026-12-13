@@ -8,7 +8,7 @@ import { ProductChangeActionType, ProductStatus } from "@mercurjs/types"
 
 export const getSellerOwnedProductIds = async (
   scope: MedusaContainer,
-  sellerId: string
+  sellerId: string | string[]
 ): Promise<string[]> => {
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
 
@@ -23,6 +23,34 @@ export const getSellerOwnedProductIds = async (
 
   return actions
     .map(action => action.product_id)
+}
+
+/**
+ * A store's products as the operator sees them: the ones it created and the
+ * ones an operator allowlisted for it. The allowlist alone misses everything
+ * the store made itself.
+ */
+export const getSellerProductIds = async (
+  scope: MedusaContainer,
+  sellerId: string | string[]
+): Promise<string[]> => {
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+
+  const [owned, { data: links }] = await promiseAll([
+    getSellerOwnedProductIds(scope, sellerId),
+    query.graph({
+      entity: "product_seller",
+      fields: ["product_id"],
+      filters: { seller_id: sellerId },
+    }),
+  ])
+
+  const allowlisted = (links as { product_id?: string | null }[]).map(
+    (link) => link.product_id
+  )
+  return Array.from(
+    new Set([...owned, ...allowlisted].filter((id): id is string => !!id))
+  )
 }
 
 /**

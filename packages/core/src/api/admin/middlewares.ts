@@ -1,10 +1,4 @@
-import {
-  AuthenticatedMedusaRequest,
-  maybeApplyLinkFilter,
-  MedusaNextFunction,
-  MedusaResponse,
-  MiddlewareRoute,
-} from "@medusajs/framework/http"
+import { MiddlewareRoute } from "@medusajs/framework/http"
 import { validateAndTransformQuery } from "@medusajs/framework"
 
 import { adminOrderGroupsMiddlewares } from "./order-groups/middlewares"
@@ -46,44 +40,6 @@ import {
   CORE_RESOURCE_PREFIXES,
 } from "./_policies/resources"
 
-// Admins can scope the platform-wide products/orders lists to one seller via
-// ?seller_id=... (used by the operator panel's per-store drill-down).
-const maybeApplySellerProductFilter = (
-  req: AuthenticatedMedusaRequest,
-  res: MedusaResponse,
-  next: MedusaNextFunction
-) => {
-  if (!req.query.seller_id) {
-    return next()
-  }
-
-  req.filterableFields.seller_id = req.query.seller_id
-
-  return maybeApplyLinkFilter({
-    entryPoint: "product_seller",
-    resourceId: "product_id",
-    filterableField: "seller_id",
-  })(req, res, next)
-}
-
-const maybeApplySellerOrderFilter = (
-  req: AuthenticatedMedusaRequest,
-  res: MedusaResponse,
-  next: MedusaNextFunction
-) => {
-  if (!req.query.seller_id) {
-    return next()
-  }
-
-  req.filterableFields.seller_id = req.query.seller_id
-
-  return maybeApplyLinkFilter({
-    entryPoint: "order_seller",
-    resourceId: "order_id",
-    filterableField: "seller_id",
-  })(req, res, next)
-}
-
 export const adminMiddlewares: MiddlewareRoute[] = [
   // RBAC declarations first: a methodless read guard per resource plus per-verb
   // write guards, exactly as core covers its own detail routes. Before these,
@@ -113,20 +69,6 @@ export const adminMiddlewares: MiddlewareRoute[] = [
   ...adminMembersMiddlewares,
   ...adminCommissionRatesMiddlewares,
   ...adminNotificationSettingsMiddlewares,
-  {
-    method: ["GET"],
-    matcher: "/admin/products",
-    middlewares: [
-      maybeApplySellerProductFilter,
-    ],
-  },
-  {
-    method: ["GET"],
-    matcher: "/admin/orders",
-    middlewares: [
-      maybeApplySellerOrderFilter,
-    ],
-  },
   ...adminProductsMiddlewares,
   ...adminPromotionsMiddlewares,
   ...adminCampaignsMiddlewares,

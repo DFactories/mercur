@@ -13,6 +13,7 @@ import {
 import { AttributeType, MercurModules } from "@mercurjs/types"
 
 import {
+  deleteProductAttributeValuesStep,
   detachVariantAxesFromProductStep,
   validateProductAttributesNotRequiredStep,
 } from "../steps"
@@ -76,6 +77,9 @@ export const removeProductAttributesFromProductWorkflow = createWorkflow(
         // The formatter reads the selected axis subset from the pivot, so axis
         // links must be cleaned up alongside non-axis ones.
         const dismissAttrIds = new Set<string>()
+        // A global TEXT/UNIT attribute holds one value row per product; it
+        // dies with the link instead of staying behind linked to nothing.
+        const perProductAttrIds = new Set<string>()
 
         for (const a of (attributesQuery.data ?? []) as {
           id: string
@@ -91,6 +95,12 @@ export const removeProductAttributesFromProductWorkflow = createWorkflow(
           const isScoped = !!a.product_id
 
           dismissAttrIds.add(a.id)
+          if (
+            !isScoped &&
+            (a.type === AttributeType.TEXT || a.type === AttributeType.UNIT)
+          ) {
+            perProductAttrIds.add(a.id)
+          }
 
           if (isAxis) {
             axisOptionIds.push(a.product_option_id as string)
@@ -114,7 +124,11 @@ export const removeProductAttributesFromProductWorkflow = createWorkflow(
             },
           }))
 
-        return { axisOptionIds, scopedAttrIds, dismissLinks }
+        const perProductValueIds = linkedValues
+          .filter((v) => v.attribute && perProductAttrIds.has(v.attribute.id))
+          .map((v) => v.id)
+
+        return { axisOptionIds, scopedAttrIds, dismissLinks, perProductValueIds }
       },
     )
 
@@ -129,6 +143,10 @@ export const removeProductAttributesFromProductWorkflow = createWorkflow(
       dismissRemoteLinkStep(plan.dismissLinks).config({
         name: "rm-pa-dismiss-value-links",
       }),
+    )
+
+    when({ plan }, ({ plan }) => plan.perProductValueIds.length > 0).then(() =>
+      deleteProductAttributeValuesStep(plan.perProductValueIds),
     )
 
     when({ plan }, ({ plan }) => plan.scopedAttrIds.length > 0).then(() =>

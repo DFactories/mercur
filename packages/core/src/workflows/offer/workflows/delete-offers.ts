@@ -7,7 +7,7 @@ import {
 import { AdditionalData } from "@medusajs/framework/types"
 import { emitEventStep, useQueryGraphStep } from "@medusajs/medusa/core-flows"
 
-import { deleteOffersStep } from "../steps"
+import { deleteOffersStep, softDeleteOfferPricesStep } from "../steps"
 import { OfferWorkflowEvents } from "../../events"
 
 export type DeleteOffersWorkflowInput = { ids: string[] } & AdditionalData
@@ -24,6 +24,7 @@ export const deleteOffersWorkflow = createWorkflow(
     })
 
     deleteOffersStep({ ids: input.ids })
+    softDeleteOfferPricesStep(input.ids)
 
     const eventData = transform({ offers }, ({ offers }) =>
       offers.map((o) => ({ id: o.id, product_id: o.product_id })),
