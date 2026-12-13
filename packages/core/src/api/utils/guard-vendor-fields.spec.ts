@@ -315,6 +315,10 @@ describe("vendorFieldRefusal", () => {
     ["/Vendor/Sales-Channels/sc_1/", "Orders.Email"],
     ["/vendor/customers", "orders.total"],
     ["/vendor/customers", "-carts.created_at"],
+    // a path through Object.prototype breaks every later query (Medusa 2.18)
+    ["/vendor/products", "__proto__.polluted"],
+    ["/vendor/products", "constructor.prototype.polluted"],
+    ["/vendor/products", "variants.__proto__.polluted"],
   ])("GET %s refuses %s", (route, path) => {
     expect(vendorFieldRefusal(route, "GET", ["id", path])).toEqual(path)
   })

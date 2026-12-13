@@ -1503,6 +1503,34 @@ medusaIntegrationTestRunner({
                     expect(amountsIn(res.data)).not.toContain(B_PRICE_ON_SHARED_VARIANT)
                 })
             })
+
+            describe("a field path through Object.prototype", () => {
+                // Medusa 2.18 builds a query from a path's segments with
+                // `acc[segment] ??= {}`, so `__proto__.x` lands on Object.prototype
+                // and every later query of every user fails until a restart.
+                it.each([
+                    ["a vendor read", "/vendor/products?fields=id,__proto__.polluted"],
+                    ["a vendor read, through the constructor", "/vendor/products?fields=id,constructor.prototype.polluted"],
+                ])("is refused on %s, and the server keeps answering", async (_, url) => {
+                    const headers = sellerA.headers
+                    const before = new Set(Object.getOwnPropertyNames(Object.prototype))
+                    const added = () =>
+                        Object.getOwnPropertyNames(Object.prototype).filter((key) => !before.has(key))
+                    const proto = Object.prototype as unknown as Record<string, unknown>
+
+                    // The app shares this process: a red run must not break the tests after it.
+                    const { res, polluted, next } = await (async () => {
+                        const res = await get(url, headers)
+                        const polluted = added()
+                        const next = await get(`/vendor/products?fields=id&limit=1`, sellerA.headers)
+                        return { res, polluted, next }
+                    })().finally(() => added().forEach((key) => delete proto[key]))
+
+                    expect(polluted).toEqual([])
+                    expect(res.status).toEqual(400)
+                    expect(next.status).toEqual(200)
+                })
+            })
         })
     },
 })

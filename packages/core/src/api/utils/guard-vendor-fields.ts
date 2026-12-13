@@ -107,6 +107,14 @@ const PAYMENT_PROVIDER_ROOTED = /^\/vendor\/payments\/payment-providers$/
 const PRODUCTS_UNTRIMMED =
   /^\/vendor\/(product-tags|product-types|shipping-profiles)(\/|$)|^\/vendor\/(collections|product-categories)\/[^/]+\/products$/
 
+/**
+ * Medusa 2.18 builds a query from a path's segments with `acc[segment] ??= {}`,
+ * so `__proto__.x` or `constructor.prototype.x` writes onto Object.prototype
+ * until the server restarts: every later query fails, and a written
+ * `allowUnauthenticated` switches authenticate() off (medusajs/medusa#17712).
+ */
+const PROTOTYPE = new Set(["__proto__", "constructor", "prototype"])
+
 /** A cart id unlocks the cart on the store API: `cart`, `cart_id`, `order_cart`... */
 const CART = /(^|_)carts?(_|$)/
 
@@ -143,6 +151,7 @@ const isRefused = (segments: string[], route: string, method: string): boolean =
       return false
     }
     if (
+      PROTOTYPE.has(segment) ||
       CART.test(segment) ||
       OTHER_STORES.has(segment) ||
       SHARED_RECORDS.has(segment) ||
