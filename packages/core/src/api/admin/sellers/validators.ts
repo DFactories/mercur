@@ -7,6 +7,7 @@ import {
 } from "@medusajs/medusa/api/utils/validators"
 import { booleanString } from "@medusajs/medusa/api/utils/common-validators/common"
 import { AdditionalData } from "@medusajs/framework/types"
+import { SellerRole } from "@mercurjs/types"
 
 import { iranMobileField, optionalIranMobileField } from "../../utils/phone"
 
@@ -146,7 +147,7 @@ export const AdminUnterminateSeller = WithAdditionalData(SellerLifecycleAction)
 export type AdminAddSellerMemberType = z.infer<typeof AdminAddSellerMember>
 export const AdminAddSellerMember = z.object({
   member_id: z.string(),
-  role_id: z.string(),
+  role_id: z.nativeEnum(SellerRole),
 })
 
 export type AdminInviteSellerMemberType = z.infer<
@@ -156,7 +157,7 @@ export const AdminInviteSellerMember = z.object({
   // The invited member signs in with this number — see the vendor-side invite.
   phone: iranMobileField(),
   email: z.string().email().optional(),
-  role_id: z.string(),
+  role_id: z.nativeEnum(SellerRole),
 })
 
 export type AdminUpsertSellerAddressType = z.infer<typeof UpsertSellerAddress> & AdditionalData

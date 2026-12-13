@@ -20,6 +20,7 @@ import { MercurModules } from "@mercurjs/types"
 import { z } from "zod"
 
 import OtpModuleService, { otpTiming } from "../../modules/otp/service"
+import { isSellerRole } from "../../modules/seller/utils/ensure-seller-default-roles"
 import { createSmsIrClient } from "../../providers/smsir/client"
 import {
   assertIranMobile,
@@ -146,7 +147,11 @@ async function findPendingInvitesByPhone(
     accepted: false,
   })
   const now = Date.now()
-  return invites.filter((i) => new Date(i.expires_at).getTime() > now)
+  // A role other than a seller role is a row written before roles were
+  // checked. Passed over rather than refused: refusing fails the sign-in.
+  return invites.filter(
+    (i) => new Date(i.expires_at).getTime() > now && isSellerRole(i.role_id)
+  )
 }
 
 /**
