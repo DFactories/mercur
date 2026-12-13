@@ -1,15 +1,24 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { MedusaModule } from "@medusajs/framework/modules-sdk"
 import {
+    IFulfillmentModuleService,
+    IPaymentModuleService,
     IProductModuleService,
     IRegionModuleService,
     ISalesChannelModuleService,
     MedusaContainer,
 } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import {
+    ContainerRegistrationKeys,
+    GraphQLUtils,
+    Modules,
+} from "@medusajs/framework/utils"
+import { vendorFieldRefusal } from "@mercurjs/core/api/utils/guard-vendor-fields"
 import { MercurModules } from "@mercurjs/types"
 
 import { OFFER_PRODUCT_DETAIL_FIELDS } from "../../../packages/vendor/src/pages/offers/common/constants"
 import { DEFAULT_FIELDS as PANEL_ORDER_FIELDS } from "../../../packages/vendor/src/pages/orders/[id]/constants"
+import { LOCATION_LIST_FIELDS } from "../../../packages/vendor/src/pages/settings/locations/constants"
 import {
     adminHeaders,
     createAdminUser,
@@ -17,7 +26,7 @@ import {
     generateStoreHeaders,
 } from "../../helpers/create-admin-user"
 import { createCustomerUser } from "../../helpers/create-customer-user"
-import { assignProductsToSeller } from "../../helpers/create-product"
+import { assignProductsToSeller, createVendorProduct } from "../../helpers/create-product"
 import {
     completeSplitOrderGroupCheckout,
     seedSellerOfferWithShipping,
@@ -32,6 +41,184 @@ const B_PRICE_ON_SHARED_VARIANT = 98765
 // A buyer of store B alone, and a customer group of B's: neither is store A's.
 const B_ONLY_EMAIL = "traversal-b-only@test.com"
 const B_GROUP = "Traversal B regulars"
+// What the operator and buyers wrote on store B's refund, edit request and reviews.
+const B_REFUND_NOTE = "traversal-b-refund-note"
+const B_CHANGE_NOTE = "traversal-b-change-note"
+const B_PRODUCT_REVIEW = "traversal-b-product-review"
+const B_STORE_REVIEW = "traversal-b-store-review"
+// Store B's draft: only B may see it, so its title must reach no other store.
+const B_DRAFT_TITLE = "Traversal B draft"
+
+type Reach = "own" | "buyer" | "shared"
+
+/**
+ * Records that are no one store's: the catalogue and the marketplace's
+ * settings. A buyer's records are every store's that serves the buyer, the
+ * operator's accounts and keys are no store's, and every other record is one
+ * store's.
+ */
+const SHARED = new Set(
+    `Product ProductVariant ProductOption ProductOptionValue ProductImage ProductVariantProductImage
+     ProductCategory ProductCollection ProductTag ProductType ProductAttribute ProductAttributeValue
+     MediaImage PriceSet PricePreference SalesChannel Region Country Currency Store StoreCurrency
+     StoreLocale ShippingOptionType ShippingOptionTypeDelivery RefundReason ReturnReason
+     PaymentProvider FulfillmentProvider TaxRegion TaxRate TaxRateRule TaxProvider RbacRole
+     RbacRoleParent RbacRolePolicy RbacPolicy`.split(/\s+/)
+)
+const BUYER = new Set(
+    `Customer CustomerAddress AccountHolder Cart LineItem LineItemAdjustment LineItemTaxLine
+     ShippingMethod ShippingMethodAdjustment ShippingMethodTaxLine Address CreditLine`.split(/\s+/)
+)
+const OPERATOR = new Set(["User", "Invite", "AuthIdentity", "ProviderIdentity", "ApiKey"])
+
+/** Far records the panels read, and what the walk takes them for past that step. */
+const ACCEPTED: Record<string, Reach> = {
+    // its name and type, on the product's shipping-profile page
+    "Product.shipping_profile": "shared",
+    // the customer routes keep the store's own groups (keepOwnCustomerGroups)
+    "Customer.groups": "own",
+    // no variant manages inventory on this line (create-products pins
+    // manage_inventory false); the product-variant table still asks for it
+    "LinkProductVariantInventoryItem.inventory": "own",
+    "ProductVariant.inventory": "own",
+    // publishable keys are public, and their `token` is refused
+    "SalesChannel.publishable_api_keys": "shared",
+    // a variant's price set has no shipping option; an option's is read from the option
+    "PriceSet.shipping_option": "own",
+    // a store reads its own profiles and the operator's global ones, which have
+    // no seller (validateSellerOrGlobalShippingProfile)
+    "ShippingProfile.seller": "own",
+}
+
+/** Each vendor read, the record at its root, and whose that record is. */
+const ROOTS: [route: string, entity: string, reach: Reach][] = [
+    ["/vendor/campaigns/x", "Campaign", "own"],
+    ["/vendor/claims/x", "OrderClaim", "own"],
+    ["/vendor/collections/x", "ProductCollection", "shared"],
+    ["/vendor/customer-groups/x", "CustomerGroup", "own"],
+    ["/vendor/customers", "Customer", "buyer"],
+    ["/vendor/customers/x", "Customer", "buyer"],
+    ["/vendor/exchanges/x", "OrderExchange", "own"],
+    ["/vendor/fulfillment-providers", "FulfillmentProvider", "shared"],
+    ["/vendor/fulfillment-sets/x/service-zones/z", "ServiceZone", "own"],
+    ["/vendor/inventory-items/x", "InventoryItem", "own"],
+    ["/vendor/inventory-items/x/location-levels", "InventoryLevel", "own"],
+    ["/vendor/members/me", "SellerMember", "own"],
+    ["/vendor/offers/x", "Offer", "own"],
+    ["/vendor/order-edits/x", "OrderChange", "own"],
+    ["/vendor/orders", "Order", "own"],
+    ["/vendor/orders/x", "Order", "own"],
+    ["/vendor/orders/x/changes", "OrderChange", "own"],
+    ["/vendor/payments/x", "Payment", "own"],
+    ["/vendor/payments/payment-providers", "PaymentProvider", "shared"],
+    ["/vendor/payout-accounts/x", "PayoutAccount", "own"],
+    ["/vendor/payouts/x", "Payout", "own"],
+    ["/vendor/price-lists/x", "PriceList", "own"],
+    ["/vendor/price-lists/x/prices", "Price", "own"],
+    ["/vendor/product-attributes/x", "ProductAttribute", "shared"],
+    ["/vendor/product-categories/x", "ProductCategory", "shared"],
+    ["/vendor/product-tags/x", "ProductTag", "shared"],
+    ["/vendor/product-types/x", "ProductType", "shared"],
+    ["/vendor/product-variants", "ProductVariant", "shared"],
+    ["/vendor/products/x", "Product", "shared"],
+    ["/vendor/products/x/variants/v", "ProductVariant", "shared"],
+    ["/vendor/promotions/x", "Promotion", "own"],
+    ["/vendor/refund-reasons/x", "RefundReason", "shared"],
+    ["/vendor/regions/x", "Region", "shared"],
+    ["/vendor/reservations/x", "ReservationItem", "own"],
+    ["/vendor/return-reasons/x", "ReturnReason", "shared"],
+    ["/vendor/returns/x", "Return", "own"],
+    ["/vendor/reviews/x", "Review", "own"],
+    ["/vendor/sales-channels/x", "SalesChannel", "shared"],
+    ["/vendor/sellers/me", "Seller", "own"],
+    ["/vendor/sellers/x/members", "SellerMember", "own"],
+    ["/vendor/sellers/x/members/invites", "MemberInvite", "own"],
+    ["/vendor/shipping-option-types/x", "ShippingOptionType", "shared"],
+    ["/vendor/shipping-options/x", "ShippingOption", "own"],
+    // the store's own, and the operator's global profiles every store may pick
+    ["/vendor/shipping-profiles/x", "ShippingProfile", "shared"],
+    ["/vendor/stock-locations/x", "StockLocation", "own"],
+    ["/vendor/stores", "Store", "shared"],
+]
+
+/** Every relation `query.graph` can walk, by entity, from the modules and links the app loaded. */
+const relationGraph = () => {
+    const { schema } = GraphQLUtils.cleanGraphQLSchema(
+        "scalar DateTime\nscalar JSON\ndirective @enumValue(value: String) on ENUM_VALUE\n" +
+            MedusaModule.getAllJoinerConfigs()
+                .map((config) => config.schema ?? "")
+                .join("\n")
+    )
+    const types = GraphQLUtils.makeExecutableSchema({
+        typeDefs: GraphQLUtils.mergeTypeDefs(schema),
+    }).getTypeMap()
+    const graph: Record<string, Record<string, string>> = {}
+    for (const type of Object.values(types)) {
+        if (!GraphQLUtils.isObjectType(type) || type.name.startsWith("__")) {
+            continue
+        }
+        graph[type.name] = {}
+        for (const field of Object.values(type.getFields())) {
+            const target = GraphQLUtils.getNamedType(field.type)
+            if (GraphQLUtils.isObjectType(target)) {
+                graph[type.name][field.name] = target.name
+            }
+        }
+    }
+    return graph
+}
+
+/**
+ * Each step the guard lets a vendor read take, up to `depth` relations from a
+ * route's root, out of a shared record (or a buyer's) into one store's, a
+ * buyer's or the operator's.
+ */
+const crossings = (graph: Record<string, Record<string, string>>, depth: number) => {
+    const found = new Map<string, string>()
+    for (const [route, entity, reach] of ROOTS) {
+        const stack: [string, string[], Reach][] = [[entity, [], reach]]
+        while (stack.length) {
+            const [from, path, at] = stack.pop()!
+            if (path.length === depth) {
+                continue
+            }
+            for (const [field, to] of Object.entries(graph[from] ?? {})) {
+                const next = [...path, field]
+                if (vendorFieldRefusal(route, "GET", [`${next.join(".")}.id`]) !== undefined) {
+                    continue
+                }
+                const step = `${from}.${field}`
+                const accepted = ACCEPTED[step]
+                if (accepted) {
+                    stack.push([to, next, accepted])
+                    continue
+                }
+                // A link's pivot row belongs to whatever it hangs off.
+                const kind = to.startsWith("Link")
+                    ? at
+                    : OPERATOR.has(to)
+                      ? "operator"
+                      : SHARED.has(to)
+                        ? "shared"
+                        : BUYER.has(to)
+                          ? "buyer"
+                          : "own"
+                const crosses =
+                    kind === "operator" ||
+                    (kind === "own" && at !== "own") ||
+                    (kind === "buyer" && at === "shared")
+                if (crosses) {
+                    if (!found.has(step)) {
+                        found.set(step, `${route}?fields=${next.join(".")}`)
+                    }
+                    continue
+                }
+                stack.push([to, next, kind as Reach])
+            }
+        }
+    }
+    return [...found].map(([step, example]) => `${step}: ${example}`)
+}
 
 /**
  * What a store reads through `fields`, `order` and its own payments.
@@ -45,13 +232,21 @@ const B_GROUP = "Traversal B regulars"
  *    that sells or serves it, so `sellers.payment_details` and
  *    `sellers.member_invites.token` reached other stores' bank details and
  *    invite tokens, from /vendor/sellers/me as well; a product's reviews and
- *    a buyer's customer groups name other stores' orders and buyers;
+ *    a buyer's customer groups name other stores' orders and buyers; a
+ *    shipping option type, a sales channel, a fulfillment provider and a
+ *    product's shipping profile list every store's shipping options,
+ *    warehouses and deliveries to buyers' addresses;
  *  - MHCH-1C: an offer's prices live on its variant's shared price set, so
- *    `variants.prices` read every store's prices of that variant;
+ *    `variants.prices` read every store's prices of that variant, and a
+ *    variant's `order_items` are every store's sales of it;
  *  - R2-05 (#1800): an offer's `line_items` are buyers' cart lines, the order
  *    defaults returned the cart and its payment sessions' provider data;
  *  - MHCH-3: a store owning one order of a two-store checkout read and
- *    captured the payment that pays both.
+ *    captured the payment that pays both, and a refund reason lists every
+ *    store's refunds.
+ *
+ * The last test walks every relation the app's schema has from each vendor
+ * read, so a link added later that opens such a path fails here.
  *
  * The store's own data must still come back: the store page reads its bank
  * details through these routes.
@@ -72,8 +267,24 @@ medusaIntegrationTestRunner({
             let inviteToken: string
             let priceListId: string
             let bOnlyPaymentId: string
+            let bOnlyCollectionId: string
             let bOnlyCustomerId: string
             let bOnlyOrderId: string
+            let bLocationId: string
+            let bSharedOfferId: string
+            let bSharedLineId: string
+            let bFulfillmentId: string
+            let bChangeId: string
+            let salesChannelId: string
+            let aLocationId: string
+            let aOptionId: string
+            let sharedCategoryId: string
+            let childCategoryId: string
+            let tagId: string
+            let typeId: string
+            let collectionId: string
+            let bDraftId: string
+            let aRefundedOrderId: string
 
             const query = () =>
                 appContainer.resolve(ContainerRegistrationKeys.QUERY)
@@ -84,7 +295,12 @@ medusaIntegrationTestRunner({
                 } = await query().graph({
                     entity: "order",
                     filters: { id: orderId },
-                    fields: ["id", "cart.id", "cart.payment_collection.payments.id"],
+                    fields: [
+                        "id",
+                        "cart.id",
+                        "cart.payment_collection.id",
+                        "cart.payment_collection.payments.id",
+                    ],
                 })
                 return (order as any).cart
             }
@@ -121,6 +337,7 @@ medusaIntegrationTestRunner({
                 const salesChannel = await appContainer
                     .resolve<ISalesChannelModuleService>(Modules.SALES_CHANNEL)
                     .createSalesChannels({ name: "Traversal Channel" })
+                salesChannelId = salesChannel.id
                 const region = await appContainer
                     .resolve<IRegionModuleService>(Modules.REGION)
                     .createRegions({
@@ -152,21 +369,35 @@ medusaIntegrationTestRunner({
                     offerPrice: 4000,
                 })
 
-                // Store A's product is sold by both stores, and B prices its variant too.
+                // Store A's product is sold by both stores, and B prices and stocks its variant too.
                 productId = sellerA.offer.product_id
                 await assignProductsToSeller(appContainer, sellerA.sellerId, [productId])
                 await assignProductsToSeller(appContainer, sellerB.sellerId, [productId])
-                await api.post(
-                    `/vendor/offers`,
-                    {
-                        sku: "TRAVERSAL-B-ON-A",
-                        variant_id: sellerA.offer.variant_id,
-                        shipping_profile_id: sellerB.offer.shipping_profile_id,
-                        inventory_items: [{ title: "Traversal B stock", required_quantity: 1 }],
-                        prices: [{ amount: B_PRICE_ON_SHARED_VARIANT, currency_code: "usd" }],
-                    },
-                    sellerB.headers
-                )
+                bLocationId = (
+                    await api.get(`/vendor/stock-locations?fields=id`, sellerB.headers)
+                ).data.stock_locations[0].id
+                aLocationId = (
+                    await api.get(`/vendor/stock-locations?fields=id`, sellerA.headers)
+                ).data.stock_locations[0].id
+                bSharedOfferId = (
+                    await api.post(
+                        `/vendor/offers`,
+                        {
+                            sku: "TRAVERSAL-B-ON-A",
+                            variant_id: sellerA.offer.variant_id,
+                            shipping_profile_id: sellerB.offer.shipping_profile_id,
+                            inventory_items: [
+                                {
+                                    title: "Traversal B stock",
+                                    required_quantity: 1,
+                                    stock_levels: [{ location_id: bLocationId, stocked_quantity: 19 }],
+                                },
+                            ],
+                            prices: [{ amount: B_PRICE_ON_SHARED_VARIANT, currency_code: "usd" }],
+                        },
+                        sellerB.headers
+                    )
+                ).data.offer.id
                 priceListId = (
                     await api.post(
                         `/vendor/price-lists`,
@@ -214,8 +445,41 @@ medusaIntegrationTestRunner({
                     handle: "traversal-shared",
                     is_active: true,
                 })
+                sharedCategoryId = category.id
+                childCategoryId = (
+                    await productModule.createProductCategories({
+                        name: "Traversal Child",
+                        handle: "traversal-child",
+                        is_active: true,
+                        parent_category_id: category.id,
+                    })
+                ).id
+                tagId = (await productModule.createProductTags({ value: "traversal-shared-tag" })).id
+                typeId = (await productModule.createProductTypes({ value: "traversal-shared-type" })).id
+                collectionId = (
+                    await productModule.createProductCollections({
+                        title: "Traversal Shared Collection",
+                        handle: "traversal-shared-collection",
+                    })
+                ).id
+                const organized = { tag_ids: [tagId], type_id: typeId, collection_id: collectionId }
                 await productModule.updateProducts(productId, {
                     category_ids: [category.id],
+                    ...organized,
+                })
+
+                // Store B's draft sits in that category, a subcategory of it, and the
+                // same tag, type and collection as the product both stores sell.
+                bDraftId = (
+                    await createVendorProduct(api, sellerB.headers, {
+                        title: B_DRAFT_TITLE,
+                        status: "draft",
+                        sku: "TRAVERSAL-B-DRAFT",
+                    })
+                ).id
+                await productModule.updateProducts(bDraftId, {
+                    category_ids: [category.id, childCategoryId],
+                    ...organized,
                 })
 
                 // One cart, both stores: the buyer becomes a customer of both, and
@@ -253,9 +517,9 @@ medusaIntegrationTestRunner({
                 })
                 soloPaymentId = (await cartOf(solo.id)).payment_collection.payments[0].id
 
-                // A buyer of B alone reviews the product both stores sell, so the
-                // review names B's order and buyer; B also groups that buyer with
-                // the shared one.
+                // A buyer of B alone, who also buys the variant both stores sell from
+                // B, reviews the product, so the review names B's order and buyer; B
+                // also groups that buyer with the shared one.
                 const bOnly = await createCustomerUser(appContainer, {
                     email: B_ONLY_EMAIL,
                     first_name: "Traversal",
@@ -270,16 +534,22 @@ medusaIntegrationTestRunner({
                         },
                     },
                     email: B_ONLY_EMAIL,
-                    offerIds: [sellerB.offer.id],
+                    offerIds: [sellerB.offer.id, bSharedOfferId],
                 })
-                bOnlyPaymentId = (await cartOf(bOnlyOrder.id)).payment_collection.payments[0].id
+                const bOnlyCollection = (await cartOf(bOnlyOrder.id)).payment_collection
+                bOnlyPaymentId = bOnlyCollection.payments[0].id
+                bOnlyCollectionId = bOnlyCollection.id
                 bOnlyCustomerId = bOnly.customer.id
                 bOnlyOrderId = bOnlyOrder.id
-                const review = await appContainer
-                    .resolve<{
-                        createReviews: (data: Record<string, unknown>) => Promise<{ id: string }>
-                    }>(MercurModules.REVIEW)
-                    .createReviews({ reference: "product", rating: 1, status: "published" })
+                const reviews = appContainer.resolve<{
+                    createReviews: (data: Record<string, unknown>) => Promise<{ id: string }>
+                }>(MercurModules.REVIEW)
+                const review = await reviews.createReviews({
+                    reference: "product",
+                    rating: 1,
+                    status: "published",
+                    customer_note: B_PRODUCT_REVIEW,
+                })
                 await appContainer.resolve(ContainerRegistrationKeys.LINK).create([
                     {
                         [Modules.PRODUCT]: { product_id: productId },
@@ -301,6 +571,139 @@ medusaIntegrationTestRunner({
                     `/vendor/customer-groups/${group.id}/customers`,
                     { add: [customerId, bOnly.customer.id] },
                     sellerB.headers
+                )
+
+                // B ships that order (one of each line), and the operator refunds part
+                // of its payment with a reason.
+                const {
+                    data: [bOrder],
+                } = await query().graph({
+                    entity: "order",
+                    filters: { id: bOnlyOrderId },
+                    fields: ["id", "items.id", "items.variant_id"],
+                })
+                const bItems = (bOrder as { items: { id: string; variant_id: string }[] }).items
+                bSharedLineId = bItems.find(
+                    (item) => item.variant_id === sellerA.offer.variant_id
+                )!.id
+                bFulfillmentId = (
+                    await api.post(
+                        `/vendor/orders/${bOnlyOrderId}/fulfillments`,
+                        {
+                            items: bItems.map((item) => ({ id: item.id, quantity: 1 })),
+                            requires_shipping: true,
+                            location_id: bLocationId,
+                        },
+                        sellerB.headers
+                    )
+                ).data.fulfillment.id
+                const payments = appContainer.resolve<IPaymentModuleService>(Modules.PAYMENT)
+                const refundReason = await payments.createRefundReasons({
+                    label: "Traversal damaged",
+                    code: "traversal_damaged",
+                })
+                await payments.capturePayment({ payment_id: bOnlyPaymentId })
+                await payments.refundPayment({
+                    payment_id: bOnlyPaymentId,
+                    amount: 100,
+                    refund_reason_id: refundReason.id,
+                    note: B_REFUND_NOTE,
+                })
+
+                // Store A's own order, refunded with the same reason.
+                const [aRefunded] = await completeSplitOrderGroupCheckout({
+                    ...checkout,
+                    offerIds: [sellerA.offer.id],
+                })
+                aRefundedOrderId = aRefunded.id
+                const aRefundedPaymentId = (await cartOf(aRefunded.id)).payment_collection
+                    .payments[0].id
+                await payments.capturePayment({ payment_id: aRefundedPaymentId })
+                await payments.refundPayment({
+                    payment_id: aRefundedPaymentId,
+                    amount: 100,
+                    refund_reason_id: refundReason.id,
+                    note: "traversal-a-refund-note",
+                })
+
+                // B asks to edit the product both stores sell, and the operator notes
+                // it; the shared buyer reviews store B.
+                bChangeId = (
+                    await appContainer
+                        .resolve<{
+                            createProductChanges: (
+                                data: Record<string, unknown>
+                            ) => Promise<{ id: string }>
+                        }>(MercurModules.PRODUCT_EDIT)
+                        .createProductChanges({
+                            product_id: productId,
+                            created_by: sellerB.sellerId,
+                            internal_note: B_CHANGE_NOTE,
+                        })
+                ).id
+                const storeReview = await reviews.createReviews({
+                    reference: "seller",
+                    rating: 2,
+                    status: "pending",
+                    customer_note: B_STORE_REVIEW,
+                })
+                await appContainer.resolve(ContainerRegistrationKeys.LINK).create([
+                    {
+                        [MercurModules.SELLER]: { seller_id: sellerB.sellerId },
+                        [MercurModules.REVIEW]: { review_id: storeReview.id },
+                    },
+                    {
+                        [Modules.CUSTOMER]: { customer_id: customerId },
+                        [MercurModules.REVIEW]: { review_id: storeReview.id },
+                    },
+                ])
+
+                // A buyer reviews store A's order of the variant both stores sell.
+                const aReview = await reviews.createReviews({
+                    reference: "seller",
+                    rating: 5,
+                    status: "published",
+                    customer_note: "traversal-a-review",
+                })
+                await appContainer.resolve(ContainerRegistrationKeys.LINK).create([
+                    {
+                        [MercurModules.SELLER]: { seller_id: sellerA.sellerId },
+                        [MercurModules.REVIEW]: { review_id: aReview.id },
+                    },
+                    {
+                        [Modules.ORDER]: { order_id: orderA },
+                        [MercurModules.REVIEW]: { review_id: aReview.id },
+                    },
+                ])
+
+                // B's shipping option moves to a profile the operator keeps for every
+                // store, and to A's option type, as operator-curated types are shared.
+                const { data: options } = await query().graph({
+                    entity: "shipping_option",
+                    fields: ["id", "name", "type.id"],
+                })
+                const optionOf = (store: string) =>
+                    (options as { id: string; name: string; type: { id: string } }[]).find(
+                        (option) => option.name.startsWith(`Ship_${store}_`)
+                    )!
+                aOptionId = optionOf("TraversalA").id
+                const fulfillmentModule = appContainer.resolve<IFulfillmentModuleService>(
+                    Modules.FULFILLMENT
+                )
+                const operatorProfile = await fulfillmentModule.createShippingProfiles({
+                    name: "Traversal operator profile",
+                    type: "default",
+                })
+                await fulfillmentModule.updateShippingOptions(optionOf("TraversalB").id, {
+                    shipping_profile_id: operatorProfile.id,
+                    type_id: optionOf("TraversalA").type.id,
+                })
+
+                // No 2.18 flow links a payment collection to its providers; the row
+                // stands for one, so the path is not proven safe by an empty pivot.
+                await dbConnection.raw(
+                    `insert into payment_collection_payment_providers (payment_collection_id, payment_provider_id) values (?, ?)`,
+                    [bOnlyCollectionId, "pp_system_default"]
                 )
             })
 
@@ -487,9 +890,13 @@ medusaIntegrationTestRunner({
                     expect(leaks(page)).toEqual([])
                 })
 
-                it("a store's payment list shows neither the shared payment nor another store's", async () => {
+                it("a store's payment list errors before it lists any payment", async () => {
                     const res = await get(`/vendor/payments`, sellerA.headers)
 
+                    // Its link filter names a `seller_payment` link neither this repo nor
+                    // the host defines. Once the list answers, it must keep the every-order
+                    // rule of GET /vendor/payments/:id, and this test must say so instead.
+                    expect(res.status).toEqual(500)
                     expect(text(res)).not.toContain(sharedPaymentId)
                     expect(text(res)).not.toContain(bOnlyPaymentId)
                 })
@@ -687,6 +1094,413 @@ medusaIntegrationTestRunner({
                     )
                     expect(res.status).toEqual(200)
                     expect(await capturesOf(soloPaymentId)).toHaveLength(1)
+                })
+            })
+
+            describe("what every store shares lists every store's records", () => {
+                const seen = (res: { data: unknown }, secrets: string[]) =>
+                    secrets.filter((secret) => text(res).includes(secret))
+
+                // MHCH-1C: B sold the variant both stores sell; its line and its offer
+                // name B's price, seller and stock.
+                it.each([
+                    [
+                        "a shared product's variants",
+                        () =>
+                            `/vendor/products/${productId}?fields=id,variants.id,variants.order_items.id,variants.order_items.offer.prices.amount,variants.order_items.offer.seller_id`,
+                    ],
+                    [
+                        "the variant of the store's own order line",
+                        () =>
+                            `/vendor/orders/${orderA}?fields=id,items.variant.order_items.id,items.variant.order_items.offer.prices.amount`,
+                    ],
+                    [
+                        "the variant list",
+                        () =>
+                            `/vendor/product-variants?fields=id,order_items.id,order_items.unit_price,order_items.offer.prices.amount`,
+                    ],
+                    [
+                        "a shared product's variants, down to the offer's stock",
+                        () =>
+                            `/vendor/products/${productId}?fields=id,variants.order_items.id,variants.order_items.offer.inventory_items.location_levels.stocked_quantity`,
+                    ],
+                    [
+                        "the order behind the store's own review",
+                        () =>
+                            `/vendor/reviews?fields=id,order.items.variant.order_items.id,order.items.variant.order_items.offer.prices.amount`,
+                    ],
+                    [
+                        "the variant of the store's own stock's offers",
+                        () =>
+                            `/vendor/inventory-items?fields=id,offers.product_variant.order_items.id,offers.product_variant.order_items.offer.prices.amount`,
+                    ],
+                    [
+                        "the store's own stock's variants",
+                        () => `/vendor/inventory-items?fields=id,variants.product.variants.order_items.id`,
+                    ],
+                ])("another store's order lines are refused through %s", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(seen(res, [bSharedLineId, sellerB.sellerId])).toEqual([])
+                    expect(amountsIn(res.data)).not.toContain(B_PRICE_ON_SHARED_VARIANT)
+                    expect(res.status).toEqual(400)
+                })
+
+                // R2-31: B's shipping option, its warehouse and the delivery it made to
+                // its buyer's address.
+                it.each([
+                    [
+                        "the shipping option types",
+                        () =>
+                            `/vendor/shipping-option-types?fields=id,shipping_options.id,shipping_options.name,shipping_options.fulfillments.id,shipping_options.fulfillments.delivery_address.*`,
+                    ],
+                    [
+                        "the shipping option types' prices and warehouses",
+                        () =>
+                            `/vendor/shipping-option-types?fields=id,shipping_options.prices.amount,shipping_options.service_zone.fulfillment_set.location.name`,
+                    ],
+                    [
+                        "the sales channels",
+                        () =>
+                            `/vendor/sales-channels?fields=id,stock_locations.name,stock_locations.fulfillment_sets.service_zones.shipping_options.fulfillments.id`,
+                    ],
+                    [
+                        "a shared product's sales channels",
+                        () =>
+                            `/vendor/products/${productId}?fields=id,sales_channels.stock_locations.name,sales_channels.stock_locations.fulfillment_sets.service_zones.shipping_options.fulfillments.delivery_address.*`,
+                    ],
+                    [
+                        "the sales channel of the store's own order",
+                        () =>
+                            `/vendor/orders/${orderA}?fields=id,sales_channel.stock_locations.fulfillment_sets.service_zones.shipping_options.fulfillments.id`,
+                    ],
+                    [
+                        "the sales channels of the store's own warehouse",
+                        () => `/vendor/stock-locations?fields=id,sales_channels.stock_locations.name`,
+                    ],
+                    [
+                        "the fulfillment providers",
+                        () => `/vendor/fulfillment-providers?fields=id,locations.name`,
+                    ],
+                    [
+                        "a sales channel",
+                        () =>
+                            `/vendor/sales-channels/${salesChannelId}?fields=id,stock_locations.name,stock_locations.fulfillment_sets.service_zones.shipping_options.fulfillments.id,stock_locations.fulfillment_sets.service_zones.shipping_options.fulfillments.delivery_address.*`,
+                    ],
+                    [
+                        "the fulfillment providers of the store's own warehouse",
+                        () => `/vendor/stock-locations/${aLocationId}?fields=id,fulfillment_providers.locations.name`,
+                    ],
+                    [
+                        "the type of the store's own shipping option",
+                        () =>
+                            `/vendor/shipping-options/${aOptionId}?fields=id,type.shipping_options.name,type.shipping_options.fulfillments.id`,
+                    ],
+                    [
+                        "the shipping profiles every store may pick",
+                        () =>
+                            `/vendor/shipping-profiles?fields=id,shipping_options.name,shipping_options.fulfillments.id,shipping_options.fulfillments.delivery_address.*`,
+                    ],
+                ])("another store's shipping, warehouses and deliveries are refused through %s", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(seen(res, [bFulfillmentId, "Ship_TraversalB", "Warehouse_TraversalB"])).toEqual([])
+                    expect(res.status).toEqual(400)
+                })
+
+                it("a product's shipping profile does not list the options of the store whose profile it is", async () => {
+                    // The product is A's, so it carries A's shipping profile.
+                    const res = await get(
+                        `/vendor/products/${productId}?fields=id,shipping_profile.shipping_options.name`,
+                        sellerB.headers
+                    )
+
+                    expect(text(res)).not.toContain("Ship_TraversalA")
+                    expect(res.status).toEqual(400)
+                })
+
+                // MHCH-3: the operator refunded B's payment with a reason.
+                it("another store's refunds are refused through the refund reasons", async () => {
+                    const res = await get(
+                        `/vendor/refund-reasons?fields=id,refunds.id,refunds.amount,refunds.note,refunds.payment.id,refunds.payment.payment_collection_id`,
+                        sellerA.headers
+                    )
+
+                    expect(seen(res, [B_REFUND_NOTE, bOnlyPaymentId, bOnlyCollectionId])).toEqual([])
+                    expect(res.status).toEqual(400)
+                })
+
+                it("another store's refunds are refused through the reason of the store's own refund", async () => {
+                    const res = await get(
+                        `/vendor/orders/${aRefundedOrderId}?fields=id,payment_collections.payments.refunds.refund_reason.refunds.note`,
+                        sellerA.headers
+                    )
+
+                    expect(seen(res, [B_REFUND_NOTE])).toEqual([])
+                    expect(res.status).toEqual(400)
+                })
+
+                it.each([
+                    [
+                        "the payment providers",
+                        () => `/vendor/payments/payment-providers?fields=id,payment_collections.id`,
+                    ],
+                    [
+                        "a region's payment providers",
+                        () => `/vendor/regions?fields=id,payment_providers.payment_collections.id`,
+                    ],
+                ])("every store's payment collections are refused through %s", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(seen(res, [bOnlyCollectionId])).toEqual([])
+                    expect(res.status).toEqual(400)
+                })
+
+                // R2-31: B's edit request on the product both stores sell, a review
+                // of B's product by B's buyer and the shared buyer's review of B.
+                it.each([
+                    [
+                        "a shared product's edit requests",
+                        () =>
+                            `/vendor/products/${productId}?fields=id,changes.id,changes.internal_note,changes.created_by`,
+                        () => [bChangeId, B_CHANGE_NOTE],
+                    ],
+                    [
+                        "a shared product's reviews",
+                        () => `/vendor/products/${productId}?fields=id,reviews.id,reviews.customer_note`,
+                        () => [B_PRODUCT_REVIEW],
+                    ],
+                    [
+                        "a shared buyer's reviews",
+                        () => `/vendor/customers/${customerId}?fields=id,reviews.id,reviews.customer_note`,
+                        () => [B_STORE_REVIEW],
+                    ],
+                ])("another store's records are refused through %s", async (_name, url, secrets) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(seen(res, secrets())).toEqual([])
+                    expect(res.status).toEqual(400)
+                })
+
+                it("the operator's accounts are refused through a seat's role", async () => {
+                    const res = await get(
+                        `/vendor/members/me?fields=id,rbac_role.users.email`,
+                        sellerA.headers
+                    )
+
+                    expect(text(res)).not.toContain("admin@medusa.js")
+                    expect(res.status).toEqual(400)
+                })
+
+                // The guard reads only the request: a route's own defaults must not go there.
+                it.each([
+                    ["/vendor/products/:id", () => `/vendor/products/${productId}`],
+                    ["/vendor/product-variants", () => `/vendor/product-variants`],
+                    ["/vendor/shipping-option-types", () => `/vendor/shipping-option-types`],
+                    ["/vendor/sales-channels", () => `/vendor/sales-channels`],
+                    ["/vendor/refund-reasons", () => `/vendor/refund-reasons`],
+                    ["/vendor/fulfillment-providers", () => `/vendor/fulfillment-providers`],
+                    ["/vendor/payments/payment-providers", () => `/vendor/payments/payment-providers`],
+                    ["/vendor/regions", () => `/vendor/regions`],
+                    ["/vendor/shipping-profiles", () => `/vendor/shipping-profiles`],
+                    ["/vendor/customers/:id", () => `/vendor/customers/${customerId}`],
+                ])("a plain read of %s names none of another store's sales, deliveries, refunds or reviews", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(res.status).toEqual(200)
+                    expect(
+                        seen(res, [
+                            bSharedLineId,
+                            bFulfillmentId,
+                            "Ship_TraversalB",
+                            "Warehouse_TraversalB",
+                            B_REFUND_NOTE,
+                            bOnlyPaymentId,
+                            B_CHANGE_NOTE,
+                            B_PRODUCT_REVIEW,
+                            B_STORE_REVIEW,
+                        ])
+                    ).toEqual([])
+                    expect(amountsIn(res.data)).not.toContain(B_PRICE_ON_SHARED_VARIANT)
+                })
+
+                it("a store still reads its own deliveries, warehouses and refunds", async () => {
+                    const order = await get(
+                        `/vendor/orders/${bOnlyOrderId}?fields=${PANEL_ORDER_FIELDS}`,
+                        sellerB.headers
+                    )
+                    expect(order.status).toEqual(200)
+                    expect(order.data.order.fulfillments.map((f: { id: string }) => f.id)).toEqual([
+                        bFulfillmentId,
+                    ])
+
+                    // pages/settings/locations/constants.ts
+                    const locations = await get(
+                        `/vendor/stock-locations?fields=${LOCATION_LIST_FIELDS}`,
+                        sellerB.headers
+                    )
+                    expect(locations.status).toEqual(200)
+                    expect(text(locations)).toContain("Ship_TraversalB")
+                    expect(text(locations)).not.toContain("Ship_TraversalA")
+
+                    const payment = await get(
+                        `/vendor/payments/${bOnlyPaymentId}?fields=id,refunds.amount,refunds.note,refunds.refund_reason.label`,
+                        sellerB.headers
+                    )
+                    expect(payment.status).toEqual(200)
+                    expect(payment.data.payment.refunds.map((r: { note: string }) => r.note)).toEqual([
+                        B_REFUND_NOTE,
+                    ])
+                })
+
+                it("no path a vendor read can walk steps from what stores share into a store's, a buyer's or the operator's records", () => {
+                    const graph = relationGraph()
+
+                    expect(graph.ProductVariant?.order_items).toEqual("OrderLineItem")
+                    expect(graph.ShippingOptionType?.shipping_options).toEqual("ShippingOption")
+                    expect(crossings(graph, 5)).toEqual([])
+                })
+
+                // A product is shared, but a draft is one store's: the walk above cannot see that.
+                it("a shared record's products are refused at its root, except where the handler keeps the store's", () => {
+                    const graph = relationGraph()
+                    // keepAccessibleProducts and wrapCollectionsWithProducts
+                    const trimmed = ["/vendor/product-categories/x", "/vendor/collections/x"]
+                    const listing = ROOTS.filter(
+                        ([, entity, reach]) => reach !== "own" && graph[entity]?.products === "Product"
+                    ).map(([route]) => route)
+
+                    expect(listing).toEqual(
+                        expect.arrayContaining([...trimmed, "/vendor/product-tags/x", "/vendor/product-types/x"])
+                    )
+                    expect(
+                        listing.filter(
+                            (route) =>
+                                !trimmed.includes(route) &&
+                                vendorFieldRefusal(route, "GET", ["products.id"]) === undefined
+                        )
+                    ).toEqual([])
+                })
+            })
+
+            describe("a category, a tag, a type or a collection lists every store's products", () => {
+                const draftShown = (res: { data: unknown }) =>
+                    [B_DRAFT_TITLE, bDraftId].filter((secret) => text(res).includes(secret))
+
+                it.each([
+                    [
+                        "a category's subcategories",
+                        () => `/vendor/product-categories/${sharedCategoryId}?fields=id,category_children.products.title`,
+                    ],
+                    ["the categories' parents", () => `/vendor/product-categories?fields=id,parent_category.products.title`],
+                    ["a tag", () => `/vendor/product-tags/${tagId}?fields=id,products.title,products.status`],
+                    ["the tags", () => `/vendor/product-tags?fields=id,products.title`],
+                    ["a type", () => `/vendor/product-types/${typeId}?fields=id,products.title,products.status`],
+                    ["a product's categories", () => `/vendor/products/${productId}?fields=id,categories.products.title`],
+                    ["a product's collection", () => `/vendor/products/${productId}?fields=id,collection.products.title`],
+                    ["a product's tags", () => `/vendor/products/${productId}?fields=id,tags.products.status`],
+                    ["a product's type", () => `/vendor/products/${productId}?fields=id,type.products.title`],
+                ])("another store's draft is refused through %s", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(draftShown(res)).toEqual([])
+                    expect(res.status).toEqual(400)
+                })
+
+                it.each([
+                    ["a collection", () => `/vendor/collections/${collectionId}/products`],
+                    ["a category", () => `/vendor/product-categories/${sharedCategoryId}/products`],
+                ])("the answer to a change of %s's products does not list another store's draft", async (_name, url) => {
+                    const res = await post(
+                        `${url()}?fields=id,products.title,products.status`,
+                        { add: [], remove: [] },
+                        sellerA.headers
+                    )
+
+                    expect(draftShown(res)).toEqual([])
+                    expect(res.status).toEqual(400)
+                })
+
+                // The guard reads only the request: these routes' defaults must list no products.
+                it.each([
+                    ["/vendor/product-categories", () => `/vendor/product-categories`],
+                    ["/vendor/product-categories/:id", () => `/vendor/product-categories/${sharedCategoryId}`],
+                    ["/vendor/product-tags", () => `/vendor/product-tags`],
+                    ["/vendor/product-tags/:id", () => `/vendor/product-tags/${tagId}`],
+                    ["/vendor/product-types", () => `/vendor/product-types`],
+                    ["/vendor/product-types/:id", () => `/vendor/product-types/${typeId}`],
+                    ["/vendor/collections", () => `/vendor/collections`],
+                    ["/vendor/collections/:id", () => `/vendor/collections/${collectionId}`],
+                ])("a plain read of %s lists no other store's draft", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(res.status).toEqual(200)
+                    expect(draftShown(res)).toEqual([])
+                })
+
+                it.each([
+                    ["a collection", () => `/vendor/collections/${collectionId}/products`],
+                    ["a category", () => `/vendor/product-categories/${sharedCategoryId}/products`],
+                ])("the plain answer to a change of %s's products lists no other store's draft", async (_name, url) => {
+                    const res = await post(url(), { add: [], remove: [] }, sellerA.headers)
+
+                    expect(res.status).toEqual(200)
+                    expect(draftShown(res)).toEqual([])
+                })
+
+                it.each([
+                    // pages/categories/[id]/products/index.tsx
+                    ["the category page's own request", () => `/vendor/product-categories/${sharedCategoryId}?fields=*products`],
+                    ["a product's title", () => `/vendor/product-categories/${sharedCategoryId}?fields=id,products.title`],
+                    ["the bare relation name", () => `/vendor/product-categories/${sharedCategoryId}?fields=id,name,products`],
+                    ["the category list", () => `/vendor/product-categories?fields=id,products.id,products.title`],
+                ])("a category lists only the products the store may reach, through %s", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(res.status).toEqual(200)
+                    expect(draftShown(res)).toEqual([])
+                })
+
+                it("the category page still lists each store's own products", async () => {
+                    const productsOf = async (headers: unknown) => {
+                        const res = await get(
+                            `/vendor/product-categories/${sharedCategoryId}?fields=*products`,
+                            headers
+                        )
+                        expect(res.status).toEqual(200)
+                        return res.data.product_category.products.map((p: { id: string }) => p.id).sort()
+                    }
+
+                    expect(await productsOf(sellerA.headers)).toEqual([productId])
+                    expect(await productsOf(sellerB.headers)).toEqual([productId, bDraftId].sort())
+                })
+
+                it("a collection lists only the store's own products", async () => {
+                    for (const url of [
+                        `/vendor/collections/${collectionId}?fields=id,*products`,
+                        `/vendor/collections?fields=id,*products`,
+                    ]) {
+                        const res = await get(url, sellerA.headers)
+
+                        expect(res.status).toEqual(200)
+                        expect(draftShown(res)).toEqual([])
+                        expect(text(res)).toContain(productId)
+                    }
+                })
+
+                it("an order list that asks for a variant's prices without the line's offer gets none", async () => {
+                    const res = await get(
+                        `/vendor/orders?fields=id,items.variant.prices.amount`,
+                        sellerA.headers
+                    )
+
+                    expect(res.status).toEqual(200)
+                    const lines = res.data.orders.flatMap(
+                        (order: { items?: { variant?: { prices?: unknown[] } }[] }) => order.items ?? []
+                    )
+                    expect(lines.length).toBeGreaterThan(0)
+                    expect(lines.flatMap((line: { variant?: { prices?: unknown[] } }) => line.variant?.prices ?? [])).toEqual([])
+                    expect(amountsIn(res.data)).not.toContain(B_PRICE_ON_SHARED_VARIANT)
                 })
             })
         })

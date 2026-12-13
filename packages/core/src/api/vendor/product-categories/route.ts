@@ -5,6 +5,8 @@ import {
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { HttpTypes } from "@mercurjs/types"
 
+import { keepAccessibleProducts, withProductIds } from "./helpers"
+
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<HttpTypes.VendorProductCategoryListResponse>
@@ -13,10 +15,16 @@ export const GET = async (
 
   const { data: product_categories, metadata } = await query.graph({
     entity: "product_category",
-    fields: req.queryConfig.fields,
+    fields: withProductIds(req.queryConfig.fields),
     filters: req.filterableFields,
     pagination: req.queryConfig.pagination,
   })
+
+  await keepAccessibleProducts(
+    req.scope,
+    req.seller_context!.seller_id,
+    product_categories
+  )
 
   res.json({
     product_categories,
