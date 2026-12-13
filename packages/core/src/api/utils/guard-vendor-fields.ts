@@ -40,24 +40,72 @@ const OWN_STORE_READABLE = new Set(["payment_details", "professional_details"])
 /**
  * An offer's `line_items` are the cart lines of buyers' open carts (#1800), a
  * buyer's `orders` are its orders with every store, and an order group names
- * the cart and each store's order.
+ * the cart and each store's order. A variant's `order_items` are every store's
+ * sales of it, a product's `changes` every store's edit requests with the
+ * operator's notes, a product's or a buyer's `reviews` every store's, a
+ * fulfillment provider's `locations` every store's warehouses, and a role's
+ * `users` the operator's accounts.
  */
-const SHARED_RECORDS = new Set(["line_items", "orders", "order_group", "order_groups"])
+const SHARED_RECORDS = new Set([
+  "line_items",
+  "orders",
+  "order_group",
+  "order_groups",
+  "order_items",
+  "changes",
+  "reviews",
+  "locations",
+  "users",
+])
 
 /**
  * Every link is also walkable through its pivot, `<alias>_link`, past the
  * names refused here: `line_item_link.line_item` is a buyer's cart line,
- * `seller_link.seller_id` every store of a shared buyer or product. The panels
- * read only an offer's `inventory_item_link` (its required quantity).
+ * `seller_link.seller_id` every store of a shared buyer or product. The one
+ * pivot the panels read, `inventory_item_link` (an offer's required quantity),
+ * stays open under any parent: only an offer and a store carry it, each to its
+ * own stock rows.
  */
 const isPivot = (segment: string) =>
   segment.endsWith("_link") && segment !== "inventory_item_link"
 
 /**
- * Below the root these are any store's: a store is another store, and a shared
- * product's reviews name every store's orders and buyers (upstream #1828).
+ * Below the root these are any store's: a store is another store, a shared
+ * product's reviews name every store's orders and buyers (upstream #1828), and
+ * the `fulfillments` of a shipping option or the `order_line_items` of an offer
+ * reached that way are another store's deliveries and sales.
  */
-const NESTED_PIVOTS = new Set(["seller", "order", "customer", "customers"])
+const NESTED_PIVOTS = new Set([
+  "seller",
+  "order",
+  "customer",
+  "customers",
+  "fulfillments",
+  "order_line_items",
+])
+
+/**
+ * A shipping option type, a sales channel, a refund reason, a payment provider
+ * and a product's shipping profile are every store's, and so are the shipping
+ * options, warehouses, refunds and payment collections they list. A store
+ * reaches its own through its service zones, the root of its own reads and its
+ * payments.
+ */
+const SERVICE_ZONE = new Set(["service_zone", "service_zones"])
+const PAYMENT = new Set(["payment", "payments"])
+const PAYMENT_ROOTED = /^\/vendor\/payments(\/[^/]+)?$/
+const SALES_CHANNEL_ROOTED = /^\/vendor\/sales-channels(\/|$)/
+const PAYMENT_PROVIDER_ROOTED = /^\/vendor\/payments\/payment-providers$/
+
+/**
+ * A category's, a collection's, a tag's or a type's products are every
+ * store's, drafts and products restricted to other stores included. The GET
+ * reads of a category (keepAccessibleProducts) and of a collection
+ * (wrapCollectionsWithProducts) trim them to the store's; a tag, a type, a
+ * shipping profile and the refetch after a category or collection POST do not.
+ */
+const PRODUCTS_UNTRIMMED =
+  /^\/vendor\/(product-tags|product-types|shipping-profiles)(\/|$)|^\/vendor\/(collections|product-categories)\/[^/]+\/products$/
 
 /** A cart id unlocks the cart on the store API: `cart`, `cart_id`, `order_cart`... */
 const CART = /(^|_)carts?(_|$)/
@@ -104,6 +152,21 @@ const isRefused = (segments: string[], route: string, method: string): boolean =
     }
     if (segment === "groups") {
       return !(i === 0 && CUSTOMER_ROOTED.test(route))
+    }
+    if (segment === "products") {
+      return i > 0 || PRODUCTS_UNTRIMMED.test(route)
+    }
+    if (segment === "shipping_options") {
+      return !SERVICE_ZONE.has(parent)
+    }
+    if (segment === "stock_locations") {
+      return i > 0 || SALES_CHANNEL_ROOTED.test(route)
+    }
+    if (segment === "payment_collections") {
+      return i > 0 || PAYMENT_PROVIDER_ROOTED.test(route)
+    }
+    if (segment === "refunds") {
+      return i > 0 ? !PAYMENT.has(parent) : !PAYMENT_ROOTED.test(route)
     }
     if (NESTED_PIVOTS.has(segment) && i > 0) {
       return !(

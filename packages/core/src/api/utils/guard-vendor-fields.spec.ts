@@ -257,8 +257,80 @@ describe("vendorFieldRefusal", () => {
     ["/vendor/products/prod_1", "reviews.order_link.order_id"],
     ["/vendor/products/prod_1", "variants.price_set_link.price_set_id"],
     ["/vendor/orders/order_1", "order_group_link.order_group_id"],
+    // MHCH-1C: a variant's order lines are every store's, and their offers name its prices and stock
+    ["/vendor/products/prod_1", "variants.order_items.offer.prices.amount"],
+    ["/vendor/orders/order_1", "items.variant.order_items.unit_price"],
+    ["/vendor/product-variants", "order_items.unit_price"],
+    ["/vendor/inventory-items", "offers.order_line_items.order_id"],
+    // R2-31: what a shipping option type, a sales channel, a fulfillment provider, a refund
+    // reason, a payment provider or a product's shipping profile lists is every store's
+    ["/vendor/shipping-option-types", "shipping_options.fulfillments.delivery_address.*"],
+    ["/vendor/shipping-option-types/sotype_1", "*shipping_options"],
+    ["/vendor/shipping-options/so_1", "type.shipping_options.name"],
+    ["/vendor/products/prod_1", "shipping_profile.shipping_options.name"],
+    ["/vendor/sales-channels", "stock_locations.fulfillment_sets.service_zones.shipping_options.fulfillments.delivery_address.*"],
+    ["/vendor/sales-channels/sc_1", "*stock_locations"],
+    ["/vendor/products/prod_1", "sales_channels.stock_locations.name"],
+    ["/vendor/orders/order_1", "sales_channel.stock_locations.address.*"],
+    ["/vendor/stock-locations", "sales_channels.stock_locations.name"],
+    ["/vendor/fulfillment-providers", "locations.address.*"],
+    ["/vendor/stock-locations/sloc_1", "fulfillment_providers.locations.name"],
+    ["/vendor/stock-locations/sloc_1", "fulfillment_sets.service_zones.shipping_options.fulfillments.delivery_address.*"],
+    ["/vendor/refund-reasons", "refunds.payment.payment_collection_id"],
+    ["/vendor/refund-reasons/refr_1", "*refunds"],
+    ["/vendor/orders/order_1", "payment_collections.payments.refunds.refund_reason.refunds.note"],
+    ["/vendor/payments/payment-providers", "payment_collections.amount"],
+    ["/vendor/regions", "payment_providers.payment_collections.amount"],
+    // every store's edit requests on a shared product, and every store's reviews
+    ["/vendor/products/prod_1", "changes.internal_note"],
+    ["/vendor/product-categories", "products.changes.actions.*"],
+    ["/vendor/products/prod_1", "reviews.customer_note"],
+    ["/vendor/customers/cus_1", "reviews.customer_note"],
+    // the operator's accounts behind a seat's role
+    ["/vendor/members/me", "rbac_role.users.email"],
+    // a tag's, a type's or a profile's products, and any record's below the
+    // root, are every store's, drafts and products restricted to others included
+    ["/vendor/product-tags/ptag_1", "products.title"],
+    ["/vendor/product-tags", "*products"],
+    ["/vendor/product-types/ptyp_1", "products.status"],
+    ["/vendor/shipping-profiles", "products.title"],
+    ["/vendor/shipping-profiles/sp_1", "products_link.product.title"],
+    ["/vendor/product-categories/pcat_1", "category_children.products.title"],
+    ["/vendor/product-categories", "parent_category.products.title"],
+    ["/vendor/products/prod_1", "categories.products.title"],
+    ["/vendor/products/prod_1", "collection.products.title"],
+    ["/vendor/products/prod_1", "tags.products.status"],
+    ["/vendor/products/prod_1", "type.products.title"],
+    ["/vendor/collections", "products.categories.products.title"],
+    // a global shipping profile lists every store's shipping options
+    ["/vendor/shipping-profiles", "shipping_options.fulfillments.delivery_address.*"],
+    // MHCH-1C through an inventory item and a review; upstream's U-S6 and U-P2
+    ["/vendor/inventory-items/iitem_1", "variants.product.variants.order_items.id"],
+    ["/vendor/reviews", "order.items.variant.order_items.offer.prices.amount"],
+    ["/vendor/sales-channels/sc_1", "stock_locations.fulfillment_sets.service_zones.shipping_options.fulfillments.delivery_address.*"],
+    ["/vendor/products/prod_1", "changes.actions.details"],
+    // only the two order reads trim a variant's prices
+    ["/vendor/orders/order_1/changes", "items.variant.prices.amount"],
+    // spellings upstream's advisory tries
+    ["/Vendor/Sales-Channels/sc_1/", "Orders.Email"],
+    ["/vendor/customers", "orders.total"],
+    ["/vendor/customers", "-carts.created_at"],
   ])("GET %s refuses %s", (route, path) => {
     expect(vendorFieldRefusal(route, "GET", ["id", path])).toEqual(path)
+  })
+
+  it.each([
+    // the two refetches after a POST answer with the category's or collection's products
+    ["/vendor/collections/pcol_1/products", "products.title"],
+    ["/vendor/product-categories/pcat_1/products", "*products"],
+    ["/vendor/sales-channels/sc_1/products", "orders.email"],
+    ["/vendor/orders/order_1/complete", "items.variant.prices.amount"],
+    ["/vendor/orders/order_1/cancel", "items.variant.prices.amount"],
+    ["/vendor/orders/order_1/fulfillments/ful_1/shipments", "items.variant.prices.amount"],
+    ["/vendor/orders/order_1/fulfillments/ful_1/mark-as-delivered", "items.variant.prices.amount"],
+    ["/vendor/orders/order_1/fulfillments/ful_1/cancel", "items.variant.prices.amount"],
+  ])("POST %s refuses %s", (route, path) => {
+    expect(vendorFieldRefusal(route, "POST", ["id", path])).toEqual(path)
   })
 
   it.each([
@@ -281,6 +353,18 @@ describe("vendorFieldRefusal", () => {
     ["GET", "/vendor/customer-groups/cusgroup_1", "customers.email"],
     ["GET", "/vendor/reviews", "customer.email"],
     ["GET", "/vendor/returns", "order.display_id"],
+    // the store's own deliveries, sales and refunds, read from its own record
+    ["GET", "/vendor/orders/order_1", "fulfillments.delivery_address.*"],
+    ["GET", "/vendor/shipping-options/so_1", "fulfillments.id"],
+    ["GET", "/vendor/offers/offer_1", "order_line_items.order_id"],
+    ["GET", "/vendor/payments/pay_1", "refunds.amount"],
+    // the category reads keep the products the store may reach
+    // (keepAccessibleProducts), the collection reads re-read the store's own,
+    // and a store's own products are its selling allowlist
+    ["GET", "/vendor/product-categories", "products.title"],
+    ["GET", "/vendor/product-categories/pcat_1", "products"],
+    ["GET", "/vendor/collections/pcol_1", "*products"],
+    ["GET", "/vendor/sellers/me", "products.id"],
     // the route's own `disallowed` drops it and answers 200 (stores.spec.ts)
     ["GET", "/vendor/stores", "+members.*"],
   ])("%s %s allows %s", (method, route, path) => {
