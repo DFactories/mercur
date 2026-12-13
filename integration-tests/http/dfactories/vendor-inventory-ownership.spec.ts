@@ -366,6 +366,51 @@ medusaIntegrationTestRunner({
                     expectRefused(response, locationNotFound(owner.locationId))
                 })
 
+                // An empty id passes the body schema and names no row, so the
+                // checks must not read it as one that passed: Medusa opens a
+                // level at warehouse "" without asking whether it exists.
+                it("refuses an empty warehouse, item or level id", async () => {
+                    const emptyWarehouse = await send(
+                        path,
+                        {
+                            create: [
+                                {
+                                    inventory_item_id: intruder.spareItemId,
+                                    location_id: "",
+                                    stocked_quantity: 1,
+                                },
+                            ],
+                        },
+                        intruder.headers
+                    )
+                    const emptyItem = await send(
+                        path,
+                        {
+                            create: [
+                                {
+                                    inventory_item_id: "",
+                                    location_id: intruder.locationId,
+                                    stocked_quantity: 1,
+                                },
+                            ],
+                        },
+                        intruder.headers
+                    )
+                    const emptyLevel = await send(
+                        path,
+                        { delete: [""] },
+                        intruder.headers
+                    )
+
+                    expect(await levelsOf(intruder.spareItemId)).toHaveLength(0)
+                    expectRefused(emptyWarehouse, locationNotFound(""))
+                    expectRefused(emptyItem, itemNotFound(""))
+                    expectRefused(
+                        emptyLevel,
+                        "Inventory level with id:  was not found"
+                    )
+                })
+
                 // This schema has no `id` on a row, so one sent anyway is
                 // dropped before Medusa could aim the update with it.
                 it("ignores a level id in an update row", async () => {

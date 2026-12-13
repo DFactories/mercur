@@ -17,11 +17,11 @@ export const POST = async (
   const sellerId = req.seller_context!.seller_id
 
   await validateSellerOrder(req.scope, sellerId, id)
-  await validateSellerStockLocations(
-    req.scope,
-    sellerId,
-    req.validatedBody.location_id ? [req.validatedBody.location_id] : []
-  )
+  // An empty warehouse would make the workflow take the warehouse of the
+  // order's first shipping option, so it is checked like any other.
+  await validateSellerStockLocations(req.scope, sellerId, [
+    req.validatedBody.location_id,
+  ])
 
   const { result: fulfillment } = await createOrderFulfillmentWorkflow(
     req.scope

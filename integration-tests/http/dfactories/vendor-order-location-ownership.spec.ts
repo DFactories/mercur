@@ -29,11 +29,14 @@ import {
  * `/vendor/claims/:id/inbound/items` and `/vendor/exchanges/:id/inbound/items`;
  * and `line_item_id` on `POST /vendor/reservations`, which hung a reservation
  * on another store's order line, where that store's fulfilment then consumes
- * it. A return, claim or exchange shipping method also takes no other store's
- * shipping option: Medusa books a return's fulfilment at the warehouse of the
- * option's service zone and sends the buyer to that warehouse's address. Nor
- * is a line added to an order tied to another store's offer, whose stock every
- * later confirmed edit would reserve.
+ * it. A return, claim, exchange or order edit shipping method also takes no
+ * other store's shipping option: Medusa books a return's fulfilment at the
+ * warehouse of the option's service zone and sends the buyer to that
+ * warehouse's address, and a fulfilment sent with an empty warehouse falls
+ * back to the warehouse of the order's first shipping option, so an empty
+ * warehouse is refused like a foreign one. Nor is a line added to an order
+ * tied to another store's offer, whose stock every later confirmed edit would
+ * reserve.
  *
  * Both stores sell in one checkout, so each has an order of its own. Every
  * refusal is sent by the intruder, on its own order, naming the owner's
@@ -355,6 +358,78 @@ medusaIntegrationTestRunner({
                     )
                     expectRefused(response, locationNotFound(owner.locationId))
                 })
+
+                // An empty warehouse passes the body schema, and the workflow
+                // then takes the warehouse of the order's first shipping option.
+                // The order's method stands on the owner's option here, as the
+                // open order-edit route let any store add one (and the
+                // operator's still can); with no reservation left to consume,
+                // nothing else pins the fulfilment to a warehouse.
+                it("POST /vendor/orders/:id/fulfillments refuses an empty warehouse", async () => {
+                    const {
+                        data: [order],
+                    } = await query().graph({
+                        entity: "order",
+                        fields: ["id", "shipping_methods.id"],
+                        filters: { id: intruder.orderId },
+                    })
+                    await appContainer
+                        .resolve<IOrderModuleService>(Modules.ORDER)
+                        .updateOrderShippingMethods({
+                            id: (order as { shipping_methods: { id: string }[] })
+                                .shipping_methods[0].id,
+                            shipping_option_id: owner.shippingOptionId,
+                        })
+                    for (const reservation of await inventory().listReservationItems({
+                        line_item_id: intruder.lineItemId,
+                    })) {
+                        const deleted = await api.delete(
+                            `/vendor/reservations/${reservation.id}`,
+                            intruder.headers
+                        )
+                        expect(deleted.status).toEqual(200)
+                    }
+
+                    const response = await send(
+                        `/vendor/orders/${intruder.orderId}/fulfillments`,
+                        {
+                            items: [{ id: intruder.lineItemId, quantity: 1 }],
+                            requires_shipping: true,
+                            location_id: "",
+                        },
+                        intruder.headers
+                    )
+
+                    const fulfilments = await fulfilmentsOf(intruder.orderId)
+                    expect(
+                        fulfilments.filter((f) => f.location_id === owner.locationId)
+                    ).toHaveLength(0)
+                    expect(fulfilments).toHaveLength(0)
+                    expectRefused(response, locationNotFound(""))
+                })
+            })
+
+            describe("order edits", () => {
+                it("POST /vendor/order-edits/:id/shipping-method refuses another store's shipping option", async () => {
+                    const begun = await send(
+                        `/vendor/order-edits`,
+                        { order_id: intruder.orderId },
+                        intruder.headers
+                    )
+                    expect(begun.status).toEqual(200)
+
+                    const response = await send(
+                        `/vendor/order-edits/${intruder.orderId}/shipping-method`,
+                        { shipping_option_id: owner.shippingOptionId },
+                        intruder.headers
+                    )
+
+                    expect(await shippingAddsOn(intruder.orderId)).toHaveLength(0)
+                    expectRefused(
+                        response,
+                        shippingOptionNotFound(owner.shippingOptionId)
+                    )
+                })
             })
 
             describe("returns, claims and exchanges", () => {
@@ -674,6 +749,24 @@ medusaIntegrationTestRunner({
                     expect(await fulfilmentsOf(owner.orderId)).toEqual([
                         expect.objectContaining({ location_id: owner.locationId }),
                     ])
+                })
+
+                it("adds its own shipping option to an order edit", async () => {
+                    const begun = await send(
+                        `/vendor/order-edits`,
+                        { order_id: owner.orderId },
+                        owner.headers
+                    )
+                    expect(begun.status).toEqual(200)
+
+                    const response = await send(
+                        `/vendor/order-edits/${owner.orderId}/shipping-method`,
+                        { shipping_option_id: owner.shippingOptionId },
+                        owner.headers
+                    )
+
+                    expect(response.status).toEqual(200)
+                    expect(await shippingAddsOn(owner.orderId)).toHaveLength(1)
                 })
 
                 it("opens and moves a return at its own warehouse, on its own shipping option", async () => {
