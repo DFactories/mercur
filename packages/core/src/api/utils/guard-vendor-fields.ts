@@ -235,6 +235,28 @@ const requestedPaths = (value: unknown): string[] | undefined => {
   return undefined
 }
 
+/** The store and admin routes get only the Object.prototype check. */
+export const guardPrototypePaths = (
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  const refused = [
+    ...(requestedPaths(req.query.fields) ?? []),
+    ...(requestedPaths(req.query.order) ?? []),
+  ].find((path) => segmentsOf(path).some((segment) => PROTOTYPE.has(segment)))
+
+  if (refused !== undefined) {
+    return next(
+      new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `Field ${refused.trim()} is not available on this route`
+      )
+    )
+  }
+  return next()
+}
+
 const PAYMENT_RECORDS = new Set([
   "payment",
   "payments",

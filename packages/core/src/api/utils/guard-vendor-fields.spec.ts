@@ -17,6 +17,7 @@ import { LOCATION_LIST_FIELDS } from "../../../../vendor/src/pages/settings/loca
 import { REGION_DETAIL_FIELDS } from "../../../../vendor/src/pages/settings/regions/[id]/constants"
 import {
   dropPaymentProviderData,
+  guardPrototypePaths,
   guardVendorFields,
   vendorFieldRefusal,
 } from "./guard-vendor-fields"
@@ -419,6 +420,28 @@ describe("guardVendorFields", () => {
 
     res.json({ order: { id: "order_1", payment_status: "authorized" } })
     expect(json).toHaveBeenCalledWith({ order: { id: "order_1", payment_status: "authorized" } })
+  })
+})
+
+describe("guardPrototypePaths", () => {
+  const run = (query: Record<string, unknown>) => {
+    const next = vi.fn()
+    guardPrototypePaths({ query } as never, {} as never, next)
+    return next
+  }
+
+  it.each([
+    [{ fields: "id,__proto__.polluted" }],
+    [{ fields: "+constructor.prototype.polluted" }],
+    [{ fields: ["id", "*__proto__"] }],
+    [{ order: "-__proto__.polluted" }],
+  ])("refuses %o with a 400", (query) => {
+    expect(run(query).mock.calls[0][0]).toMatchObject({ type: "invalid_data" })
+  })
+
+  it("lets every other field and sort key through", () => {
+    const next = run({ fields: "id,*items.variant.prices,+metadata", order: "-created_at" })
+    expect(next).toHaveBeenCalledWith()
   })
 })
 

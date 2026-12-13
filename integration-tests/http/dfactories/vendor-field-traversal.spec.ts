@@ -1511,8 +1511,16 @@ medusaIntegrationTestRunner({
                 it.each([
                     ["a vendor read", "/vendor/products?fields=id,__proto__.polluted"],
                     ["a vendor read, through the constructor", "/vendor/products?fields=id,constructor.prototype.polluted"],
+                    ["a store read", "/store/products?fields=id,__proto__.polluted"],
+                    ["an admin read", "/admin/products?fields=id,__proto__.polluted"],
                 ])("is refused on %s, and the server keeps answering", async (_, url) => {
-                    const headers = sellerA.headers
+                    const headers = url.startsWith("/vendor")
+                        ? sellerA.headers
+                        : url.startsWith("/admin")
+                          ? adminHeaders
+                          : generateStoreHeaders({
+                                publishableKey: await generatePublishableKey(appContainer),
+                            })
                     const before = new Set(Object.getOwnPropertyNames(Object.prototype))
                     const added = () =>
                         Object.getOwnPropertyNames(Object.prototype).filter((key) => !before.has(key))
