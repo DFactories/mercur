@@ -101,6 +101,24 @@ export const hideSellerPaymentDetails = async (
   return next()
 }
 
+/**
+ * For a response that spans stores, such as the store list: a seller role
+ * belongs to one store, so no role can judge it and its bank details are
+ * dropped whoever asks (R2-36).
+ */
+export const dropPaymentDetails = (
+  req: AuthenticatedMedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  const fields = req.queryConfig?.fields
+  if (fields?.length) {
+    req.queryConfig.fields = fields.filter((field) => !isPaymentDetailField(field))
+  }
+
+  return next()
+}
+
 /** Append the guard to every entry, so a route added later is covered too. */
 export const withHiddenPaymentDetails = (
   routes: MiddlewareRoute[]

@@ -45,20 +45,23 @@ import { ensureSellerMiddleware, scanUnauthenticatedRoutes, unlessBaseUrl, vendo
 import { vendorProductAttributesMiddlewares } from "./product-attributes/middlewares"
 import { vendorProductTagsMiddlewares } from "./product-tags/middlewares"
 
+// Case-insensitive and slash-tolerant because Express routes a path that way:
+// `GET /VENDOR/SELLERS` reached the store list through the seat check, and
+// the selected store's role then judged every store in it (R2-36).
 const unauthenticatedRoutes = [
-  /^\/vendor\/sellers$/,
-  /^\/vendor\/sellers\/select$/,
-  /^\/vendor\/feature-flags$/,
-  /^\/vendor\/members\/invites\/accept$/,
-  /^\/vendor\/auth\/phone\/request-otp$/,
-  /^\/vendor\/auth\/phone\/verify-otp$/,
+  /^\/vendor\/sellers\/?$/i,
+  /^\/vendor\/sellers\/select\/?$/i,
+  /^\/vendor\/feature-flags\/?$/i,
+  /^\/vendor\/members\/invites\/accept\/?$/i,
+  /^\/vendor\/auth\/phone\/request-otp\/?$/i,
+  /^\/vendor\/auth\/phone\/verify-otp\/?$/i,
   ...scanUnauthenticatedRoutes(process.cwd()),
 ]
 
 // Marketplace-level routes: authenticated, but reachable before the member
 // belongs to a seller (onboarding). They authenticate through their own
 // matcher with `allowUnregistered: true`, so the catch-all must skip them.
-const sellerlessRoutes = [...unauthenticatedRoutes, /^\/vendor\/stores$/]
+export const sellerlessRoutes = [...unauthenticatedRoutes, /^\/vendor\/stores\/?$/i]
 
 export const vendorMiddlewares: MiddlewareRoute[] = [
   {
