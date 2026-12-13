@@ -5,7 +5,10 @@ import type {
 } from "@medusajs/framework/http"
 import { describe, expect, it, vi } from "vitest"
 
-import { dropPaymentDetails } from "./hide-seller-payment-details"
+import {
+  dropPaymentDetails,
+  hideSellerPaymentDetails,
+} from "./hide-seller-payment-details"
 
 type Middleware = (
   req: AuthenticatedMedusaRequest,
@@ -66,5 +69,38 @@ describe("dropPaymentDetails", () => {
     ])
 
     expect(fields).toEqual(["id", "seller.id"])
+  })
+})
+
+/**
+ * A seller role belongs to the store a request selected, so it can only
+ * judge that store's own bank details. A path that reaches `payment_details`
+ * any other way can end at another store: `member.sellers` is every store the
+ * caller sits on, and a teammate's `member.sellers` is stores the caller holds
+ * no seat on at all (R2-36).
+ */
+describe("hideSellerPaymentDetails", () => {
+  it("leaves the selected store's own bank details to its role", async () => {
+    const fields = await run(hideSellerPaymentDetails, ["id", ...OWN_STORE], {
+      seller_id: "sel_1",
+    })
+
+    expect(fields).toEqual(["id", ...OWN_STORE])
+  })
+
+  it("drops every other path to bank details on a store's request", async () => {
+    const fields = await run(
+      hideSellerPaymentDetails,
+      ["id", ...OTHER_STORES, "member.sellers.name"],
+      { seller_id: "sel_1" }
+    )
+
+    expect(fields).toEqual(["id", "member.sellers.name"])
+  })
+
+  it("leaves an operator's request to the operator's role", async () => {
+    const fields = await run(hideSellerPaymentDetails, ["id", ...OTHER_STORES])
+
+    expect(fields).toEqual(["id", ...OTHER_STORES])
   })
 })

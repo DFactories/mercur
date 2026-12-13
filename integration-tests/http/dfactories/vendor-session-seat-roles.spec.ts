@@ -18,6 +18,9 @@ jest.setTimeout(120000)
  * - The store list skipped the seat check by a case-sensitive pattern, but
  *   Express routes `/VENDOR/SELLERS` to it too; and the list's bank details
  *   were judged by whichever role the request carried.
+ * - `/vendor/members/me` and the team list reach other stores' bank details
+ *   through `member.sellers`, every store a member sits on, judged by the
+ *   selected store's role.
  *
  * A row that may never show a bank account asserts only that the account is
  * absent, never the status: a field guard may refuse the path with a 400.
@@ -27,6 +30,11 @@ const IBAN = {
   B: "IR220540102680020817909022",
   C: "IR330540102680020817909033",
 }
+
+const ME_SELLER_FIELDS =
+  "+seller.*,+seller.address.*,+seller.payment_details.*,+seller.professional_details.*"
+const SELLER_DETAIL_FIELDS =
+  "+address.*,+payment_details.*,+professional_details.*"
 
 type Headers = Record<string, string>
 type Res = { status: number; data: Record<string, unknown> }
@@ -252,6 +260,58 @@ medusaIntegrationTestRunner({
           ["/VENDOR/SELLERS", []],
           ["/vendor/sellers/", []],
         ])
+      })
+
+      it("never judges another store's bank details by the selected store's role", async () => {
+        const owner = bearer(a.ownerId, a.sellerId)
+        const urls = [
+          "/vendor/members/me?fields=id,member.sellers.id,member.sellers.payment_details.iban",
+          "/vendor/members/me?fields=id,*member.sellers.payment_details",
+          `/vendor/sellers/${a.sellerId}/members?fields=id,member.sellers.id,member.sellers.payment_details.iban`,
+          `/vendor/sellers/${a.sellerId}/members/me?fields=id,member.sellers.payment_details.iban`,
+        ]
+
+        const found: [string, string[]][] = []
+        for (const url of urls) {
+          found.push([url, leaked(await call("get", url, owner), IBAN.B, IBAN.C)])
+        }
+        expect(found).toEqual(urls.map((url) => [url, []]))
+      })
+
+      it("still shows a store's own bank details to the roles that may read them, as the store page asks", async () => {
+        const meQuery = `/vendor/members/me?fields=${encodeURIComponent(ME_SELLER_FIELDS)}`
+        const detailQuery = `/vendor/sellers/${a.sellerId}?fields=${encodeURIComponent(
+          SELLER_DETAIL_FIELDS
+        )}`
+
+        const owner = bearer(a.ownerId, a.sellerId)
+
+        // Accounting holds no `seller:read`, so the store page's
+        // /vendor/sellers/:id call is refused to it; /members/me answers.
+        for (const [who, headers] of [
+          ["owner", owner],
+          ["accounting", bearer(b.ownerId, a.sellerId)],
+        ] as const) {
+          const me = await call("get", meQuery, headers)
+          const seat = me.data.seller_member as
+            | { seller?: { payment_details?: { iban?: string } } }
+            | undefined
+          expect([who, me.status, me.data.message, seat?.seller?.payment_details?.iban]).toEqual(
+            [who, 200, undefined, IBAN.A]
+          )
+        }
+
+        const detail = await call("get", detailQuery, owner)
+        const own = detail.data.seller as { payment_details?: { iban?: string } } | undefined
+        expect([detail.status, detail.data.message, own?.payment_details?.iban]).toEqual([
+          200,
+          undefined,
+          IBAN.A,
+        ])
+
+        const support = await call("get", meQuery, bearer(c.ownerId, b.sellerId))
+        expect(support.status).toBe(200)
+        expect(leaked(support, IBAN.B)).toEqual([])
       })
     })
   },

@@ -41,6 +41,12 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
  */
 const FIELD = "payment_details"
 
+const segmentsOf = (field: string): string[] =>
+  field
+    .replace(/^[+]/, "")
+    .split(".")
+    .map((segment) => segment.replace(/^\*/, ""))
+
 /**
  * Any dotted path with a `payment_details` SEGMENT — `payment_details`,
  * `payment_details.iban`, `*payment_details`, `seller.payment_details.*`.
@@ -49,10 +55,23 @@ const FIELD = "payment_details"
  * is not swept up, and so the nested vendor shape is not missed.
  */
 const isPaymentDetailField = (field: string): boolean =>
-  field
-    .replace(/^[+]/, "")
-    .split(".")
-    .some((segment) => segment.replace(/^\*/, "") === FIELD)
+  segmentsOf(field).includes(FIELD)
+
+/**
+ * The selected store's own bank details: `payment_details` on the store, or
+ * `seller.payment_details` on one of its seats. Any other path can end at a
+ * store the selected seat's role does not belong to — `member.sellers` is
+ * every store a member sits on, a teammate's included (R2-36).
+ */
+const isOwnStorePaymentDetailField = (field: string): boolean => {
+  const segments = segmentsOf(field)
+  const at = segments.indexOf(FIELD)
+
+  return (
+    segments.lastIndexOf(FIELD) === at &&
+    (at === 0 || (at === 1 && segments[0] === "seller"))
+  )
+}
 
 export const rbacEnabled = (req: AuthenticatedMedusaRequest): boolean => {
   try {
@@ -70,8 +89,20 @@ export const hideSellerPaymentDetails = async (
   _res: MedusaResponse,
   next: MedusaNextFunction
 ) => {
-  const fields = req.queryConfig?.fields
-  if (!fields?.length || !rbacEnabled(req)) {
+  let fields = req.queryConfig?.fields
+  if (!fields?.length) {
+    return next()
+  }
+
+  // A seat's role answers for its own store only, so no role reads another
+  // store's bank details here, whether RBAC is on or not.
+  if (req.seller_context) {
+    fields = req.queryConfig.fields = fields.filter(
+      (field) => !isPaymentDetailField(field) || isOwnStorePaymentDetailField(field)
+    )
+  }
+
+  if (!rbacEnabled(req)) {
     return next()
   }
 
