@@ -44,6 +44,25 @@ core after touching `src` — both on the way down and on the way back.** The
 publish workflow gets this right for free (it runs `bun run build` before the
 regression job); local runs do not.
 
+### A step renamed inside `when()` rolls back with no input (Medusa before 2.23)
+
+`createStep`'s `.if()`, which `when().then()` calls on every step inside it,
+registers the handler built under the step's original name. A step given
+`.config({ name })` there runs forward under the new name, but its compensation
+looks its input up under the old one and gets `undefined`. Most steps read that
+as "nothing to undo": `createRemoteLinkStep` returns early and the links stay.
+The workflow error shows only the step that failed, so nothing points here.
+
+It cost 82 live `product_attribute_value_link` rows in production, naming 10
+products that failed creates had rolled back (`add-pa-value-links`, 2026-07-30
+to 10-13). Fixed upstream in medusajs/medusa#17162, first released in 2.23.0;
+2.18.0 and 2.22.3 both have it. Until then, a renamed step whose rollback
+matters belongs outside `when()` (most steps no-op on an empty list), or keeps
+its default name. Still inside `when()` with a rename and a compensation:
+`update-product-attributes-on-product.ts` (`upd-pa-*`),
+`remove-product-attributes-from-product.ts` (`rm-pa-dismiss-value-links`) and
+`payout/workflows/process-payout-for-webhook.ts`.
+
 ### A version bump is a two-file change, and a failed publish reads green
 `packages/registry` hard-pins `@mercurjs/*` versions, and bun resolves those
 names to the workspace packages. Bump `packages/vendor` without moving the pin
