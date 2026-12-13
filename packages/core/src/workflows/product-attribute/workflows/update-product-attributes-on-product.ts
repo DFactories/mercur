@@ -35,6 +35,7 @@ import {
   type ScopedAxisValuesPlan,
   syncScopedAxisValuesStep,
   updateProductAttributeValuesStep,
+  validateProductAttributeValueRefsStep,
 } from "../steps"
 
 export type UpdateProductAttributesOnProductWorkflowInput = {
@@ -62,6 +63,7 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
       },
       fields: [
         "id",
+        "name",
         "type",
         "is_variant_axis",
         "product_id",
@@ -71,6 +73,37 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
         "values.product_option_value_id",
       ],
     }).config({ name: "upd-pa-attributes" })
+
+    validateProductAttributeValueRefsStep(
+      transform({ input, attributesQuery }, ({ input, attributesQuery }) => {
+        const attrsById = new Map(
+          ((attributesQuery.data ?? []) as ProductAttributeDTO[]).map((a) => [
+            a.id,
+            a,
+          ]),
+        )
+        return input.update.flatMap((ref) => {
+          const attr = attrsById.get(ref.id)
+          return attr
+            ? [
+                {
+                  product_id: input.product_id,
+                  attribute: {
+                    id: attr.id,
+                    name: attr.name,
+                    type: attr.type,
+                    product_id: attr.product_id,
+                    value_ids: (attr.values ?? []).map((v) => v.id),
+                  },
+                  value_ids: (ref.add ?? []).filter(
+                    (a): a is string => typeof a === "string",
+                  ),
+                },
+              ]
+            : []
+        })
+      }),
+    )
 
     const productQuery = useQueryGraphStep({
       entity: "product",
@@ -387,7 +420,8 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
             return (
               ref.title !== undefined &&
               ref.title.trim().length > 0 &&
-              !!attr?.product_id
+              !!attr?.product_id &&
+              attr.product_id === input.product_id
             )
           })
           .map((ref) => ({

@@ -88,7 +88,8 @@ export const removeProductAttributesFromProductWorkflow = createWorkflow(
             a.type === AttributeType.MULTI_SELECT &&
             !!a.is_variant_axis &&
             !!a.product_option_id
-          const isScoped = !!a.product_id
+          // Another product's scoped attribute is not this product's to delete.
+          const isScoped = a.product_id === product_id
 
           dismissAttrIds.add(a.id)
 
