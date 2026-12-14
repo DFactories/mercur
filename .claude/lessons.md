@@ -248,5 +248,14 @@ they open on `usePendingProduct` (live with the open request on top, both read
 fresh): a form opened on live values would send the untouched fields back as
 "set to live" and undo the store's earlier queued edits. A new form that saves
 through `POST /vendor/products/:id` must do the same, and core and vendor must
-ship together. Variant edits (`productEditUpdateVariantsWorkflow`) still diff
-against live and have the old gap.
+ship together.
+
+Variant edits (`productEditUpdateVariantsWorkflow`) work the same way, per
+variant: a field is read against the request's `VARIANT_UPDATE` for that
+variant, `options` compare as maps, and `images` is a delta that collapse nets
+across saves and drops when it nets to nothing. The variant edit, media and
+metadata routes open on `usePendingProductVariant`; the media form's delta must
+be taken from the pending selection, or un-ticking a pending image sends an
+empty delta the server can never net away. The diff must also load every field
+a form sends: `thumbnail` was missing, so a resent thumbnail was always queued
+and a cleared one (`null`) was silently lost.
