@@ -14,7 +14,7 @@ import { createSellerUser } from "../../helpers/create-seller-user"
  * Owner's rule, 2026-12-14: any store may offer on any master product, and no
  * store may change another store's offer, price or stock.
  *
- * Up to core `2.3.1-dfactories.46` a product the operator made for a store
+ * Until that rule a product the operator made for a store
  * (`POST /admin/products` with `seller_ids`, how the importer filed every
  * producer's catalogue) could be offered on by that store alone: the
  * `product_seller` row was a selling allowlist, so the supply store could sell
@@ -23,7 +23,9 @@ import { createSellerUser } from "../../helpers/create-seller-user"
  * decision, 2026-11-23). Once published, every store may offer on it.
  *
  * Run with the product-request flag on, as in production, so even the maker's
- * change waits for the operator. A store that only offers files no change.
+ * change waits for the operator. A store that only offers files no change to
+ * a product made for another store; a master a store made itself still takes
+ * any store's request, as before.
  */
 
 jest.setTimeout(180000)
@@ -309,6 +311,33 @@ medusaIntegrationTestRunner({
         expect(asked.status).toEqual(202)
         expect(asked.data.product_change.status).toEqual("pending")
         expect((await products.retrieveProduct(master.id)).title).toEqual("Producer master")
+      })
+
+      it("still lets any store ask for a change to a master a store made itself, which waits for the operator", async () => {
+        // No `product_seller` row: the store made it through its own route.
+        const made = await call(
+          api.post(
+            `/vendor/products`,
+            { title: "Store-made master", variants: [{ title: "Default" }] },
+            maker.headers
+          )
+        )
+        expect(made.status).toEqual(201)
+        const products = container.resolve<IProductModuleService>(Modules.PRODUCT)
+        await products.updateProducts(made.data.product.id, { status: "published" })
+
+        const asked = await call(
+          api.post(
+            `/vendor/products/${made.data.product.id}`,
+            { title: "Renamed by supply" },
+            supplier.headers
+          )
+        )
+        expect(asked.status).toEqual(202)
+        expect(asked.data.product_change.status).toEqual("pending")
+        expect((await products.retrieveProduct(made.data.product.id)).title).toEqual(
+          "Store-made master"
+        )
       })
 
       it("keeps the maker from pulling the product from under another store's offer", async () => {

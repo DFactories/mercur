@@ -17,10 +17,10 @@ import { createVendorProduct } from "../../helpers/create-product"
  * is published) would sell it once the product went live.
  *
  * The rule offers follow is exactly the list's rule: the seller's own
- * products whatever their status, plus every published product. Until core
- * `.46` a `product_seller` row also kept every store but the named ones off a
- * published product; since the owner's rule of 2026-12-14 it only names the
- * store an operator made the product for, and every store may offer on it.
+ * products whatever their status, plus every published product. Until the
+ * owner's rule of 2026-12-14 a `product_seller` row also kept every store but
+ * the named ones off a published product; now it only names the store an
+ * operator made the product for, and every store may offer on it.
  */
 
 jest.setTimeout(120000)
