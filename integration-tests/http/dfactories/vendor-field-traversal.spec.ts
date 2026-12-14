@@ -1584,6 +1584,18 @@ medusaIntegrationTestRunner({
                 })
             })
 
+            describe("a buyer's customer groups asked for without their own fields", () => {
+                it.each([
+                    ["the customer list", () => `/vendor/customers?fields=id,groups.customers.email`],
+                    ["a shared buyer", () => `/vendor/customers/${customerId}?fields=id,groups.customers.email`],
+                ])("answer %s with none of another store's groups", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(res.status).toEqual(200)
+                    expect(text(res)).not.toContain(B_ONLY_EMAIL)
+                })
+            })
+
             describe("a field path through Object.prototype", () => {
                 // Medusa 2.18 builds a query from a path's segments with
                 // `acc[segment] ??= {}`, so `__proto__.x` lands on Object.prototype
