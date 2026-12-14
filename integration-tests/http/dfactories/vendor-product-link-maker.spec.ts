@@ -379,6 +379,44 @@ medusaIntegrationTestRunner({
         }
       )
 
+      it("drops a queued link the maker takes back before review", async () => {
+        const product = await publishedBy(storeA, "Taken-back master")
+        const [category] = await products.createProductCategories([
+          { name: "Taken-back Category", is_active: true },
+        ])
+        const [collection] = await products.createProductCollections([
+          { title: "Taken-back Collection", handle: "taken-back-collection" },
+        ])
+        const categoryPath = `/vendor/product-categories/${category.id}/products`
+        const collectionPath = `/vendor/collections/${collection.id}/products`
+
+        await linkTo(categoryPath, { add: [product] }, storeA)
+        await linkTo(collectionPath, { add: [product] }, storeA)
+
+        const offCategory = await linkTo(categoryPath, { remove: [product] }, storeA)
+        const afterCategory = {
+          status: offCategory.changes?.[0]?.status,
+          requested: await requested(product, storeA),
+        }
+        const offCollection = await linkTo(collectionPath, { remove: [product] }, storeA)
+
+        expect({
+          afterCategory,
+          afterCollection: {
+            status: offCollection.changes?.[0]?.status,
+            requested: await requested(product, storeA),
+          },
+          live: await read(product),
+        }).toEqual({
+          afterCategory: {
+            status: "pending",
+            requested: { collection_id: collection.id },
+          },
+          afterCollection: { status: "canceled", requested: null },
+          live: expect.objectContaining({ categories: [], collection_id: null }),
+        })
+      })
+
       it("still writes a store's link on its own unpublished product at once, and the operator's on any", async () => {
         const [category] = await products.createProductCategories([
           { name: "Mixed Category", is_active: true },

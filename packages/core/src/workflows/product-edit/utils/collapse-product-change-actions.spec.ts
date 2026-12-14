@@ -159,6 +159,49 @@ describe("collapseProductChangeActions", () => {
     ])
   })
 
+  it("drops a field whose latest save set it back to the live value it saw", () => {
+    const update = (field: string, value: unknown, previous: unknown, batch: string) =>
+      action(
+        ProductChangeActionType.UPDATE,
+        { field, value, previous_value: previous },
+        batch,
+      )
+
+    const collapsed = collapseProductChangeActions([
+      update("title", "B", "A", "t1"),
+      update("subtitle", "S", null, "t1"),
+      update("categories", [{ id: "pcat_1" }], [], "t1"),
+      update("title", "A", "A", "t2"),
+      update("subtitle", "", null, "t2"),
+      update("categories", [], [], "t2"),
+    ])
+
+    expect(collapsed).toEqual([])
+  })
+
+  it("keeps a field set to a value that is no longer live, and one changed again after a withdrawal", () => {
+    const update = (field: string, value: unknown, previous: unknown, batch: string) =>
+      action(
+        ProductChangeActionType.UPDATE,
+        { field, value, previous_value: previous },
+        batch,
+      )
+
+    const collapsed = collapseProductChangeActions([
+      update("title", "B", "A", "t1"),
+      // Live moved to C under the open request; A is a change again.
+      update("title", "A", "C", "t2"),
+      update("subtitle", "X", "S", "t1"),
+      update("subtitle", "S", "S", "t2"),
+      update("subtitle", "Y", "S", "t3"),
+    ])
+
+    expect(collapsed.map((a) => a.details)).toEqual([
+      { field: "title", value: "A", previous_value: "A" },
+      { field: "subtitle", value: "Y", previous_value: "S" },
+    ])
+  })
+
   it("keeps added variants and deletions as they are", () => {
     const collapsed = collapseProductChangeActions([
       action(ProductChangeActionType.VARIANT_ADD, { variant: { title: "A" } }, "t1"),

@@ -1,7 +1,30 @@
+import { deepEqualObj } from "@medusajs/framework/utils"
 import {
   ProductAttributeBatchUpdate,
   ProductChangeActionType,
 } from "@mercurjs/types"
+
+// Relation and image arrays compare as sorted ids or urls, and an empty string
+// as null, so clearing a text field reads as equal to an unset one.
+const normalizeFieldValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    return value
+      .map((item) => {
+        if (item && typeof item === "object" && "id" in item) {
+          return (item as { id: string }).id
+        }
+        if (item && typeof item === "object" && "url" in item) {
+          return (item as { url: string }).url
+        }
+        return item
+      })
+      .sort()
+  }
+  return value === "" ? null : (value ?? null)
+}
+
+export const sameFieldValue = (a: unknown, b: unknown): boolean =>
+  deepEqualObj(normalizeFieldValue(a), normalizeFieldValue(b))
 
 export type CollapsibleProductChangeAction = {
   id: string
@@ -103,7 +126,8 @@ type AttributeState = {
  * review and apply. A request now accumulates several saves, each recorded as
  * its own diff against the live product, so the same field, variant or
  * attribute can appear more than once: the latest save wins, while the
- * "before" value is the one the first save saw.
+ * "before" value is the one the first save saw. A field whose latest save set
+ * it back to the live value that save saw is dropped: the store took it back.
  *
  * Actions written by one save share a `created_at`, and inside such a batch an
  * attribute that is removed AND added is a re-attach, not a removal — so
@@ -117,6 +141,7 @@ export const collapseProductChangeActions = <
   const sorted = [...actions].sort(byOrdering)
 
   const productFields = new Map<string, T>()
+  const withdrawnFields = new Set<string>()
   const statusChange: { action: T | null; previous: unknown } = {
     action: null,
     previous: undefined,
@@ -147,6 +172,11 @@ export const collapseProductChangeActions = <
           if (!field) {
             passthrough.push(action)
             break
+          }
+          if (sameFieldValue(details.value, details.previous_value)) {
+            withdrawnFields.add(field)
+          } else {
+            withdrawnFields.delete(field)
           }
           const earlier = productFields.get(field)
           productFields.set(field, {
@@ -331,7 +361,9 @@ export const collapseProductChangeActions = <
     )
   }
 
-  collapsed.push(...productFields.values())
+  for (const [field, action] of productFields) {
+    if (!withdrawnFields.has(field)) collapsed.push(action)
+  }
   collapsed.push(...variantUpdates.values())
   collapsed.push(...variantRemoves.values())
 

@@ -22,8 +22,13 @@ import {
   createProductChangeActionsStep,
   createProductChangesStep,
 } from "../steps"
+import {
+  collapseProductChangeActions,
+  type CollapsibleProductChangeAction,
+} from "../utils/collapse-product-change-actions"
 import { productChangeLockKey } from "../utils/product-change-lock"
 import { autoConfirmProductChangeWorkflow } from "./auto-confirm-product-change"
+import { cancelProductChangeWorkflow } from "./cancel-product-change"
 
 export type StageProductChangeWorkflowInput = {
   product_id: string
@@ -144,6 +149,58 @@ export const stageProductChangeWorkflow = createWorkflow(
         confirmed_by: input.created_by,
         force: !input.existing_change_id && !!input.auto_confirm,
       })),
+    })
+
+    // Held while deciding, so a save appending at the same moment is either
+    // counted here or refused for joining a canceled request, never lost.
+    const stagedLockKey = transform({ changeId }, ({ changeId }) =>
+      productChangeLockKey(changeId),
+    )
+
+    acquireLockStep({ key: stagedLockKey, timeout: 10, ttl: 30 }).config({
+      name: "stage-lock-staged-change",
+    })
+
+    const { data: staged } = useQueryGraphStep({
+      entity: "product_change",
+      fields: [
+        "id",
+        "status",
+        "actions.id",
+        "actions.product_id",
+        "actions.action",
+        "actions.details",
+        "actions.ordering",
+        "actions.created_at",
+      ],
+      filters: transform({ changeId }, ({ changeId }) => ({ id: changeId })),
+    }).config({ name: "stage-load-staged-actions" })
+
+    // Saves that cancel out (a field set back to its live value, or a save
+    // that changed nothing) leave the operator nothing to review.
+    when(
+      "stage-cancel-empty-product-change",
+      { staged },
+      ({ staged }) => {
+        const change = staged[0] as
+          | { status: string; actions?: CollapsibleProductChangeAction[] | null }
+          | undefined
+        return (
+          change?.status === ProductChangeStatus.PENDING &&
+          !collapseProductChangeActions(change.actions ?? []).length
+        )
+      },
+    ).then(() => {
+      cancelProductChangeWorkflow.runAsStep({
+        input: transform({ changeId, input }, ({ changeId, input }) => ({
+          id: changeId,
+          canceled_by: input.created_by,
+        })),
+      })
+    })
+
+    releaseLockStep({ key: stagedLockKey }).config({
+      name: "stage-unlock-staged-change",
     })
 
     const { data: changes } = useQueryGraphStep({

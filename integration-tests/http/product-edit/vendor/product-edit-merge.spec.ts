@@ -105,6 +105,124 @@ medusaIntegrationTestRunner({
         expect(applied.subtitle).toBe("Sub")
       })
 
+      const storePreview = async (id: string) =>
+        (await api.get(`/vendor/products/${id}/preview`, sellerHeaders)).data
+          .product_change
+
+      it("withdraws a field the store sets back to its live value", async () => {
+        const id = await createDraft("Original")
+        await publish(id)
+
+        const first = await api.post(
+          `/vendor/products/${id}`,
+          { title: "Changed" },
+          sellerHeaders,
+        )
+        const back = await api.post(
+          `/vendor/products/${id}`,
+          { title: "Original" },
+          sellerHeaders,
+        )
+
+        expect({
+          same_request: back.data.product_change.id === first.data.product_change.id,
+          status: back.data.product_change.status,
+          store_preview: await storePreview(id),
+          operator_preview: await preview(id),
+          live_title: (await product(id)).title,
+        }).toEqual({
+          same_request: true,
+          status: ProductChangeStatus.CANCELED,
+          store_preview: null,
+          operator_preview: null,
+          live_title: "Original",
+        })
+      })
+
+      it("keeps the rest of the request when one field goes back to live", async () => {
+        const id = await createDraft("Kept")
+        await publish(id)
+
+        const first = await api.post(
+          `/vendor/products/${id}`,
+          { title: "Renamed" },
+          sellerHeaders,
+        )
+        await api.post(`/vendor/products/${id}`, { subtitle: "Sub" }, sellerHeaders)
+        const back = await api.post(
+          `/vendor/products/${id}`,
+          { title: "Kept" },
+          sellerHeaders,
+        )
+        expect(back.data.product_change.status).toBe(ProductChangeStatus.PENDING)
+
+        const change = await preview(id)
+        expect(
+          change.actions.map(
+            (a: { action: string; details: { field?: string; value?: unknown } }) => [
+              a.action,
+              a.details.field,
+              a.details.value,
+            ],
+          ),
+        ).toEqual([[ProductChangeActionType.UPDATE, "subtitle", "Sub"]])
+
+        await confirm(first.data.product_change.id)
+        const applied = await product(id)
+        expect({ title: applied.title, subtitle: applied.subtitle }).toEqual({
+          title: "Kept",
+          subtitle: "Sub",
+        })
+      })
+
+      it("opens no request for a save that changes nothing", async () => {
+        const id = await createDraft("Untouched")
+        await publish(id)
+
+        const res = await api.post(
+          `/vendor/products/${id}`,
+          { title: "Untouched" },
+          sellerHeaders,
+        )
+
+        // Before: an empty request stayed open for the operator to review.
+        expect({
+          status: res.data.product_change.status,
+          store_preview: await storePreview(id),
+          operator_preview: await preview(id),
+        }).toEqual({
+          status: ProductChangeStatus.CANCELED,
+          store_preview: null,
+          operator_preview: null,
+        })
+      })
+
+      it("leaves a pending value in place when a save sends it again", async () => {
+        // The panel's edit forms open on the store's pending values and send
+        // every field back, the untouched ones included.
+        const id = await createDraft("Resent")
+        await publish(id)
+
+        await api.post(`/vendor/products/${id}`, { title: "Pending" }, sellerHeaders)
+        await api.post(
+          `/vendor/products/${id}`,
+          { title: "Pending", subtitle: "Added" },
+          sellerHeaders,
+        )
+
+        const change = await storePreview(id)
+        expect(
+          Object.fromEntries(
+            change.actions.map(
+              (a: { details: { field: string; value: unknown } }) => [
+                a.details.field,
+                a.details.value,
+              ],
+            ),
+          ),
+        ).toEqual({ title: "Pending", subtitle: "Added" })
+      })
+
       it("merges two edits of one variant", async () => {
         const id = await createDraft("Variant merge")
         await publish(id)
