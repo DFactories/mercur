@@ -26,6 +26,38 @@ export const isQueuedForReview = (response: ProductChangeResponseLike) =>
   response?.product_change?.status === "pending" ||
   !!response?.product_changes?.some((change) => change.status === "pending")
 
+type PendingChangeLike =
+  | {
+      status?: string | null
+      actions?:
+        | { action: string; details?: Record<string, unknown> | null }[]
+        | null
+    }
+  | null
+  | undefined
+
+/**
+ * The product as the store's open request would leave it, read from the
+ * request's preview (one entry per field). Edit forms start from this: they
+ * send every field back, and the server takes a field equal to the requested
+ * value as untouched and one equal to the live value as taken back.
+ */
+export const withPendingValues = <P extends object>(
+  product: P,
+  change: PendingChangeLike
+): P => {
+  if (change?.status !== "pending") {
+    return product
+  }
+  const requested: Record<string, unknown> = {}
+  for (const { action, details } of change.actions ?? []) {
+    if (action === "UPDATE" && typeof details?.field === "string") {
+      requested[details.field] = details.value
+    }
+  }
+  return { ...product, ...requested }
+}
+
 /** Statuses a producer may send in for review: never submitted, or sent back. */
 export const canSubmitForReview = (status?: string | null) =>
   status === "draft" || status === "rejected"
