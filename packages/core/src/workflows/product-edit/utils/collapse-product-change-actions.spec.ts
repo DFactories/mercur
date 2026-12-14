@@ -202,6 +202,62 @@ describe("collapseProductChangeActions", () => {
     ])
   })
 
+  const variantUpdate = (
+    variant_id: string,
+    fields: Record<string, unknown>,
+    previous_fields: Record<string, unknown>,
+    batch: string,
+  ) =>
+    action(
+      ProductChangeActionType.VARIANT_UPDATE,
+      { variant_id, fields, previous_fields },
+      batch,
+    )
+
+  it("drops a variant edit whose latest save set every field back to live", () => {
+    const live = { title: "A", options: { Size: "M", Color: "Red" } }
+
+    const collapsed = collapseProductChangeActions([
+      variantUpdate(
+        "v1",
+        {
+          title: "B",
+          options: { Size: "L", Color: "Red" },
+          images: { add: ["img1"] },
+        },
+        live,
+        "t1",
+      ),
+      variantUpdate(
+        "v1",
+        {
+          title: "A",
+          options: { Color: "Red", Size: "M" },
+          images: { remove: ["img1"] },
+        },
+        live,
+        "t2",
+      ),
+    ])
+
+    expect(collapsed).toEqual([])
+  })
+
+  it("keeps the rest of a variant edit, judged against the live value its latest save saw", () => {
+    const collapsed = collapseProductChangeActions([
+      variantUpdate("v1", { title: "B", sku: "S1" }, { title: "A", sku: null }, "t1"),
+      variantUpdate("v1", { title: "A" }, { title: "A" }, "t2"),
+      variantUpdate("v2", { weight: 5 }, { weight: 3 }, "t1"),
+      // Live moved to 4 under the open request; 3 is a change again.
+      variantUpdate("v2", { weight: 3 }, { weight: 4 }, "t3"),
+    ])
+
+    expect(collapsed.map((a) => a.details)).toEqual([
+      { variant_id: "v1", fields: { sku: "S1" }, previous_fields: { sku: null } },
+      { variant_id: "v2", fields: { weight: 3 }, previous_fields: { weight: 3 } },
+    ])
+  })
+
   it("keeps added variants and deletions as they are", () => {
     const collapsed = collapseProductChangeActions([
       action(ProductChangeActionType.VARIANT_ADD, { variant: { title: "A" } }, "t1"),

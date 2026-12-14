@@ -1,0 +1,313 @@
+process.env.MEDUSA_FF_PRODUCT_REQUEST = "true"
+
+import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+import { MedusaContainer } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import {
+  ProductChangeActionType,
+  ProductChangeStatus,
+} from "@mercurjs/types"
+
+import {
+  adminHeaders,
+  createAdminUser,
+} from "../../../helpers/create-admin-user"
+import { createSellerUser } from "../../../helpers/create-seller-user"
+
+jest.setTimeout(120_000)
+
+type ChangeAction = {
+  action: string
+  details: { fields?: Record<string, unknown> }
+}
+
+/**
+ * A variant save to a published product was compared with the live variant,
+ * so a field set back to its live value recorded nothing and the queued value
+ * still went live when the operator confirmed. The approval queue is on in
+ * production; the shared test env turns it off.
+ */
+medusaIntegrationTestRunner({
+  testSuite: ({ getContainer, api, dbConnection }) => {
+    describe("A store takes a queued variant edit back", () => {
+      let container: MedusaContainer
+      let sellerHeaders: { headers: Record<string, string> }
+
+      beforeAll(() => {
+        container = getContainer()
+      })
+
+      beforeEach(async () => {
+        await createAdminUser(dbConnection, adminHeaders, container)
+        const res = await createSellerUser(container, {
+          email: "variant-back@test.com",
+          name: "Variant Back",
+        })
+        sellerHeaders = res.headers
+      })
+
+      const createDraft = async (body: Record<string, unknown> = {}) => {
+        const res = await api.post(
+          `/vendor/products`,
+          {
+            title: "Cup",
+            status: "proposed",
+            variants: [{ title: "Default" }],
+            ...body,
+          },
+          sellerHeaders,
+        )
+        const id = res.data.product.id as string
+        const variantId = (
+          await api.get(`/vendor/products/${id}`, sellerHeaders)
+        ).data.product.variants[0].id as string
+        return { id, variantId }
+      }
+
+      const publish = (id: string) =>
+        api.post(`/admin/products/${id}/confirm`, {}, adminHeaders)
+
+      const editVariant = (
+        id: string,
+        variantId: string,
+        body: Record<string, unknown>,
+      ) =>
+        api.post(`/vendor/products/${id}/variants/${variantId}`, body, sellerHeaders)
+
+      const storePreview = async (id: string) =>
+        (await api.get(`/vendor/products/${id}/preview`, sellerHeaders)).data
+          .product_change
+
+      const operatorPreview = async (id: string) =>
+        (await api.get(`/admin/products/${id}/preview`, adminHeaders)).data
+          .product_change
+
+      const confirm = (changeId: string) =>
+        api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders)
+
+      const variantEdits = (change: { actions: ChangeAction[] }) =>
+        change.actions
+          .filter((a) => a.action === ProductChangeActionType.VARIANT_UPDATE)
+          .map((a) => a.details.fields)
+
+      const liveVariant = async (variantId: string) => {
+        const query = container.resolve(ContainerRegistrationKeys.QUERY)
+        const { data } = await query.graph({
+          entity: "variant",
+          fields: [
+            "title",
+            "sku",
+            "thumbnail",
+            "images.id",
+            "images.variants.id",
+            "options.value",
+            "options.option.title",
+          ],
+          filters: { id: variantId },
+        })
+        const variant = data[0] as {
+          title: string
+          sku: string | null
+          thumbnail: string | null
+          images?: { id: string; variants?: { id: string }[] }[]
+          options?: { value: string; option: { title: string } }[]
+        }
+        return {
+          title: variant.title,
+          sku: variant.sku,
+          thumbnail: variant.thumbnail,
+          // `variant.images` also lists the product's images linked to no variant.
+          image_ids: (variant.images ?? [])
+            .filter((i) => (i.variants ?? []).some((v) => v.id === variantId))
+            .map((i) => i.id)
+            .sort(),
+          options: Object.fromEntries(
+            (variant.options ?? []).map((o) => [o.option.title, o.value]),
+          ),
+        }
+      }
+
+      it("withdraws a variant field the store sets back to its live value", async () => {
+        const { id, variantId } = await createDraft()
+        await publish(id)
+
+        const first = await editVariant(id, variantId, { title: "Renamed" })
+        const back = await editVariant(id, variantId, { title: "Default" })
+
+        expect({
+          same_request:
+            back.data.product_change.id === first.data.product_change.id,
+          status: back.data.product_change.status,
+          store_preview: await storePreview(id),
+          operator_preview: await operatorPreview(id),
+          live_title: (await liveVariant(variantId)).title,
+        }).toEqual({
+          same_request: true,
+          status: ProductChangeStatus.CANCELED,
+          store_preview: null,
+          operator_preview: null,
+          live_title: "Default",
+        })
+      })
+
+      it("keeps the rest of the variant edit when one field goes back to live", async () => {
+        const { id, variantId } = await createDraft()
+        await publish(id)
+
+        const first = await editVariant(id, variantId, { title: "Renamed" })
+        await editVariant(id, variantId, { sku: "CUP-1" })
+        const back = await editVariant(id, variantId, { title: "Default" })
+        expect(back.data.product_change.status).toBe(ProductChangeStatus.PENDING)
+
+        expect(variantEdits(await operatorPreview(id))).toEqual([
+          { sku: "CUP-1" },
+        ])
+
+        await confirm(first.data.product_change.id)
+        const applied = await liveVariant(variantId)
+        expect({ title: applied.title, sku: applied.sku }).toEqual({
+          title: "Default",
+          sku: "CUP-1",
+        })
+      })
+
+      it("withdraws a variant option set back to its live value", async () => {
+        const { id, variantId } = await createDraft()
+        const axis = await api.post(
+          `/vendor/products/${id}/attributes/batch`,
+          {
+            add: [
+              {
+                title: "حجم",
+                values: ["300 سی سی", "500 سی سی"],
+                is_variant_axis: true,
+              },
+            ],
+          },
+          sellerHeaders,
+        )
+        expect(axis.status).toBe(202)
+        await publish(id)
+
+        const live = (await liveVariant(variantId)).options["حجم"]
+        const other = live === "300 سی سی" ? "500 سی سی" : "300 سی سی"
+
+        const changed = await editVariant(id, variantId, {
+          options: { حجم: other },
+        })
+        expect(changed.data.product_change.status).toBe(
+          ProductChangeStatus.PENDING,
+        )
+        const back = await editVariant(id, variantId, {
+          options: { حجم: live },
+        })
+
+        expect({
+          status: back.data.product_change.status,
+          store_preview: await storePreview(id),
+          live_option: (await liveVariant(variantId)).options["حجم"],
+        }).toEqual({
+          status: ProductChangeStatus.CANCELED,
+          store_preview: null,
+          live_option: live,
+        })
+      })
+
+      describe("media", () => {
+        const urlA = "https://cdn.test/cup-a.jpg"
+        const urlB = "https://cdn.test/cup-b.jpg"
+
+        // The variant shows image A as its thumbnail. The media form sends the
+        // whole selection as a delta, with the thumbnail every time.
+        const createWithMedia = async () => {
+          const draft = await createDraft({
+            images: [{ url: urlA }, { url: urlB }],
+          })
+          const query = container.resolve(ContainerRegistrationKeys.QUERY)
+          const { data } = await query.graph({
+            entity: "product",
+            fields: ["images.id", "images.url"],
+            filters: { id: draft.id },
+          })
+          const images = (data[0] as { images: { id: string; url: string }[] })
+            .images
+          const imageA = images.find((i) => i.url === urlA)!.id
+          const imageB = images.find((i) => i.url === urlB)!.id
+          await editVariant(draft.id, draft.variantId, {
+            images: { add: [imageA] },
+            thumbnail: urlA,
+          })
+          await publish(draft.id)
+          return { ...draft, imageA, imageB }
+        }
+
+        it("withdraws an image the store adds to the variant and takes off again", async () => {
+          const { id, variantId, imageA, imageB } = await createWithMedia()
+
+          const added = await editVariant(id, variantId, {
+            images: { add: [imageB], remove: [] },
+            thumbnail: urlA,
+          })
+          expect(variantEdits(added.data.product_change)).toEqual([
+            { images: { add: [imageB], remove: [] } },
+          ])
+
+          const back = await editVariant(id, variantId, {
+            images: { add: [], remove: [imageB] },
+            thumbnail: urlA,
+          })
+
+          expect({
+            status: back.data.product_change.status,
+            store_preview: await storePreview(id),
+            live: await liveVariant(variantId),
+          }).toEqual({
+            status: ProductChangeStatus.CANCELED,
+            store_preview: null,
+            live: expect.objectContaining({
+              thumbnail: urlA,
+              image_ids: [imageA],
+            }),
+          })
+        })
+
+        it("queues the thumbnail cleared with the image it pointed at", async () => {
+          // Before: the diff never read the live thumbnail, so a null sent
+          // here matched "nothing" and the confirm kept image A's thumbnail.
+          const { id, variantId, imageA } = await createWithMedia()
+
+          const cleared = await editVariant(id, variantId, {
+            images: { add: [], remove: [imageA] },
+            thumbnail: null,
+          })
+          await confirm(cleared.data.product_change.id)
+
+          expect(await liveVariant(variantId)).toEqual(
+            expect.objectContaining({ thumbnail: null, image_ids: [] }),
+          )
+        })
+      })
+
+      it("leaves a pending variant value in place when a save sends it again", async () => {
+        // The variant edit form opens on the store's pending values and sends
+        // every field back, the untouched ones included.
+        const { id, variantId } = await createDraft()
+        await publish(id)
+
+        await editVariant(id, variantId, { title: "Pending" })
+        await editVariant(id, variantId, { title: "Pending", sku: "CUP-2" })
+
+        const change = await storePreview(id)
+        expect(change.actions).toEqual([
+          expect.objectContaining({
+            action: ProductChangeActionType.VARIANT_UPDATE,
+            details: expect.objectContaining({
+              fields: { title: "Pending", sku: "CUP-2" },
+              previous_fields: { title: "Default", sku: null },
+            }),
+          }),
+        ])
+      })
+    })
+  },
+})
