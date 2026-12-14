@@ -52,6 +52,7 @@ The product has three audiences:
 - All product edits flow through a review pipeline of immutable `ProductChange` records — a full audit trail of who changed what and who approved it.
 - `ProductChangeAction` types: `UPDATE`, `VARIANT_ADD` / `VARIANT_UPDATE` / `VARIANT_REMOVE`, `ATTRIBUTE_ADD` / `ATTRIBUTE_UPDATE` / `ATTRIBUTE_REMOVE`, `STATUS_CHANGE`, `PRODUCT_ADD`, `PRODUCT_DELETE`.
 - Status lifecycle: `pending` → `confirmed` / `declined` / `canceled`, or `requires_action` when a revision is requested. Low-risk edits auto-confirm without operator review.
+- A store's further saves join its open request. A field set back to its live value is taken out of the request, and a request left with nothing is canceled.
 - Vendors see their own pending edits and revision requests on product pages.
 
 ### Catalog & Inventory

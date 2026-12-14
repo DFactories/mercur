@@ -232,3 +232,21 @@ published product is confirmed as it is filed, so a spec that asserts "this
 waits for the operator" passes or fails for the wrong reason. Such a spec sets
 `process.env.MEDUSA_FF_PRODUCT_REQUEST = "true"` on its first line, before
 any import.
+
+### An edit to a published product is read against the store's own open request
+
+`productEditUpdateProductWorkflow` compares each sent field with the value the
+store's open request already holds (live where it holds none), and records
+`previous_value` as live. A field sent back with its live value is therefore
+recorded, and collapse drops it as taken back; a request left with nothing is
+canceled in `stageProductChangeWorkflow`. Before this, a value equal to live
+was skipped, so a store could never take a queued change back, and a save that
+changed nothing opened an empty request.
+
+The vendor panel's edit forms send every field, not just the touched ones. So
+they open on `usePendingProduct` (live with the open request on top, both read
+fresh): a form opened on live values would send the untouched fields back as
+"set to live" and undo the store's earlier queued edits. A new form that saves
+through `POST /vendor/products/:id` must do the same, and core and vendor must
+ship together. Variant edits (`productEditUpdateVariantsWorkflow`) still diff
+against live and have the old gap.
