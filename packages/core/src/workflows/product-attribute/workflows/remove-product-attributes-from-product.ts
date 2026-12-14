@@ -139,11 +139,11 @@ export const removeProductAttributesFromProductWorkflow = createWorkflow(
       }),
     )
 
-    when({ plan }, ({ plan }) => plan.dismissLinks.length > 0).then(() =>
-      dismissRemoteLinkStep(plan.dismissLinks).config({
-        name: "rm-pa-dismiss-value-links",
-      }),
-    )
+    // Not inside when(): before Medusa 2.22.7 a step renamed there rolls back with no input
+    // (medusajs/medusa#17162), so a failed save kept its links dismissed. An empty list is a no-op.
+    dismissRemoteLinkStep(plan.dismissLinks).config({
+      name: "rm-pa-dismiss-value-links",
+    })
 
     when({ plan }, ({ plan }) => plan.perProductValueIds.length > 0).then(() =>
       deleteProductAttributeValuesStep(plan.perProductValueIds),
