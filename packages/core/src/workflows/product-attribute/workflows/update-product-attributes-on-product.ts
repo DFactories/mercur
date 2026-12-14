@@ -185,23 +185,16 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
       ({ subsetPlan }) => subsetPlan.updates.length > 0,
     ).then(() => updateProductOptionValuesOnProductStep(subsetPlan.updates))
 
-    when(
-      { subsetPlan },
-      ({ subsetPlan }) => subsetPlan.dismissLinks.length > 0,
-    ).then(() =>
-      dismissRemoteLinkStep(subsetPlan.dismissLinks).config({
-        name: "upd-pa-axis-dismiss-links",
-      }),
-    )
+    // The link steps stay out of when(): before Medusa 2.22.7 a step renamed there rolls back
+    // with no input (medusajs/medusa#17162), so a failed save kept its link changes. An empty
+    // list is a no-op.
+    dismissRemoteLinkStep(subsetPlan.dismissLinks).config({
+      name: "upd-pa-axis-dismiss-links",
+    })
 
-    when(
-      { subsetPlan },
-      ({ subsetPlan }) => subsetPlan.addLinks.length > 0,
-    ).then(() =>
-      createRemoteLinkStep(subsetPlan.addLinks).config({
-        name: "upd-pa-axis-add-links",
-      }),
-    )
+    createRemoteLinkStep(subsetPlan.addLinks).config({
+      name: "upd-pa-axis-add-links",
+    })
 
     const swapPlan = transform(
       { input, attributesQuery, productQuery },
@@ -313,18 +306,11 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
       },
     )
 
-    when(
-      { swapPlan },
-      ({ swapPlan }) => swapPlan.dismissLinks.length > 0,
-    ).then(() =>
-      dismissRemoteLinkStep(swapPlan.dismissLinks).config({
-        name: "upd-pa-dismiss-value-links",
-      }),
-    )
+    dismissRemoteLinkStep(swapPlan.dismissLinks).config({
+      name: "upd-pa-dismiss-value-links",
+    })
 
-    when({ swapLinks }, ({ swapLinks }) => swapLinks.length > 0).then(() =>
-      createRemoteLinkStep(swapLinks).config({ name: "upd-pa-value-links" }),
-    )
+    createRemoteLinkStep(swapLinks).config({ name: "upd-pa-value-links" })
 
     const scopedPlans = transform(
       { input, attributesQuery },
@@ -380,26 +366,28 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
       },
     )
 
+    dismissRemoteLinkStep(scopedLinks.dismiss).config({
+      name: "upd-pa-exclusive-dismiss-links",
+    })
+
     when(
       { scopedLinks },
       ({ scopedLinks }) => scopedLinks.dismiss.length > 0,
     ).then(() => {
-      dismissRemoteLinkStep(scopedLinks.dismiss).config({
-        name: "upd-pa-exclusive-dismiss-links",
-      })
       emitEventStep({
         eventName: ProductAttributeValueWorkflowEvents.DELETED,
         data: scopedLinks.deleted,
       }).config({ name: "upd-pa-exclusive-values-deleted" })
     })
 
+    createRemoteLinkStep(scopedLinks.add).config({
+      name: "upd-pa-exclusive-add-links",
+    })
+
     when(
       { scopedLinks },
       ({ scopedLinks }) => scopedLinks.add.length > 0,
     ).then(() => {
-      createRemoteLinkStep(scopedLinks.add).config({
-        name: "upd-pa-exclusive-add-links",
-      })
       emitEventStep({
         eventName: ProductAttributeValueWorkflowEvents.CREATED,
         data: scopedLinks.created,

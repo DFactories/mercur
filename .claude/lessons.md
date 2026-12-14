@@ -164,3 +164,15 @@ these two messages. The script now runs `--maxWorkers=1
 --workerIdleMemoryLimit=2048` with a 6 GB heap: still serial, which the
 per-suite database needs, but in a worker Jest recycles when it grows. dfactories-mp
 hit and fixed the identical crash in its own suite (`b7e8bbe`).
+
+### The integration runner turns SSL on for any database host but the word `localhost`
+
+`@medusajs/test-utils` (`medusa-test-runner-utils/config.js`) sets
+`databaseDriverOptions.connection.ssl` whenever the client URL does not contain
+the string `localhost`. Pointing `DB_HOST` at `127.0.0.1` (to reach a throwaway
+`postgres:16-alpine` container instead of Postgres.app on :5432) therefore asks
+a server without SSL for SSL. The pool logs `Pg connection failed ... {}`
+(the real error stringifies to `{}`), knex waits for its 60 s acquire timeout,
+and every test fails with `Exceeded timeout of 120000 ms for a hook`. Use
+`DB_HOST=localhost` with the container's port; the database the runner creates
+appears on the container, never on :5432.

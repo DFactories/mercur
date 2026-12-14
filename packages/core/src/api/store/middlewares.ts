@@ -6,6 +6,7 @@ import { storeOrderGroupsMiddlewares } from "./order-groups/middlewares"
 import { storeProductAttributesMiddlewares } from "./product-attributes/middlewares"
 import { storeProductCategoriesMiddlewares } from "./product-categories/middlewares"
 import { storeProductsMiddlewares } from "./products/middlewares"
+import { storePublishedProductsMiddlewares } from "./published-products"
 import { storeSellersMiddlewares } from "./sellers/middlewares"
 import { storeReviewsMiddlewares } from "./reviews/middlewares"
 
@@ -18,4 +19,6 @@ export const storeMiddlewares: MiddlewareRoute[] = [
   ...storeProductsMiddlewares,
   ...storeSellersMiddlewares,
   ...storeReviewsMiddlewares,
+  // After every validator, so the query config it extends is already set.
+  ...storePublishedProductsMiddlewares,
 ]

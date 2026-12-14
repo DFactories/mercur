@@ -5,6 +5,7 @@ import {
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils";
 import { HttpTypes } from "@mercurjs/types";
 
+import { getSellerProductIds } from "../../../../vendor/products/helpers";
 import { AdminGetSellerProductsParamsType } from "../../validators";
 
 export const GET = async (
@@ -13,38 +14,21 @@ export const GET = async (
 ) => {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY);
 
-  const { data: sellerProducts, metadata } = await query.graph({
-    entity: "product_seller",
-    fields: ["product_id"],
-    filters: {
-      seller_id: req.params.id,
-    },
-    pagination: req.queryConfig.pagination,
-  });
+  const productIds = await getSellerProductIds(req.scope, req.params.id);
 
-  const productIds = sellerProducts.map((entry) => entry.product_id);
-
-  if (!productIds.length) {
-    return res.json({
-      products: [],
-      count: 0,
-      offset: metadata?.skip ?? 0,
-      limit: metadata?.take ?? 0,
-    });
-  }
-
-  const { data: products } = await query.graph({
+  const { data: products, metadata } = await query.graph({
     entity: "product",
     fields: req.queryConfig.fields,
     filters: {
       ...req.filterableFields,
-      id: productIds,
+      $and: [{ id: productIds.length ? productIds : ["__none__"] }],
     },
+    pagination: req.queryConfig.pagination,
   });
 
   res.json({
     products,
-    count: metadata?.count ?? products.length,
+    count: metadata?.count ?? 0,
     offset: metadata?.skip ?? 0,
     limit: metadata?.take ?? 0,
   });
