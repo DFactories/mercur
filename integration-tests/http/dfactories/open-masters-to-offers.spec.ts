@@ -1,7 +1,11 @@
 process.env.MEDUSA_FF_PRODUCT_REQUEST = "true"
 
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { IProductModuleService, MedusaContainer } from "@medusajs/framework/types"
+import {
+  IProductModuleService,
+  ISalesChannelModuleService,
+  MedusaContainer,
+} from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
 import {
@@ -475,6 +479,37 @@ medusaIntegrationTestRunner({
 
         const products = container.resolve<IProductModuleService>(Modules.PRODUCT)
         expect((await products.retrieveProduct(master.id)).id).toEqual(master.id)
+      })
+
+      it("keeps the maker from taking the product off a sales channel under another store's offer", async () => {
+        // The host's wishlist lists only a channel's products, so a removal hid
+        // the master from every buyer who saved it for another store's offer.
+        const channel = await container
+          .resolve<ISalesChannelModuleService>(Modules.SALES_CHANNEL)
+          .createSalesChannels({ name: "Storefront" })
+        const link = (body: object) =>
+          call(api.post(`/vendor/sales-channels/${channel.id}/products`, body, maker.headers))
+        const channelsOf = async () => {
+          const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+            entity: "product",
+            fields: ["sales_channels.id"],
+            filters: { id: master.id },
+          })
+          return ids((data[0] as { sales_channels?: { id: string }[] }).sales_channels ?? [])
+        }
+
+        // Its own offer does not hold it.
+        expect((await link({ add: [master.id] })).status).toEqual(200)
+        expect((await link({ remove: [master.id] })).status).toEqual(200)
+        expect((await link({ add: [master.id] })).status).toEqual(200)
+
+        await createOffer(supplier, master.variants[0].id, 2000)
+        const removal = await link({ remove: [master.id] })
+        expect({ status: removal.status, message: removal.data.message }).toEqual({
+          status: 400,
+          message: expect.stringContaining("is on sale by"),
+        })
+        expect(await channelsOf()).toEqual([channel.id])
       })
     })
   },
