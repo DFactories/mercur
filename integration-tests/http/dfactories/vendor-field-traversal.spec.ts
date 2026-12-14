@@ -14,7 +14,7 @@ import {
     Modules,
 } from "@medusajs/framework/utils"
 import { vendorFieldRefusal } from "@mercurjs/core/api/utils/guard-vendor-fields"
-import { MercurModules } from "@mercurjs/types"
+import { MercurModules, SellerRole } from "@mercurjs/types"
 
 import { OFFER_PRODUCT_DETAIL_FIELDS } from "../../../packages/vendor/src/pages/offers/common/constants"
 import { DEFAULT_FIELDS as PANEL_ORDER_FIELDS } from "../../../packages/vendor/src/pages/orders/[id]/constants"
@@ -433,7 +433,7 @@ medusaIntegrationTestRunner({
                     .createMemberInvites({
                         seller_id: sellerB.sellerId,
                         phone: "+989120000099",
-                        role_id: "role_traversal",
+                        role_id: SellerRole.SUPPORT,
                     })
                 inviteToken = invite.token
 
