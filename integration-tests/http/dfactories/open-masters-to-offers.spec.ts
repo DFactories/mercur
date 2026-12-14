@@ -22,6 +22,11 @@ import { createSellerUser } from "../../helpers/create-seller-user"
  * product was made for, which sees it as a draft and changes it (owner's
  * decision, 2026-11-23). Once published, every store may offer on it.
  *
+ * Owner, the same day: only approved masters are shown to the other stores or
+ * take their offers. Approval is the operator publishing the product, so a
+ * draft, a proposal or a rejected product stays with its maker, and a change
+ * waiting for review is shown to no other store.
+ *
  * Run with the product-request flag on, as in production, so even the maker's
  * change waits for the operator. A store that only offers files no change to
  * a product made for another store; a master a store made itself still takes
@@ -96,6 +101,13 @@ medusaIntegrationTestRunner({
 
       const ids = (rows: { id: string }[]) => rows.map((row) => row.id)
 
+      const listed = async (store: Store, query: string) =>
+        ids((await api.get(`/vendor/products?${query}`, store.headers)).data.products)
+
+      const proposedBy = async (store: Store, title: string) =>
+        (await api.post(`/vendor/products`, { title, variants: [{ title: "Default" }] }, store.headers))
+          .data.product
+
       const makerOfferNow = async () =>
         (await api.get(`/vendor/offers/${makerOffer.id}`, maker.headers)).data.offer
 
@@ -158,23 +170,138 @@ medusaIntegrationTestRunner({
         expect(data.results[0].outcome).toEqual("created")
       })
 
-      it("keeps a draft made for one store away from the others", async () => {
-        const draft = await madeByOperatorFor(maker, "Producer draft", "draft")
-
-        const listed = await api.get(`/vendor/products?limit=100`, supplier.headers)
-        expect(ids(listed.data.products)).not.toContain(draft.id)
-        expect(ids((await api.get(`/vendor/products?limit=100`, maker.headers)).data.products)).toContain(draft.id)
-
-        const statuses = await Promise.all([
-          call(api.get(`/vendor/products/${draft.id}`, supplier.headers)),
-          createOffer(supplier, draft.variants[0].id, 2000),
-          call(api.post(`/vendor/products/${draft.id}`, { title: "Taken over" }, supplier.headers)),
-          call(api.delete(`/vendor/products/${draft.id}`, supplier.headers)),
-        ]).then((responses) => responses.map((r) => r.status))
-        expect(statuses).toEqual([404, 404, 404, 404])
-
+      it.each([
+        ["a draft the operator made for its store", "draft", () => madeByOperatorFor(maker, "Hidden draft", "draft")],
+        ["a product its store proposed", "proposed", () => proposedBy(maker, "Hidden proposal")],
+        [
+          "a proposal the operator rejected",
+          "rejected",
+          async () => {
+            const proposal = await proposedBy(maker, "Hidden rejection")
+            await api.post(`/admin/products/${proposal.id}/reject`, { message: "Not this one" }, adminHeaders)
+            return proposal
+          },
+        ],
+      ])("shows the other stores nothing of %s and takes no offer on it", async (_name, state, make) => {
+        const hidden = await make()
+        const variantId = hidden.variants[0].id
         const products = container.resolve<IProductModuleService>(Modules.PRODUCT)
-        expect((await products.retrieveProduct(draft.id)).title).toEqual("Producer draft")
+        expect((await products.retrieveProduct(hidden.id)).status).toEqual(state)
+        expect(await listed(maker, "limit=100")).toContain(hidden.id)
+
+        const listedTo = async (query: string) => (await listed(supplier, query)).includes(hidden.id)
+        const variants = await api.get(`/vendor/product-variants?limit=100`, supplier.headers)
+        const status = async (request: Promise<any>) => (await call(request)).status
+        const supplierSees = {
+          listed: await listedTo("limit=100"),
+          picked_by_id: await listedTo(`id=${hidden.id}`),
+          searched: await listedTo(`q=${encodeURIComponent(hidden.title)}`),
+          filtered_by_status: await listedTo(`status[]=${state}&limit=100`),
+          variant_listed: ids(variants.data.variants).includes(variantId),
+          offer_draft: await api
+            .post(
+              `/admin/offer-drafts`,
+              {
+                offer_drafts: [
+                  {
+                    seller_id: supplier.id,
+                    product_id: hidden.id,
+                    variant_id: variantId,
+                    external_id: `hidden-${state}`,
+                  },
+                ],
+              },
+              adminHeaders
+            )
+            .then(({ data }) => data.results[0].error?.code ?? data.results[0].outcome),
+          page: await status(api.get(`/vendor/products/${hidden.id}`, supplier.headers)),
+          offer: (await createOffer(supplier, variantId, 2000)).status,
+          offer_batch: await status(
+            api.post(`/vendor/offers/batch`, { offers: [offerBody(supplier, variantId, 2000)] }, supplier.headers)
+          ),
+          update: await status(api.post(`/vendor/products/${hidden.id}`, { title: "Taken over" }, supplier.headers)),
+          delete: await status(api.delete(`/vendor/products/${hidden.id}`, supplier.headers)),
+        }
+        expect(supplierSees).toEqual({
+          listed: false,
+          picked_by_id: false,
+          searched: false,
+          filtered_by_status: false,
+          variant_listed: false,
+          page: 404,
+          offer: 404,
+          offer_batch: 404,
+          offer_draft: "product_not_offerable",
+          update: 404,
+          delete: 404,
+        })
+
+        const { data: offers } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+          entity: "offer",
+          fields: ["id"],
+          filters: { seller_id: supplier.id, product_id: hidden.id },
+        })
+        expect(offers).toEqual([])
+        expect((await products.retrieveProduct(hidden.id)).title).toEqual(hidden.title)
+      })
+
+      it("opens a store's proposal to the other stores only once the operator approves it", async () => {
+        const proposal = await proposedBy(maker, "Awaiting approval")
+        const variantId = proposal.variants[0].id
+
+        expect(await listed(supplier, "limit=100")).not.toContain(proposal.id)
+        expect((await createOffer(supplier, variantId, 2000)).status).toEqual(404)
+
+        await api.post(`/admin/products/${proposal.id}/confirm`, {}, adminHeaders)
+
+        expect(await listed(supplier, "limit=100")).toContain(proposal.id)
+        expect((await createOffer(supplier, variantId, 2000)).status).toEqual(201)
+      })
+
+      it("shows the other stores only the approved version of a master while its maker's change waits", async () => {
+        const asked = await call(
+          api.post(
+            `/vendor/products/${master.id}`,
+            { title: "Renamed by maker", description: "Waiting for review" },
+            maker.headers
+          )
+        )
+        expect(asked.status).toEqual(202)
+        const changeId = asked.data.product_change.id
+
+        const preview = async (store: Store) =>
+          (await api.get(`/vendor/products/${master.id}/preview`, store.headers)).data.product_change
+        const row = async (store: Store, query: string) =>
+          (await api.get(`/vendor/products?${query}`, store.headers)).data.products.find(
+            (product: { id: string }) => product.id === master.id
+          )
+        const shown = (await api.get(`/vendor/products/${master.id}`, supplier.headers)).data.product
+
+        expect({
+          title: shown.title,
+          description: shown.description,
+          preview: (await preview(supplier))?.id ?? null,
+          marked_pending: (await row(supplier, `id=${master.id}`)).pending_change,
+          in_pending_filter: !!(await row(supplier, "has_pending_change=true")),
+          found_by_new_title: !!(await row(supplier, "q=Renamed")),
+        }).toEqual({
+          title: "Producer master",
+          description: null,
+          preview: null,
+          marked_pending: null,
+          in_pending_filter: false,
+          found_by_new_title: false,
+        })
+        expect({
+          preview: (await preview(maker))?.id,
+          marked_pending: (await row(maker, `id=${master.id}`)).pending_change,
+          in_pending_filter: !!(await row(maker, "has_pending_change=true")),
+        }).toEqual({ preview: changeId, marked_pending: { id: changeId }, in_pending_filter: true })
+
+        await api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders)
+        expect((await api.get(`/vendor/products/${master.id}`, supplier.headers)).data.product.title).toEqual(
+          "Renamed by maker"
+        )
       })
 
       it("refuses every write to another store's offer, price or stock", async () => {
