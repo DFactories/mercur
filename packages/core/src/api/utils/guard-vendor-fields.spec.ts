@@ -18,6 +18,7 @@ import { REGION_DETAIL_FIELDS } from "../../../../vendor/src/pages/settings/regi
 import {
   dropPaymentProviderData,
   guardPrototypePaths,
+  guardStorePaths,
   guardVendorFields,
   vendorFieldRefusal,
 } from "./guard-vendor-fields"
@@ -539,6 +540,54 @@ describe("guardPrototypePaths", () => {
   it("lets ordinary query keys and values through", () => {
     const next = run({ q: "prototype", created_at: { $gt: "2026-01-01" }, "sales_channel_id[]": "sc_1" })
     expect(next).toHaveBeenCalledWith()
+  })
+
+  // admin/sellers/query-config.ts reads every store's bank details by default
+  it("lets the operator read a store's bank details", () => {
+    expect(run({ fields: "+payment_details.*,*payment_details", order: "payment_details.iban" })).toHaveBeenCalledWith()
+  })
+})
+
+describe("guardStorePaths", () => {
+  const run = (query: Record<string, unknown>) => {
+    const next = vi.fn()
+    guardStorePaths({ query } as never, {} as never, next)
+    return next
+  }
+
+  it.each([
+    [{ fields: "id,sellers.payment_details.*" }],
+    [{ fields: "id,+sellers.payment_details.iban" }],
+    [{ fields: "id, sellers.payment_details.iban" }],
+    [{ fields: "*sellers.payment_details" }],
+    [{ fields: "Sellers.PAYMENT_DETAILS.iban" }],
+    [{ fields: "seller.*payment_details" }],
+    [{ fields: ["id", "seller.payment_details.account_number"] }],
+    [{ fields: "items.offer.seller.payment_details.iban" }],
+    [{ order: "-sellers.payment_details.iban" }],
+    [{ fields: "id,__proto__.polluted" }],
+    [{ "__proto__.fields": "id,sellers.payment_details.*" }],
+  ])("refuses %o with a 400", (query) => {
+    expect(run(query).mock.calls[0][0]).toMatchObject({
+      type: "invalid_data",
+      message: expect.stringMatching(/is not available on this route|Invalid query parameter key/),
+    })
+  })
+
+  // storefront 15107ae, src/lib/data
+  it.each([
+    // products.ts, the listing's offers and OFFER_QUERY_FIELDS
+    [{ fields: "id,product_id,variant_id,metadata,seller.id,seller.name,seller.handle,seller.is_premium,seller.logo,in_stock,prices.amount,prices.currency_code,prices.min_quantity,prices.updated_at" }],
+    [{ fields: "id,product_id,variant_id,seller.id,seller.name,seller.handle,seller.logo,product_variant.price_set.id,calculated_price,inventory_quantity,in_stock,prices.id,prices.amount,prices.currency_code,prices.min_quantity,prices.max_quantity,metadata,inventory_item_link.required_quantity,inventory_item_link.inventory_item.location_levels.location_id,inventory_item_link.inventory_item.location_levels.stocked_quantity" }],
+    // categories.ts, collections.ts, landing.ts
+    [{ fields: "id,handle,name,rank,metadata,parent_category_id,description,updated_at,*category_children,*media_images" }],
+    [{ fields: "*products" }],
+    [{ fields: "id,title,handle,thumbnail,created_at,updated_at,images.url", order: "-created_at" }],
+    // order-fields.ts ORDER_DETAIL_FIELDS and ORDER_GROUP_PURCHASE_FIELDS
+    [{ fields: "*payment_collections.payments,*items,*items.detail,*items.metadata,*items.variant,*items.product,+seller.id,+seller.name,+seller.handle,+seller.logo,+seller.email,+seller.phone,*order_group,*fulfillments,*fulfillments.labels" }],
+    [{ fields: "id,orders.id,orders.display_id,orders.currency_code,orders.total,orders.shipping_total,orders.tax_total,orders.items.*,orders.items.tax_lines.*,orders.items.adjustments.*,orders.shipping_methods.*,orders.shipping_methods.tax_lines.*,orders.shipping_methods.adjustments.*,orders.seller.id,orders.seller.name,orders.payment_collections.status" }],
+  ])("lets the storefront's %o through", (query) => {
+    expect(run(query)).toHaveBeenCalledWith()
   })
 })
 

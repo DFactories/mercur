@@ -331,6 +331,7 @@ medusaIntegrationTestRunner({
             let bFulfillmentId: string
             let bChangeId: string
             let salesChannelId: string
+            let regionId: string
             let aLocationId: string
             let aOptionId: string
             let sharedCategoryId: string
@@ -405,6 +406,7 @@ medusaIntegrationTestRunner({
                         currency_code: "usd",
                         countries: ["us"],
                     })
+                regionId = region.id
                 await appContainer.resolve(ContainerRegistrationKeys.LINK).create({
                     [Modules.REGION]: { region_id: region.id },
                     [Modules.PAYMENT]: { payment_provider_id: "pp_system_default" },
@@ -1784,6 +1786,63 @@ medusaIntegrationTestRunner({
                         const res = await get(url, sellerA.headers)
                         expect([url, res.status]).toEqual([url, 200])
                         expect(axisDraftShown(res)).toEqual([])
+                    }
+                })
+            })
+
+            // The host keeps a store's bank details out of the store API with its own
+            // allowlist (public-fields.ts, PUBLIC_SELLER); the fork must not rely on it.
+            describe("a storefront request that names a store's bank details", () => {
+                const storeHeaders = async () =>
+                    generateStoreHeaders({ publishableKey: await generatePublishableKey(appContainer) })
+
+                it.each([
+                    ["a product's stores", () => `/store/products?fields=id,sellers.id,sellers.payment_details.*`],
+                    ["a marked field", () => `/store/products?fields=id,%2Bsellers.payment_details.iban`],
+                    ["a starred relation", () => `/store/products?fields=id,*sellers.payment_details`],
+                    ["a product", () => `/store/products/${productId}?fields=id,sellers.payment_details.iban`],
+                    ["an offer's store", () => `/store/offers?fields=id,seller.payment_details.*`],
+                    ["a sort key", () => `/store/products?order=sellers.payment_details.iban`],
+                ])("is refused through %s", async (_name, url) => {
+                    const res = await get(url(), await storeHeaders())
+
+                    expect(text(res)).not.toContain(B_IBAN)
+                    expect(text(res)).not.toContain(A_IBAN)
+                    expect(res.status).toEqual(400)
+                })
+
+                it("the storefront's own requests still answer, and a starred store carries no bank details", async () => {
+                    // stock is counted in the one sales channel of the key (store/offers/helpers.ts)
+                    const key = await generatePublishableKey(appContainer)
+                    await appContainer.resolve(ContainerRegistrationKeys.LINK).create({
+                        [Modules.API_KEY]: { publishable_key_id: key.id },
+                        [Modules.SALES_CHANNEL]: { sales_channel_id: salesChannelId },
+                    })
+                    const headers = generateStoreHeaders({ publishableKey: key })
+                    // storefront 15107ae, src/lib/data/products.ts OFFER_QUERY_FIELDS
+                    const offerFields =
+                        "id,product_id,variant_id,seller.id,seller.name,seller.handle,seller.logo," +
+                        "product_variant.price_set.id,calculated_price,inventory_quantity,in_stock," +
+                        "prices.id,prices.amount,prices.currency_code,prices.min_quantity,prices.max_quantity," +
+                        "metadata,inventory_item_link.required_quantity," +
+                        "inventory_item_link.inventory_item.location_levels.location_id," +
+                        "inventory_item_link.inventory_item.location_levels.stocked_quantity"
+                    for (const url of [
+                        `/store/offers?product_id=${productId}&region_id=${regionId}&limit=100&fields=${offerFields}`,
+                        // src/lib/data/quotes.ts
+                        `/store/offers?id=${sellerA.offer.id}&limit=1&fields=id,product_id,seller.id,seller.name,metadata`,
+                        // src/lib/data/categories.ts
+                        `/store/product-categories?fields=id,handle,name,rank,metadata,parent_category_id,description,updated_at,*category_children,*media_images&include_descendants_tree=true&include_ancestors_tree=true&limit=100`,
+                        `/store/product-categories?fields=*category_children&include_descendants_tree=true`,
+                        `/store/products?limit=100&fields=id,handle,created_at,updated_at,categories.id`,
+                        `/store/products/${productId}`,
+                        `/store/products?fields=id,handle,title,*sellers`,
+                        `/store/offers?fields=id,*seller`,
+                    ]) {
+                        const res = await get(url, headers)
+                        expect([url, res.status]).toEqual([url, 200])
+                        expect(text(res)).not.toContain(B_IBAN)
+                        expect(text(res)).not.toContain(A_IBAN)
                     }
                 })
             })

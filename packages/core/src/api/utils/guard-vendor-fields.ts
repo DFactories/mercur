@@ -299,32 +299,39 @@ const requestedPaths = (value: unknown): string[] | undefined => {
   return undefined
 }
 
-/** The store and admin routes get only the Object.prototype check. */
-export const guardPrototypePaths = (
-  req: MedusaRequest,
-  res: MedusaResponse,
-  next: MedusaNextFunction
-) => {
-  const key = unsafeQueryKey(req.query)
-  if (key !== undefined) {
-    return next(unsafeQueryKeyError(key))
-  }
+const guardPaths =
+  (names: Set<string>) =>
+  (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) => {
+    const key = unsafeQueryKey(req.query)
+    if (key !== undefined) {
+      return next(unsafeQueryKeyError(key))
+    }
 
-  const refused = [
-    ...(requestedPaths(req.query.fields) ?? []),
-    ...(requestedPaths(req.query.order) ?? []),
-  ].find((path) => segmentsOf(path).some((segment) => PROTOTYPE.has(segment)))
+    const refused = [
+      ...(requestedPaths(req.query.fields) ?? []),
+      ...(requestedPaths(req.query.order) ?? []),
+    ].find((path) => segmentsOf(path).some((segment) => names.has(segment)))
 
-  if (refused !== undefined) {
-    return next(
-      new MedusaError(
-        MedusaError.Types.INVALID_DATA,
-        `Field ${refused.trim()} is not available on this route`
+    if (refused !== undefined) {
+      return next(
+        new MedusaError(
+          MedusaError.Types.INVALID_DATA,
+          `Field ${refused.trim()} is not available on this route`
+        )
       )
-    )
+    }
+    return next()
   }
-  return next()
-}
+
+/** The admin routes get only the Object.prototype check. */
+export const guardPrototypePaths = guardPaths(PROTOTYPE)
+
+/**
+ * The store routes also refuse a store's bank details, which a product's or
+ * an offer's sellers reached with only a publishable key. The host's /store
+ * allowlist (public-fields.ts, PUBLIC_SELLER) drops them as well.
+ */
+export const guardStorePaths = guardPaths(new Set([...PROTOTYPE, "payment_details"]))
 
 const PAYMENT_RECORDS = new Set([
   "payment",
