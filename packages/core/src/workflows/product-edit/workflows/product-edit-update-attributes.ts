@@ -18,6 +18,7 @@ import {
 } from "@mercurjs/types"
 
 import { validateVariantAxesDetachableStep } from "../../product-attribute/steps"
+import { validateProductAttributeBatchRefsWorkflow } from "../../product-attribute/workflows/validate-product-attribute-batch-refs"
 import { prepareProductEditWorkflow } from "./prepare-product-edit"
 import { stageProductChangeWorkflow } from "./stage-product-change"
 
@@ -50,6 +51,16 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
 > = createWorkflow(
   productEditUpdateAttributesWorkflowId,
   function (input: ProductEditUpdateAttributesWorkflowInput) {
+    // Refused here rather than at confirm, where it would hold up every other
+    // edit waiting in the same request.
+    validateProductAttributeBatchRefsWorkflow.runAsStep({
+      input: {
+        product_id: input.product_id,
+        add: input.add,
+        update: input.update,
+      },
+    })
+
     const editMode = prepareProductEditWorkflow.runAsStep({
       input: transform({ input }, ({ input }) => ({
         product_id: input.product_id,
@@ -96,7 +107,35 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
       ),
     )
 
-    const actions = transform({ input }, ({ input }) => {
+    const { data: heldProducts } = useQueryGraphStep({
+      entity: "product",
+      fields: [
+        "product_attribute_values.attribute.id",
+        "scoped_attributes.id",
+      ],
+      filters: { id: input.product_id },
+    }).config({ name: "pc-load-held-attributes" })
+
+    const held = transform({ heldProducts }, ({ heldProducts }) => {
+      const product = heldProducts?.[0] as
+        | {
+            // A link to a deleted value row reads back as undefined.
+            product_attribute_values?: (
+              | { attribute?: { id: string } }
+              | undefined
+            )[]
+            scoped_attributes?: { id: string }[]
+          }
+        | undefined
+      const values = product?.product_attribute_values ?? []
+      const scoped = product?.scoped_attributes ?? []
+      return [
+        ...values.map((v) => v?.attribute?.id),
+        ...scoped.map((a) => a.id),
+      ]
+    })
+
+    const actions = transform({ input, held }, ({ input, held }) => {
       const acts: Array<
         Omit<CreateProductChangeActionDTO, "product_change_id">
       > = []
@@ -110,6 +149,9 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
       }
 
       for (const attribute_id of input.remove ?? []) {
+        // Removing something the product does not hold changes nothing.
+        if (!held.includes(attribute_id)) continue
+
         acts.push({
           product_id: input.product_id,
           action: ProductChangeActionType.ATTRIBUTE_REMOVE,
