@@ -427,8 +427,10 @@ medusaIntegrationTestRunner({
           { add: [master] },
           adminHeaders
         )
+        // A published master of another store, in the category since its draft.
         const others = await madeBy(storeB, "B's product")
         await api.post(hereProducts, { add: [others] }, storeB.headers)
+        await api.post(`/admin/products/${others}/confirm`, {}, adminHeaders)
         const mine = await madeBy(storeA, "A's new product")
         const moved = await madeBy(storeA, "A's product elsewhere")
         await api.post(
@@ -443,17 +445,29 @@ medusaIntegrationTestRunner({
         const resend = await linkTo(hereProducts, { add: [others, master, mine] }, storeA)
         // Removing a product from a category it is not in left it in none.
         const off = await linkTo(hereProducts, { remove: [moved] }, storeA)
+        // Another store's draft stays out of reach even where it is linked.
+        const intruder = await linkTo(hereProducts, { add: [mine] }, storeB)
+        // A link to a collection that does not exist must queue nothing.
+        const nowhere = await linkTo(
+          `/vendor/collections/pcol_does_not_exist/products`,
+          { add: [master] },
+          storeA
+        )
 
         expect({
           again: { status: again.status, queued: again.changes?.length },
-          requested: await requested(master, storeA),
           resend: { status: resend.status, mine: (await read(mine)).categories },
           off: { status: off.status, moved: (await read(moved)).categories },
+          intruder: intruder.status,
+          nowhere: nowhere.status,
+          requested: await requested(master, storeA),
         }).toEqual({
           again: { status: 200, queued: 0 },
-          requested: null,
           resend: { status: 200, mine: [here.id] },
           off: { status: 200, moved: [elsewhere.id] },
+          intruder: 404,
+          nowhere: 404,
+          requested: null,
         })
       })
     })

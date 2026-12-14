@@ -1,5 +1,6 @@
 import { batchLinkProductsToCollectionWorkflow } from "@medusajs/core-flows"
 import { HttpTypes } from "@medusajs/framework/types"
+import { MedusaError } from "@medusajs/framework/utils"
 import { ProductChangeDTO } from "@mercurjs/types"
 import {
   AuthenticatedMedusaRequest,
@@ -20,6 +21,13 @@ export const POST = async (
 ) => {
   const id = req.params.id
   const { add = [], remove = [] } = req.validatedBody
+
+  if (!(await refetchCollection(id, req.scope, ["id"]))) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      `Product collection with id ${id} was not found`
+    )
+  }
 
   const product_changes = await changeProductLinks(
     req.scope,

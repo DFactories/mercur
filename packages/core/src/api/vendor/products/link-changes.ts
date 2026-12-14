@@ -38,10 +38,12 @@ const categoryIds = (value: unknown): string[] =>
  * collection, so the change reaches every store that offers on the master.
  *
  * A published product's link is read as the store's own open request leaves
- * it, so a second change joins the first instead of replacing it. Adds already
- * in place are dropped before the maker check, because the panel resends a
- * category's current products and some may be other stores'. Removes of a
- * link the product does not have are dropped after it.
+ * it, so a second change joins the first instead of replacing it. A published
+ * product already in place skips the maker check, because the panel resends a
+ * category's current products and some may be other stores' published masters;
+ * every other id is checked, so another store's draft stays out of reach.
+ * Adds already in place and removes of a link the product does not have write
+ * nothing.
  */
 export const changeProductLinks = async (
   scope: MedusaContainer,
@@ -128,7 +130,10 @@ export const changeProductLinks = async (
   const toAdd = add.filter((id) => !isLinked(id))
   const toRemove = remove.filter((id) => isLinked(id))
 
-  await ensureSellerOwnsProduct(scope, sellerId, [...toAdd, ...remove])
+  await ensureSellerOwnsProduct(scope, sellerId, [
+    ...add.filter((id) => !isLinked(id) || !isPublished(id)),
+    ...remove,
+  ])
 
   const direct = {
     add: toAdd.filter((id) => !isPublished(id)),
