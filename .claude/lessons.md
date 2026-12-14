@@ -195,3 +195,19 @@ a server without SSL for SSL. The pool logs `Pg connection failed ... {}`
 and every test fails with `Exceeded timeout of 120000 ms for a hook`. Use
 `DB_HOST=localhost` with the container's port; the database the runner creates
 appears on the container, never on :5432.
+
+### `product_seller` names the maker, not who may sell
+
+Since the owner's rule of 2026-12-14 every store may see and offer on every
+published product. A `product_seller` row only names the store(s) an operator
+made a product for: they see it while unpublished, and they (with the operator)
+are the only stores that may file a change to it once published. A product a
+store made itself through `POST /vendor/products` has no row at all since core
+`.31`. So the link must never decide reads or offers: a vendor read that trims
+"the store's products" by `product_seller` alone misses everything the store
+made and every published product (the vendor collection list counted none of
+them until `wrapCollectionsWithProducts` moved onto
+`getProductIdsAccessibleToSeller`). Reads and offers use that helper as is;
+product write routes pass `{ toChange: true }` (through
+`ensureSellerCanAccessProduct`), and direct category, collection and
+sales-channel link writes use `ensureSellerOwnsProduct`.

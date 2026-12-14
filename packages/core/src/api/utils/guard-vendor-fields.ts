@@ -99,9 +99,9 @@ const PAYMENT_PROVIDER_ROOTED = /^\/vendor\/payments\/payment-providers$/
 
 /**
  * A category's, a collection's, a tag's or a type's products are every
- * store's, drafts and products restricted to other stores included. The GET
+ * store's, other stores' drafts included. The GET
  * reads of a category (keepAccessibleProducts) and of a collection
- * (wrapCollectionsWithProducts) trim them to the store's; a tag, a type, a
+ * (wrapCollectionsWithProducts) keep the ones its product list shows; a tag, a type, a
  * shipping profile and the refetch after a category or collection POST do not.
  */
 const PRODUCTS_UNTRIMMED =
