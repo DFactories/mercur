@@ -209,8 +209,11 @@ made and every published product (the vendor collection list counted none of
 them until `wrapCollectionsWithProducts` moved onto
 `getProductIdsAccessibleToSeller`). Reads and offers use that helper as is;
 product write routes pass `{ toChange: true }` (through
-`ensureSellerCanAccessProduct`), and direct category, collection and
-sales-channel link writes use `ensureSellerOwnsProduct`.
+`ensureSellerCanAccessProduct`), and category, collection and sales-channel
+link writes use `ensureSellerOwnsProduct`. Since the owner's decision of
+2026-12-14 a category or collection link on a published master is filed as a
+change request (`changeProductLinks`); only an unpublished product's is
+written at once.
 
 Only an approved (published) master reaches the other stores, and approval
 is the operator's only while `MEDUSA_FF_PRODUCT_REQUEST` is on: with it off,
@@ -220,3 +223,12 @@ the flag before reasoning about who sees what. A maker may not take a
 product off a sales channel while another store sells it
 (`resolveOfferedRemovals`, the same 400 as deleting it): the host's wishlist
 lists only a channel's products.
+
+### The shared test env turns the review queue off
+
+`integration-tests/.env.test` sets `MEDUSA_FF_PRODUCT_REQUEST=false`, while
+production runs the flag's default (on). With it off, every vendor edit to a
+published product is confirmed as it is filed, so a spec that asserts "this
+waits for the operator" passes or fails for the wrong reason. Such a spec sets
+`process.env.MEDUSA_FF_PRODUCT_REQUEST = "true"` on its first line, before
+any import.
