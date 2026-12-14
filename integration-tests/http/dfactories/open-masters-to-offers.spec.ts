@@ -511,6 +511,52 @@ medusaIntegrationTestRunner({
         })
         expect(await channelsOf()).toEqual([channel.id])
       })
+
+      it("leaves publishing to the operator: a store cannot publish its own product", async () => {
+        const products = container.resolve<IProductModuleService>(Modules.PRODUCT)
+        const status = async (request: Promise<any>) => (await call(request)).status
+        const own = (
+          await api.post(
+            `/vendor/products`,
+            { title: "Own draft", status: "draft", variants: [{ title: "Default" }] },
+            maker.headers
+          )
+        ).data.product
+        const assigned = await madeByOperatorFor(maker, "Assigned draft", "draft")
+        const rejected = await proposedBy(maker, "Rejected once")
+        await api.post(`/admin/products/${rejected.id}/reject`, { message: "Fix the photos" }, adminHeaders)
+        const mine = [own.id, assigned.id, rejected.id]
+
+        const attempts = {
+          create_published: await status(
+            api.post(
+              `/vendor/products`,
+              { title: "Self-published", status: "published", variants: [{ title: "Default" }] },
+              maker.headers
+            )
+          ),
+          update_own: await status(api.post(`/vendor/products/${own.id}`, { status: "published" }, maker.headers)),
+          update_assigned: await status(
+            api.post(`/vendor/products/${assigned.id}`, { status: "published" }, maker.headers)
+          ),
+          submit_own: await status(api.post(`/vendor/products/${own.id}/submit`, {}, maker.headers)),
+          submit_assigned: await status(api.post(`/vendor/products/${assigned.id}/submit`, {}, maker.headers)),
+          submit_rejected: await status(api.post(`/vendor/products/${rejected.id}/submit`, {}, maker.headers)),
+        }
+        const now = await Promise.all(mine.map(async (id) => (await products.retrieveProduct(id)).status))
+        const seenBySupplier = (await listed(supplier, "limit=100")).filter((id) => mine.includes(id))
+
+        expect({ ...attempts, now, seenBySupplier }).toEqual({
+          create_published: 400,
+          update_own: 400,
+          update_assigned: 400,
+          submit_own: 200,
+          submit_assigned: 200,
+          submit_rejected: 200,
+          now: ["proposed", "proposed", "proposed"],
+          seenBySupplier: [],
+        })
+      })
     })
   },
 })
