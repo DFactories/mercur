@@ -42,6 +42,7 @@ import { vendorStockLocationsMiddlewares } from "./stock-locations/middlewares"
 import { vendorStoresMiddlewares } from "./stores/middlewares"
 import { vendorUploadsMiddlewares } from "./uploads/middlewares"
 import { ensureSellerMiddleware, scanUnauthenticatedRoutes, unlessBaseUrl, vendorCorsMiddleware } from "../utils"
+import { guardVendorFields } from "../utils/guard-vendor-fields"
 import { vendorProductAttributesMiddlewares } from "./product-attributes/middlewares"
 import { vendorProductTagsMiddlewares } from "./product-tags/middlewares"
 
@@ -105,6 +106,8 @@ export const vendorMiddlewares: MiddlewareRoute[] = [
         sellerlessRoutes,
         ensureSellerMiddleware
       ),
+      // Methodless, so it runs before every vendor route's own validator.
+      guardVendorFields,
     ],
   },
   ...vendorMembersMiddlewares,

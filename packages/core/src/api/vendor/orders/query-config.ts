@@ -29,14 +29,11 @@ export const vendorOrderFields = [
   "shipping_address.*",
   "billing_address.*",
   "shipping_methods.*",
-  // The payment collection is shared across all split orders of a cart and is
-  // therefore not linked directly to an order; reach it through the cart. The
-  // vendor order routes normalize this back onto `payment_collections`.
-  "cart.payment_collection.*",
-  "cart.payment_collection.payments.*",
-  "cart.payment_collection.payments.refunds.*",
-  "cart.payment_collection.payments.refunds.refund_reason.*",
-  "cart.payment_collection.payment_sessions.*",
+  // No `cart.*`: the cart is the buyer's, and its id opens it on the store API.
+  // The two GET routes load the cart's shared payment collection themselves
+  // (withCartPaymentCollectionFields) and return it as `payment_collections`
+  // without the cart; the routes that answer an action with the order do not
+  // need it.
   "fulfillments.*",
   "returns.*",
   "returns.items.*",
