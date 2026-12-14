@@ -54,7 +54,8 @@ function filePathToRegex(filePath: string, apiDir: string): RegExp {
     return segment
   })
 
-  return new RegExp("^\\/" + regexSegments.join("\\/") + "$")
+  // As Express routes it: any case, with or without a trailing slash.
+  return new RegExp("^\\/" + regexSegments.join("\\/") + "\\/?$", "i")
 }
 
 export function scanUnauthenticatedRoutes(projectRoot: string): RegExp[] {
