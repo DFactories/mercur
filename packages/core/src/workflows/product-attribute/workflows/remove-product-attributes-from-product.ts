@@ -101,13 +101,14 @@ export const removeProductAttributesFromProductWorkflow = createWorkflow(
           }
         }
 
+        // A link to a deleted value row reads back as undefined.
         const linkedValues = (productQuery.data?.product_attribute_values ??
-          []) as {
-            id: string
-            attribute?: { id: string }
-          }[]
+          []) as ({ id: string; attribute?: { id: string } } | undefined)[]
         const dismissLinks: LinkDefinition[] = linkedValues
-          .filter((v) => v.attribute && dismissAttrIds.has(v.attribute.id))
+          .filter(
+            (v): v is { id: string; attribute: { id: string } } =>
+              !!v?.attribute && dismissAttrIds.has(v.attribute.id),
+          )
           .map((v) => ({
             [Modules.PRODUCT]: { product_id },
             [MercurModules.PRODUCT_ATTRIBUTE]: {

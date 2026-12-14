@@ -61,6 +61,12 @@ export function wrapProductWithProductAttributes(products: any[]): void {
       })
     }
 
+    // A link to a deleted value row reads back as an empty entry, which every
+    // reader of the raw links (the storefront's among them) would trip on.
+    if (product.product_attribute_values) {
+      product.product_attribute_values =
+        product.product_attribute_values.filter(Boolean)
+    }
     const linkedValues: ProductAttributeValueDTO[] =
       product.product_attribute_values ?? []
 

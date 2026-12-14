@@ -18,6 +18,7 @@ import {
 } from "@mercurjs/types"
 
 import { validateVariantAxesDetachableStep } from "../../product-attribute/steps"
+import { validateProductAttributeBatchRefsWorkflow } from "../../product-attribute/workflows/validate-product-attribute-batch-refs"
 import { prepareProductEditWorkflow } from "./prepare-product-edit"
 import { stageProductChangeWorkflow } from "./stage-product-change"
 
@@ -50,6 +51,16 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
 > = createWorkflow(
   productEditUpdateAttributesWorkflowId,
   function (input: ProductEditUpdateAttributesWorkflowInput) {
+    // Refused here rather than at confirm, where it would hold up every other
+    // edit waiting in the same request.
+    validateProductAttributeBatchRefsWorkflow.runAsStep({
+      input: {
+        product_id: input.product_id,
+        add: input.add,
+        update: input.update,
+      },
+    })
+
     const editMode = prepareProductEditWorkflow.runAsStep({
       input: transform({ input }, ({ input }) => ({
         product_id: input.product_id,
@@ -108,14 +119,18 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
     const held = transform({ heldProducts }, ({ heldProducts }) => {
       const product = heldProducts?.[0] as
         | {
-            product_attribute_values?: { attribute?: { id: string } }[]
+            // A link to a deleted value row reads back as undefined.
+            product_attribute_values?: (
+              | { attribute?: { id: string } }
+              | undefined
+            )[]
             scoped_attributes?: { id: string }[]
           }
         | undefined
       const values = product?.product_attribute_values ?? []
       const scoped = product?.scoped_attributes ?? []
       return [
-        ...values.map((v) => v.attribute?.id),
+        ...values.map((v) => v?.attribute?.id),
         ...scoped.map((a) => a.id),
       ]
     })

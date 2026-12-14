@@ -4,16 +4,19 @@ process.env.MEDUSA_FF_PRODUCT_REQUEST = "true"
 
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
-import { AttributeType } from "@mercurjs/types"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { AttributeType, ProductChangeActionType } from "@mercurjs/types"
 import {
   applyProductAttributeChangeActionsWorkflow,
   createProductAttributesWorkflow,
+  stageProductChangeWorkflow,
 } from "@mercurjs/core/workflows"
 
 import {
   adminHeaders,
   createAdminUser,
+  generatePublishableKey,
+  generateStoreHeaders,
 } from "../../helpers/create-admin-user"
 import { createSellerUser } from "../../helpers/create-seller-user"
 
@@ -157,6 +160,26 @@ medusaIntegrationTestRunner({
         })[]
       }
 
+      const linkedNames = async (productId: string, attributeId: string) =>
+        (await linkedValues(productId))
+          .filter((v) => v?.attribute.id === attributeId)
+          .map((v) => v.name)
+          .sort()
+
+      // A link whose value row was deleted reads back as an empty entry.
+      const danglingLinks = async (productId: string) => {
+        const {
+          data: [product],
+        } = await query().graph({
+          entity: "product",
+          fields: ["product_attribute_values.id"],
+          filters: { id: productId },
+        })
+        return ((product?.product_attribute_values ?? []) as unknown[]).filter(
+          (v) => !v,
+        ).length
+      }
+
       const productsLinking = async (valueRowId: string) => {
         const { data } = await query().graph({
           entity: "product",
@@ -181,6 +204,31 @@ medusaIntegrationTestRunner({
           (a) => a.name === name,
         )!.id
       }
+
+      const scopedNames = async (productId: string) => {
+        const { data } = await query().graph({
+          entity: "product_attribute",
+          fields: ["name"],
+          filters: { product_id: productId },
+        })
+        return (data as { name: string }[]).map((a) => a.name).sort()
+      }
+
+      const pendingChanges = async (productId: string) => {
+        const { data } = await query().graph({
+          entity: "product_change",
+          fields: ["id"],
+          filters: { product_id: productId, status: "pending" },
+        })
+        return data
+      }
+
+      type Action = { id: string; created_at: string }
+
+      const stampsOf = (res: {
+        data: { product_change: { actions: Action[] } }
+      }) =>
+        new Set(res.data.product_change.actions.map((a) => a.created_at)).size
 
       const batch = (
         productId: string,
@@ -262,6 +310,48 @@ medusaIntegrationTestRunner({
         )!
         expect(row.name).toBe("Oak")
         return { id, row }
+      }
+
+      /**
+       * Runs `fn` on a clock that has moved at least a millisecond between any
+       * two readings, as a busy server's has between two rows of one save.
+       */
+      const steppingClock = async <T,>(fn: () => Promise<T>): Promise<T> => {
+        const RealDate = Date
+        let last = 0
+        function SteppingDate(...args: unknown[]) {
+          if (!new.target) return RealDate()
+          if (args.length) return Reflect.construct(RealDate, args)
+          last = Math.max(RealDate.now(), last + 1)
+          return new RealDate(last)
+        }
+        Object.setPrototypeOf(SteppingDate, RealDate)
+        SteppingDate.prototype = RealDate.prototype
+        global.Date = SteppingDate as unknown as DateConstructor
+        try {
+          return await fn()
+        } finally {
+          global.Date = RealDate
+        }
+      }
+
+      const storeHeaders = async (productIds: string[]) => {
+        const channel = await container
+          .resolve(Modules.SALES_CHANNEL)
+          .createSalesChannels({ name: "Attribute scope store" })
+        const key = await generatePublishableKey(container)
+        const link = container.resolve(ContainerRegistrationKeys.LINK)
+        await link.create([
+          {
+            [Modules.API_KEY]: { publishable_key_id: key.id },
+            [Modules.SALES_CHANNEL]: { sales_channel_id: channel.id },
+          },
+          ...productIds.map((product_id) => ({
+            [Modules.PRODUCT]: { product_id },
+            [Modules.SALES_CHANNEL]: { sales_channel_id: channel.id },
+          })),
+        ])
+        return generateStoreHeaders({ publishableKey: key })
       }
 
       it("does not let a draft take another product's text value and rename it", async () => {
@@ -421,6 +511,13 @@ medusaIntegrationTestRunner({
         const res = await batch(pa, { remove: [notes] })
         expect(await attribute(notes)).toBeDefined()
         expect(res.status).toBe(202)
+        // Staged, the removal would wait in the operator's queue for nothing.
+        expect(res.data.product_change.actions).toEqual([])
+
+        const own = await publish(attacker, { title: "Attacker published" })
+        const queued = await batch(own, { remove: [notes] })
+        expect(queued.status).toBe(202)
+        expect(queued.data.product_change.actions).toEqual([])
       })
 
       it("creates no product holding another product's value row or scoped attribute", async () => {
@@ -445,22 +542,58 @@ medusaIntegrationTestRunner({
         expect(scopedTaken.status).toBe(404)
       })
 
-      it("refuses, when the operator confirms it, a request queued on a published product", async () => {
+      it("refuses a request on a published product when the store sends it, and one queued before this fix when the operator confirms it", async () => {
         const material = await globalAttribute("Material", AttributeType.TEXT)
+        const color = await globalAttribute(
+          "Color",
+          AttributeType.SINGLE_SELECT,
+          ["Red"],
+        )
         const pv = await publishVictim(material)
         const size = await scoped(pv.id, "Size")
-        const own = await publish(attacker, { title: "Attacker published" })
+        const own = await publish(attacker, {
+          title: "Attacker published",
+          attributes: [{ id: color, value_ids: [await valueId(color, "Red")] }],
+        })
 
-        const staged = await batch(own, {
+        // Queued, it would hold up every other edit waiting in the request.
+        const sent = await batch(own, {
+          remove: [color],
           add: [{ id: material, value_ids: [pv.row.id] }],
           update: [{ id: size, title: "Hijacked" }],
         })
-        expect(staged.status).toBe(202)
-        expect(staged.data.product_change.status).toBe("pending")
+        expect(sent.status).toBe(400)
+        expect(await pendingChanges(own)).toEqual([])
+
+        const { result: queued } = await stageProductChangeWorkflow(
+          container,
+        ).run({
+          input: {
+            product_id: own,
+            actions: [
+              {
+                product_id: own,
+                action: ProductChangeActionType.ATTRIBUTE_REMOVE,
+                details: { attribute_id: color },
+              },
+              {
+                product_id: own,
+                action: ProductChangeActionType.ATTRIBUTE_ADD,
+                details: { attribute: { id: material, value_ids: [pv.row.id] } },
+              },
+              {
+                product_id: own,
+                action: ProductChangeActionType.ATTRIBUTE_UPDATE,
+                details: { update: { id: size, title: "Hijacked" } },
+              },
+            ],
+          },
+        })
+        expect(queued.status).toBe("pending")
 
         const confirmed = await api
           .post(
-            `/admin/product-changes/${staged.data.product_change.id}/confirm`,
+            `/admin/product-changes/${queued.id}/confirm`,
             {},
             adminHeaders,
           )
@@ -468,7 +601,123 @@ medusaIntegrationTestRunner({
 
         expect((await attribute(size))!.name).toBe("Size")
         expect(await productsLinking(pv.row.id)).toEqual([pv.id])
+        expect(await linkedNames(own, color)).toEqual(["Red"])
         expect(confirmed.status).toBeGreaterThanOrEqual(400)
+      })
+
+      it("writes nothing of a batch it refuses, through the store's route or the operator's", async () => {
+        const material = await globalAttribute("Material", AttributeType.TEXT)
+        const color = await globalAttribute(
+          "Color",
+          AttributeType.SINGLE_SELECT,
+          ["Red", "Green"],
+        )
+        const grade = await globalAttribute(
+          "Grade",
+          AttributeType.SINGLE_SELECT,
+          ["A"],
+        )
+        const red = await valueId(color, "Red")
+        const green = await valueId(color, "Green")
+        const gradeA = await valueId(grade, "A")
+        const pv = await publishVictim(material)
+        const foreignFinish = await scoped(pv.id, "Finish")
+
+        const tray = async (title: string) => {
+          const id = await draft(title, {
+            attributes: [
+              { id: color, value_ids: [red] },
+              { title: "Finish", type: "text", value: "Gloss" },
+            ],
+          })
+          return { id, finish: await scoped(id, "Finish") }
+        }
+        const refusals = (
+          finish: string,
+        ): [string, Record<string, unknown>, number][] => [
+          [
+            "removal, then a value the attribute does not take",
+            { remove: [color], add: [{ id: material, value_ids: [red] }] },
+            400,
+          ],
+          [
+            "own scoped removal, then an update the check refuses",
+            { remove: [finish], update: [{ id: material, add: [red] }] },
+            400,
+          ],
+          [
+            "new attribute and a catalogue value, then another product's",
+            {
+              add: [
+                { title: "Planted", type: "text", value: "p" },
+                { id: grade, value_ids: [gradeA] },
+              ],
+              update: [{ id: foreignFinish, value: "x" }],
+            },
+            404,
+          ],
+          // The panel's swap to a value the operator deleted after it loaded.
+          [
+            "stale select swap",
+            { remove: [color], add: [{ id: color, value_ids: [green] }] },
+            400,
+          ],
+        ]
+        const viaStore = await tray("Store tray")
+        const viaOperator = await tray("Operator tray")
+        await api.delete(
+          `/admin/product-attributes/${color}/values/${green}`,
+          adminHeaders,
+        )
+
+        const statuses: [string, number][] = []
+        for (const [label, body] of refusals(viaStore.finish)) {
+          statuses.push([label, (await batch(viaStore.id, body)).status])
+        }
+        for (const [label, body] of refusals(viaOperator.finish)) {
+          const res = await api
+            .post(
+              `/admin/products/${viaOperator.id}/attributes/batch`,
+              body,
+              adminHeaders,
+            )
+            .catch((e) => e.response)
+          statuses.push([`operator: ${label}`, res.status])
+        }
+
+        const state = async (p: { id: string; finish: string }) => ({
+          color: await linkedNames(p.id, color),
+          finish: await linkedNames(p.id, p.finish),
+          grade: await linkedNames(p.id, grade),
+          scoped: await scopedNames(p.id),
+          dangling: await danglingLinks(p.id),
+        })
+        const untouched = {
+          color: ["Red"],
+          finish: ["Gloss"],
+          grade: [],
+          scoped: ["Finish"],
+          dangling: 0,
+        }
+        expect({
+          store: await state(viaStore),
+          operator: await state(viaOperator),
+          foreignFinish: await valueNames(foreignFinish),
+        }).toEqual({
+          store: untouched,
+          operator: untouched,
+          foreignFinish: ["Matte"],
+        })
+        expect(statuses).toEqual([
+          ...refusals(viaStore.finish).map(([label, , status]) => [
+            label,
+            status,
+          ]),
+          ...refusals(viaOperator.finish).map(([label, , status]) => [
+            `operator: ${label}`,
+            status,
+          ]),
+        ])
       })
 
       it("holds the operator's batch route to the same value rules", async () => {
@@ -571,10 +820,15 @@ medusaIntegrationTestRunner({
             },
           ],
         ]
-        for (const [label, body] of sent) {
-          const res = await batch(pa, body)
-          expect([label, res.status]).toEqual([label, 202])
-        }
+        // A request is collapsed save by save, keyed on the actions' created_at.
+        const stamps: [string, number][] = []
+        await steppingClock(async () => {
+          for (const [label, body] of sent) {
+            const res = await batch(pa, body)
+            expect([label, res.status]).toEqual([label, 202])
+            stamps.push([label, stampsOf(res)])
+          }
+        })
 
         const pack = await scoped(pa, "Pack")
         const coating = await scoped(pa, "Coating")
@@ -623,6 +877,53 @@ medusaIntegrationTestRunner({
         expect((await attribute(pack))!.name).toBe("Pack size")
         expect(await valueNames(pack)).toEqual(["10", "30"])
         expect(await attribute(lid)).toBeUndefined()
+        expect(stamps).toEqual(sent.map(([label]) => [label, 1]))
+      })
+
+      it("keeps a store's single-select change that joins the open request on its published product", async () => {
+        const grade = await globalAttribute(
+          "Grade",
+          AttributeType.SINGLE_SELECT,
+          ["A", "B"],
+        )
+        const material = await globalAttribute("Material", AttributeType.TEXT)
+        const gradeB = await valueId(grade, "B")
+        const own = await publish(attacker, {
+          title: "Own published",
+          attributes: [
+            { id: grade, value_ids: [await valueId(grade, "A")] },
+            { id: material, value: "Paper" },
+          ],
+        })
+
+        const first = await batch(own, {
+          update: [{ id: material, value: "Card" }],
+        })
+        // edit-attribute-form.tsx
+        const swap = await steppingClock(() =>
+          batch(own, {
+            remove: [grade],
+            add: [{ id: grade, value_ids: [gradeB] }],
+          }),
+        )
+        const earlier = new Set(
+          (first.data.product_change.actions as Action[]).map((a) => a.id),
+        )
+        const swapped = (swap.data.product_change.actions as Action[]).filter(
+          (a) => !earlier.has(a.id),
+        )
+        expect(swap.data.product_change.id).toBe(first.data.product_change.id)
+        expect(swapped).toHaveLength(2)
+        expect(new Set(swapped.map((a) => a.created_at)).size).toBe(1)
+
+        const confirmed = await api.post(
+          `/admin/product-changes/${swap.data.product_change.id}/confirm`,
+          {},
+          adminHeaders,
+        )
+        expect(confirmed.status).toBe(200)
+        expect(await linkedNames(own, grade)).toEqual(["B"])
+        expect(await linkedNames(own, material)).toEqual(["Card"])
       })
 
       it("still removes the store's own scoped attribute that holds no value", async () => {
@@ -641,6 +942,74 @@ medusaIntegrationTestRunner({
 
         expect(res.status).toBe(202)
         expect(await attribute(notes)).toBeUndefined()
+      })
+
+      it("still reads and saves a product one of whose linked values the operator deleted", async () => {
+        const grade = await globalAttribute(
+          "Grade",
+          AttributeType.SINGLE_SELECT,
+          ["A", "B"],
+        )
+        const material = await globalAttribute("Material", AttributeType.TEXT)
+        const coating = await globalAttribute("Coating", AttributeType.TEXT)
+        const gradeA = await valueId(grade, "A")
+        const attributes = [
+          { id: grade, value_ids: [gradeA] },
+          { id: material, value: "Pine" },
+        ]
+        const pa = await draft("Own tray", {
+          attributes: [...attributes, { id: coating, value: "Wax" }],
+        })
+        const own = await publish(attacker, {
+          title: "Own published",
+          attributes,
+        })
+        const store = await storeHeaders([own])
+
+        // The value goes and the products' links to it stay.
+        const deleted = await api.delete(
+          `/admin/product-attributes/${grade}/values/${gradeA}`,
+          adminHeaders,
+        )
+        expect(deleted.status).toBe(200)
+        expect(await danglingLinks(pa)).toBe(1)
+
+        const reads: [string, string, Headers][] = [
+          ["vendor product", `/vendor/products/${pa}`, attacker],
+          ["vendor list", `/vendor/products`, attacker],
+          ["admin product", `/admin/products/${pa}`, adminHeaders],
+          ["admin list", `/admin/products`, adminHeaders],
+          ["store product", `/store/products/${own}`, store],
+          ["store list", `/store/products`, store],
+        ]
+        const read: [string, number][] = []
+        for (const [label, path, headers] of reads) {
+          const res = await api.get(path, headers).catch((e) => e.response)
+          read.push([label, res.status])
+        }
+        expect(read).toEqual(reads.map(([label]) => [label, 200]))
+        // The storefront reads the raw links as well as `attributes`.
+        const {
+          data: { product },
+        } = await api.get(`/store/products/${own}`, store)
+        expect(
+          (product.product_attribute_values as Value[]).map((v) => v?.name),
+        ).toEqual(["Pine"])
+
+        const note = { add: [{ title: "Note", type: "text", value: "n" }] }
+        const saves: [string, string, Record<string, unknown>][] = [
+          ["draft add", pa, note],
+          ["draft update", pa, { update: [{ id: material, value: "Oak" }] }],
+          ["draft remove", pa, { remove: [coating] }],
+          ["published add", own, note],
+        ]
+        const saved: [string, number][] = []
+        for (const [label, id, body] of saves) {
+          saved.push([label, (await batch(id, body)).status])
+        }
+        expect(saved).toEqual(saves.map(([label]) => [label, 202]))
+        expect(await linkedNames(pa, material)).toEqual(["Oak"])
+        expect(await linkedNames(pa, coating)).toEqual([])
       })
     })
   },

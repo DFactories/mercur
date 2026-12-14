@@ -214,11 +214,12 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
           ]),
         )
         const linkedByAttr = new Map<string, string[]>()
-        for (const v of (productQuery.data?.product_attribute_values ?? []) as {
-          id: string
-          attribute?: { id: string }
-        }[]) {
-          if (!v.attribute) {
+        // A link to a deleted value row reads back as undefined.
+        for (const v of (productQuery.data?.product_attribute_values ?? []) as (
+          | { id: string; attribute?: { id: string } }
+          | undefined
+        )[]) {
+          if (!v?.attribute) {
             continue
           }
           const list = linkedByAttr.get(v.attribute.id) ?? []

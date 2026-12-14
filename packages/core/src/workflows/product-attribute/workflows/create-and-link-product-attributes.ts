@@ -14,6 +14,7 @@ import { reconcileProductVariantAxesStep } from "../steps"
 import { addProductAttributesToProductWorkflow } from "./add-product-attributes-to-product"
 import { removeProductAttributesFromProductWorkflow } from "./remove-product-attributes-from-product"
 import { updateProductAttributesOnProductWorkflow } from "./update-product-attributes-on-product"
+import { validateProductAttributeBatchRefsWorkflow } from "./validate-product-attribute-batch-refs"
 
 export type CreateAndLinkProductAttributesWorkflowInput =
   ProductAttributeBatchInput & AdditionalData
@@ -45,6 +46,14 @@ export const createAndLinkProductAttributesToProductWorkflow: ReturnWorkflow<
   createAndLinkProductAttributesToProductWorkflowId,
   function (input: CreateAndLinkProductAttributesWorkflowInput) {
     const validate = createHook("validate", { input })
+
+    validateProductAttributeBatchRefsWorkflow.runAsStep({
+      input: {
+        product_id: input.product_id,
+        add: input.add,
+        update: input.update,
+      },
+    })
 
     const removeInput = transform({ input }, ({ input }) => {
       const addIds = new Set(
