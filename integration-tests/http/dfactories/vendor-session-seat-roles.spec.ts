@@ -363,6 +363,90 @@ medusaIntegrationTestRunner({
         expect(support.status).toBe(200)
         expect(leaked(support, IBAN.B)).toEqual([])
       })
+
+      it("sorts no store list or team list by bank details, so no pivot spells out another store's account", async () => {
+        // A's owner holds no role on B but may write A's own account. Review r1
+        // rebuilt B's IBAN by writing guesses as A's and reading which store
+        // the list put first.
+        const owner = bearer(a.ownerId, a.sellerId)
+        const session = await signIn(tokenFor(a.ownerId))
+        await select(session, a.sellerId)
+
+        const label: Record<string, string> = {
+          [a.sellerId]: "A",
+          [b.sellerId]: "B",
+          [a.ownerId]: "a",
+          [b.ownerId]: "b",
+          [c.ownerId]: "c",
+        }
+        const lists = [
+          ...["/vendor/sellers", "/VENDOR/SELLERS", "/vendor/sellers/"].map((path) => ({
+            path,
+            query: "fields=id,seller_id&order=%sseller.payment_details.iban",
+            rows: /^(AB|BA)$/,
+          })),
+          ...[
+            `/vendor/sellers/${a.sellerId}/members`,
+            `/VENDOR/SELLERS/${a.sellerId}/MEMBERS`,
+            `/vendor/sellers/${a.sellerId}/members/`,
+          ].map((path) => ({
+            path,
+            query: "fields=id,member_id&order=%smember.sellers.payment_details.iban",
+            rows: /^(?=.*a)(?=.*b)(?=.*c)[abc]{3}$/,
+          })),
+        ]
+
+        // Each list as its reader sees it: the rows in order, or the status.
+        const seen = new Map<string, Set<string>>()
+        for (const pivot of [IBAN.B.slice(0, -1) + "1", IBAN.B.slice(0, -1) + "3"]) {
+          const write = await call(
+            "post",
+            `/vendor/sellers/${a.sellerId}/payment-details`,
+            owner,
+            { holder_name: "Store A", iban: pivot }
+          )
+          expect(write.status).toBe(200)
+
+          for (const [how, headers] of [
+            ["bearer", owner],
+            ["session", session],
+          ] as const) {
+            for (const { path, query } of lists) {
+              for (const direction of ["", "-"]) {
+                const res = await call(
+                  "get",
+                  `${path}?${query.replace("%s", direction)}`,
+                  headers
+                )
+                const rows = (res.data.seller_members ?? []) as {
+                  seller_id?: string
+                  member_id?: string
+                }[]
+                const answer =
+                  res.status === 200
+                    ? rows.map((row) => label[row.seller_id ?? row.member_id ?? ""]).join("")
+                    : String(res.status)
+                const key = `${how} ${path}`
+                seen.set(key, (seen.get(key) ?? new Set()).add(answer))
+              }
+            }
+          }
+        }
+
+        // Whichever the pivot and the direction, a list reads the same: a sort
+        // that told B's account from A's would differ. A refusal (400) or the
+        // list unsorted both pass; a sign-in or store error does not.
+        expect(
+          [...seen].map(([key, answers]) => [key, [...answers]])
+        ).toEqual(
+          ["bearer", "session"].flatMap((how) =>
+            lists.map(({ path, rows }) => [
+              `${how} ${path}`,
+              [expect.stringMatching(new RegExp(`^400$|${rows.source}`))],
+            ])
+          )
+        )
+      })
     })
   },
 })

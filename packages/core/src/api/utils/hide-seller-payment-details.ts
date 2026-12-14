@@ -73,6 +73,41 @@ const isOwnStorePaymentDetailField = (field: string): boolean => {
   )
 }
 
+/**
+ * The paths a sort walks, from the shape Medusa's validator parses it into:
+ * `order=-seller.payment_details.iban` arrives as
+ * `{ seller: { payment_details: { iban: "DESC" } } }`.
+ */
+const orderPaths = (order: unknown): string[] =>
+  order && typeof order === "object"
+    ? Object.entries(order).flatMap(([key, inner]) => {
+        const below = orderPaths(inner)
+        return below.length ? below.map((path) => `${key}.${path}`) : [key]
+      })
+    : []
+
+/**
+ * Keep the fields `keep` passes, and the sort only if every path it walks
+ * passes too. A sort reads a field as surely as selecting it: with their own
+ * store's IBAN as the pivot, a member rebuilt another store's from which row
+ * the store list put first, one guess per request (R2-36, review r1). Medusa
+ * sorts by one path, so a refused sort goes whole and the list falls back to
+ * its default order.
+ */
+const keepOnly = (
+  req: AuthenticatedMedusaRequest,
+  keep: (path: string) => boolean
+) => {
+  const { queryConfig } = req
+  if (queryConfig.fields) {
+    queryConfig.fields = queryConfig.fields.filter(keep)
+  }
+  if (!orderPaths(queryConfig.pagination?.order).every(keep)) {
+    delete queryConfig.pagination.order
+    delete req.listConfig?.order
+  }
+}
+
 export const rbacEnabled = (req: AuthenticatedMedusaRequest): boolean => {
   try {
     const router = req.scope.resolve<{
@@ -89,16 +124,16 @@ export const hideSellerPaymentDetails = async (
   _res: MedusaResponse,
   next: MedusaNextFunction
 ) => {
-  let fields = req.queryConfig?.fields
-  if (!fields?.length) {
+  if (!req.queryConfig) {
     return next()
   }
 
   // A seat's role answers for its own store only, so no role reads another
   // store's bank details here, whether RBAC is on or not.
   if (req.seller_context) {
-    fields = req.queryConfig.fields = fields.filter(
-      (field) => !isPaymentDetailField(field) || isOwnStorePaymentDetailField(field)
+    keepOnly(
+      req,
+      (path) => !isPaymentDetailField(path) || isOwnStorePaymentDetailField(path)
     )
   }
 
@@ -127,7 +162,7 @@ export const hideSellerPaymentDetails = async (
     }
   }
 
-  req.queryConfig.fields = fields.filter((field) => !isPaymentDetailField(field))
+  keepOnly(req, (path) => !isPaymentDetailField(path))
 
   return next()
 }
@@ -142,15 +177,22 @@ export const dropPaymentDetails = (
   _res: MedusaResponse,
   next: MedusaNextFunction
 ) => {
-  const fields = req.queryConfig?.fields
-  if (fields?.length) {
-    req.queryConfig.fields = fields.filter((field) => !isPaymentDetailField(field))
+  if (req.queryConfig) {
+    keepOnly(req, (path) => !isPaymentDetailField(path))
   }
 
   return next()
 }
 
-/** Append the guard to every entry, so a route added later is covered too. */
+/**
+ * Append the guard to every entry, so a route added later is covered too.
+ *
+ * `isOwnStorePaymentDetailField` goes by position, so a wrapped route must
+ * answer from the selected store, one of its seats or one of its invites
+ * (`ensureSellerIdParamMiddleware`, or a handler filtered to the selected
+ * store). One that spans stores runs `dropPaymentDetails` first, as the store
+ * list does; hide-seller-payment-details.spec.ts pins the vendor routes.
+ */
 export const withHiddenPaymentDetails = (
   routes: MiddlewareRoute[]
 ): MiddlewareRoute[] =>
