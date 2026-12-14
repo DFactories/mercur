@@ -737,8 +737,8 @@
         "label": "Stores"
       },
       "globally_available": {
-        "label": "Operator's product",
-        "hint": "When unchecked, the product is made for the selected stores: they see it before it is published, and a store chosen alone edits it. Once published, every store can offer on it either way."
+        "label": "Not assigned to a store",
+        "hint": "When unchecked, the product is assigned to the selected stores: they see it before it is published and file changes to it. Once published, every store can offer on it either way."
       },
       "categories": {
         "label": "Categories"
