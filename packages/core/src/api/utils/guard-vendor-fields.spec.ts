@@ -421,6 +421,31 @@ describe("guardVendorFields", () => {
     res.json({ order: { id: "order_1", payment_status: "authorized" } })
     expect(json).toHaveBeenCalledWith({ order: { id: "order_1", payment_status: "authorized" } })
   })
+
+  // Medusa 2.18's normalizeQuery assigns `?__proto__.fields=` to
+  // `acc["__proto__"]`, and the route's validator reads `fields` through it.
+  it.each([
+    [{ "__proto__.fields": "id,sellers.payment_details.*" }],
+    [{ "__proto__.order": "sellers.payment_details.iban" }],
+    [{ fields: "id", "__proto__.fields": "id,sellers.id" }],
+    [{ "constructor.fields": "id" }],
+    [{ "fields.__proto__": "id" }],
+    [{ "prototype[fields]": "id" }],
+    [{ created_at: { constructor: { prototype: "x" } } }],
+  ])("refuses the query key in %o with a 400", (query) => {
+    expect(run(query).next.mock.calls[0][0]).toMatchObject({ type: "invalid_data" })
+  })
+
+  it("lets ordinary query keys and values through", () => {
+    const { next } = run({
+      fields: "id,title",
+      order: "-created_at",
+      q: "constructor prototype",
+      created_at: { $gt: "2026-01-01" },
+      limit: "20",
+    })
+    expect(next).toHaveBeenCalledWith()
+  })
 })
 
 describe("guardPrototypePaths", () => {
@@ -435,12 +460,21 @@ describe("guardPrototypePaths", () => {
     [{ fields: "+constructor.prototype.polluted" }],
     [{ fields: ["id", "*__proto__"] }],
     [{ order: "-__proto__.polluted" }],
+    [{ "__proto__.fields": "id,__proto__.polluted" }],
+    [{ "__proto__.fields": "__proto__.allowUnauthenticated.id" }],
+    [{ "__proto__.order": "__proto__.polluted" }],
+    [{ "constructor.prototype": "x" }],
   ])("refuses %o with a 400", (query) => {
     expect(run(query).mock.calls[0][0]).toMatchObject({ type: "invalid_data" })
   })
 
   it("lets every other field and sort key through", () => {
     const next = run({ fields: "id,*items.variant.prices,+metadata", order: "-created_at" })
+    expect(next).toHaveBeenCalledWith()
+  })
+
+  it("lets ordinary query keys and values through", () => {
+    const next = run({ q: "prototype", created_at: { $gt: "2026-01-01" }, "sales_channel_id[]": "sc_1" })
     expect(next).toHaveBeenCalledWith()
   })
 })

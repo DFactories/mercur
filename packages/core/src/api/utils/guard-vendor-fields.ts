@@ -222,6 +222,28 @@ export const vendorFieldRefusal = (
   return paths.find((path) => isRefused(segmentsOf(path), at, method.toUpperCase()))
 }
 
+/**
+ * The query key, at any depth, with a `__proto__`, `constructor` or
+ * `prototype` segment. Medusa 2.18's normalizeQuery assigns
+ * `?__proto__.fields=` to `acc["__proto__"]`, and the route's validator then
+ * reads `fields` and `order` through that prototype, past every check of
+ * `req.query.fields` (medusajs/medusa#17712).
+ */
+const unsafeQueryKey = (query: unknown): string | undefined =>
+  query && typeof query === "object"
+    ? Object.entries(query).find(
+        ([key, value]) =>
+          key.split(/[.[\]]/).some((segment) => PROTOTYPE.has(segment)) ||
+          unsafeQueryKey(value) !== undefined
+      )?.[0]
+    : undefined
+
+const unsafeQueryKeyError = (key: string) =>
+  new MedusaError(
+    MedusaError.Types.INVALID_DATA,
+    `Invalid query parameter key: ${key}`
+  )
+
 const requestedPaths = (value: unknown): string[] | undefined => {
   if (value === undefined) {
     return []
@@ -241,6 +263,11 @@ export const guardPrototypePaths = (
   res: MedusaResponse,
   next: MedusaNextFunction
 ) => {
+  const key = unsafeQueryKey(req.query)
+  if (key !== undefined) {
+    return next(unsafeQueryKeyError(key))
+  }
+
   const refused = [
     ...(requestedPaths(req.query.fields) ?? []),
     ...(requestedPaths(req.query.order) ?? []),
@@ -303,6 +330,11 @@ export const guardVendorFields = (
   res: MedusaResponse,
   next: MedusaNextFunction
 ) => {
+  const key = unsafeQueryKey(req.query)
+  if (key !== undefined) {
+    return next(unsafeQueryKeyError(key))
+  }
+
   const fields = requestedPaths(req.query.fields)
   const order = requestedPaths(req.query.order)
 

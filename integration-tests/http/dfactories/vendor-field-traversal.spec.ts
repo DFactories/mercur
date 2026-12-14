@@ -1504,6 +1504,59 @@ medusaIntegrationTestRunner({
                 })
             })
 
+            // Medusa 2.18's normalizeQuery turns the key `__proto__.fields` into the
+            // prototype of the query the route reads `fields` and `order` from, so a
+            // guard of `req.query.fields` never sees the list (medusajs/medusa#17712).
+            describe("a field list or sort key spelled as a query key", () => {
+                const secrets = () => [
+                    B_IBAN,
+                    inviteToken,
+                    sellerB.sellerId,
+                    bSharedLineId,
+                    B_REFUND_NOTE,
+                    bOnlyPaymentId,
+                    bOnlyCollectionId,
+                    "Ship_TraversalB",
+                    "Warehouse_TraversalB",
+                    bFulfillmentId,
+                    B_DRAFT_TITLE,
+                    bDraftId,
+                    orderB,
+                    cartId,
+                ]
+
+                it.each([
+                    ["a shared product's stores", "GET", () => `/vendor/products/${productId}?__proto__.fields=id,sellers.id,sellers.payment_details.*,sellers.member_invites.token`],
+                    ["the store's own record", "GET", () => `/vendor/sellers/me?__proto__.fields=id,products.id,products.sellers.payment_details.*,products.sellers.member_invites.token`],
+                    ["a shared variant's sales", "GET", () => `/vendor/products/${productId}?__proto__.fields=id,variants.order_items.id,variants.order_items.offer.prices.amount,variants.order_items.offer.seller_id`],
+                    ["the variant list's sales", "GET", () => `/vendor/product-variants?__proto__.fields=id,order_items.id,order_items.unit_price`],
+                    ["the refund reasons' refunds", "GET", () => `/vendor/refund-reasons?__proto__.fields=id,refunds.id,refunds.note,refunds.payment.id,refunds.payment.payment_collection_id`],
+                    ["the shipping option types' deliveries", "GET", () => `/vendor/shipping-option-types?__proto__.fields=id,shipping_options.id,shipping_options.name,shipping_options.fulfillments.id,shipping_options.fulfillments.delivery_address.*`],
+                    ["the sales channels' warehouses", "GET", () => `/vendor/sales-channels?__proto__.fields=id,stock_locations.id,stock_locations.name,stock_locations.fulfillment_sets.service_zones.shipping_options.fulfillments.delivery_address.*`],
+                    ["a tag's products", "GET", () => `/vendor/product-tags/${tagId}?__proto__.fields=id,products.id,products.title,products.status`],
+                    ["the payment providers' collections", "GET", () => `/vendor/payments/payment-providers?__proto__.fields=id,payment_collections.id`],
+                    ["the buyer of the store's own order", "GET", () => `/vendor/orders/${orderA}?__proto__.fields=id,customer.orders.id,items.variant.order_items.id`],
+                    ["a shared buyer", "GET", () => `/vendor/customers/${customerId}?__proto__.fields=id,sellers.id,sellers.payment_details.*,orders.id`],
+                    ["an offer's cart lines", "GET", () => `/vendor/offers/${sellerA.offer.id}?__proto__.fields=id,line_items.id,line_items.cart_id,line_item_link.line_item.cart_id`],
+                    ["an order's cart", "GET", () => `/vendor/orders/${orderA}?__proto__.fields=id,cart.id,order_group.cart_id`],
+                    ["a shared variant's prices", "GET", () => `/vendor/products/${productId}?__proto__.fields=id,variants.prices.amount`],
+                    ["the answer to a change of a category's products", "POST", () => `/vendor/product-categories/${sharedCategoryId}/products?__proto__.fields=id,products.id,products.title,products.status`],
+                    ["a sort key", "GET", () => `/vendor/customers?__proto__.order=sellers.payment_details.iban`],
+                    ["an encoded key", "GET", () => `/vendor/products/${productId}?%5F%5Fproto%5F%5F.fields=id,sellers.payment_details.*`],
+                    ["an encoded dot", "GET", () => `/vendor/products/${productId}?__proto__%2Efields=id,sellers.payment_details.*`],
+                    ["a key beside the store's own fields", "GET", () => `/vendor/products/${productId}?fields=id&__proto__.fields=id,sellers.payment_details.*`],
+                ])("is refused through %s", async (_name, method, url) => {
+                    const res =
+                        method === "POST"
+                            ? await post(url(), { add: [], remove: [] }, sellerA.headers)
+                            : await get(url(), sellerA.headers)
+
+                    expect(secrets().filter((secret) => text(res).includes(secret))).toEqual([])
+                    expect(amountsIn(res.data)).not.toContain(B_PRICE_ON_SHARED_VARIANT)
+                    expect(res.status).toEqual(400)
+                })
+            })
+
             describe("a field path through Object.prototype", () => {
                 // Medusa 2.18 builds a query from a path's segments with
                 // `acc[segment] ??= {}`, so `__proto__.x` lands on Object.prototype
@@ -1513,6 +1566,13 @@ medusaIntegrationTestRunner({
                     ["a vendor read, through the constructor", "/vendor/products?fields=id,constructor.prototype.polluted"],
                     ["a store read", "/store/products?fields=id,__proto__.polluted"],
                     ["an admin read", "/admin/products?fields=id,__proto__.polluted"],
+                    // the same field list spelled as the query key `__proto__.fields`
+                    ["a vendor read spelled as a query key", "/vendor/products?__proto__.fields=id,__proto__.polluted"],
+                    ["a store read spelled as a query key", "/store/products?__proto__.fields=id,__proto__.polluted"],
+                    ["a store read spelled as an encoded query key", "/store/products?%5F%5Fproto%5F%5F.fields=id,__proto__.polluted"],
+                    ["a store read through the constructor, spelled as a query key", "/store/products?__proto__.fields=id,constructor.prototype.polluted"],
+                    ["a store sort key spelled as a query key", "/store/products?__proto__.order=__proto__.polluted"],
+                    ["an admin read spelled as a query key", "/admin/products?__proto__.fields=id,__proto__.polluted"],
                 ])("is refused on %s, and the server keeps answering", async (_, url) => {
                     const headers = url.startsWith("/vendor")
                         ? sellerA.headers
@@ -1537,6 +1597,37 @@ medusaIntegrationTestRunner({
                     expect(polluted).toEqual([])
                     expect(res.status).toEqual(400)
                     expect(next.status).toEqual(200)
+                })
+
+                // The host's MQH vector: 2.18's authenticate() reads `allowUnauthenticated`
+                // from a plain object, so the flag on Object.prototype lets anyone in.
+                it.each([
+                    ["its field list", (cart: string) => `/store/carts/${cart}?fields=__proto__.allowUnauthenticated.id`],
+                    ["its field list spelled as a query key", (cart: string) => `/store/carts/${cart}?__proto__.fields=__proto__.allowUnauthenticated.id`],
+                ])("a cart read through %s is refused, and requests without credentials are still refused", async (_, url) => {
+                    const headers = generateStoreHeaders({
+                        publishableKey: await generatePublishableKey(appContainer),
+                    })
+                    const before = new Set(Object.getOwnPropertyNames(Object.prototype))
+                    const added = () =>
+                        Object.getOwnPropertyNames(Object.prototype).filter((key) => !before.has(key))
+                    const proto = Object.prototype as unknown as Record<string, unknown>
+
+                    const { res, polluted, anonymous } = await (async () => {
+                        const res = await get(url(cartId), headers)
+                        const polluted = added()
+                        const anonymous = [
+                            (await get(`/admin/users`, {})).status,
+                            (await get(`/vendor/products?fields=id&limit=1`, {})).status,
+                        ]
+                        return { res, polluted, anonymous }
+                    })().finally(() => added().forEach((key) => delete proto[key]))
+
+                    expect({ polluted, status: res.status, anonymous }).toEqual({
+                        polluted: [],
+                        status: 400,
+                        anonymous: [401, 401],
+                    })
                 })
             })
         })
