@@ -22,6 +22,67 @@ export const refetchPayment = async (
   return payment
 }
 
+/**
+ * The payment collections whose payments validateSellerPayment lets the store
+ * read: each pays a cart whose every order is the store's.
+ */
+export const getSellerPaymentCollectionIds = async (
+  scope: MedusaContainer,
+  sellerId: string
+): Promise<string[]> => {
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+
+  // shortcut: reads every order id of the store; page through order_seller
+  // once a store holds tens of thousands of orders.
+  const { data: ownOrders } = await query.graph({
+    entity: "order_seller",
+    filters: { seller_id: sellerId },
+    fields: ["order_id"],
+  })
+  const ownOrderIds = new Set(
+    (ownOrders as { order_id: string }[]).map((link) => link.order_id)
+  )
+  if (!ownOrderIds.size) {
+    return []
+  }
+
+  const { data: ownCarts } = await query.graph({
+    entity: "order_cart",
+    filters: { order_id: [...ownOrderIds] },
+    fields: ["cart_id"],
+  })
+  const cartIds = [
+    ...new Set((ownCarts as { cart_id: string }[]).map((link) => link.cart_id)),
+  ]
+  if (!cartIds.length) {
+    return []
+  }
+
+  const { data: cartOrders } = await query.graph({
+    entity: "order_cart",
+    filters: { cart_id: cartIds },
+    fields: ["cart_id", "order_id"],
+  })
+  const shared = new Set(
+    (cartOrders as { cart_id: string; order_id: string }[])
+      .filter((link) => !ownOrderIds.has(link.order_id))
+      .map((link) => link.cart_id)
+  )
+  const ownCartIds = cartIds.filter((id) => !shared.has(id))
+  if (!ownCartIds.length) {
+    return []
+  }
+
+  const { data: collections } = await query.graph({
+    entity: "cart_payment_collection",
+    filters: { cart_id: ownCartIds },
+    fields: ["payment_collection_id"],
+  })
+  return (collections as { payment_collection_id: string }[]).map(
+    (link) => link.payment_collection_id
+  )
+}
+
 export const validateSellerPayment = async (
   scope: MedusaContainer,
   sellerId: string,

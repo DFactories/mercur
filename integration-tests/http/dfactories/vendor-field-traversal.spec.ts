@@ -113,6 +113,7 @@ const ROOTS: [route: string, entity: string, reach: Reach][] = [
     ["/vendor/orders", "Order", "own"],
     ["/vendor/orders/x", "Order", "own"],
     ["/vendor/orders/x/changes", "OrderChange", "own"],
+    ["/vendor/payments", "Payment", "own"],
     ["/vendor/payments/x", "Payment", "own"],
     ["/vendor/payments/payment-providers", "PaymentProvider", "shared"],
     ["/vendor/payout-accounts/x", "PayoutAccount", "own"],
@@ -982,15 +983,31 @@ medusaIntegrationTestRunner({
                     expect(leaks(page)).toEqual([])
                 })
 
-                it("a store's payment list errors before it lists any payment", async () => {
-                    const res = await get(`/vendor/payments`, sellerA.headers)
+                // GET /vendor/payments/:id's rule: a payment is the store's when every
+                // order of the cart it pays is the store's.
+                it("a store's payment list holds only the payments of carts whose every order is the store's", async () => {
+                    const paymentIds = (res: { data: { payments: { id: string }[] } }) =>
+                        res.data.payments.map((payment) => payment.id)
 
-                    // Its link filter names a `seller_payment` link neither this repo nor
-                    // the host defines. Once the list answers, it must keep the every-order
-                    // rule of GET /vendor/payments/:id, and this test must say so instead.
-                    expect(res.status).toEqual(500)
+                    const res = await get(`/vendor/payments?limit=100`, sellerA.headers)
                     expect(text(res)).not.toContain(sharedPaymentId)
                     expect(text(res)).not.toContain(bOnlyPaymentId)
+                    expect(res.status).toEqual(200)
+                    expect(paymentIds(res)).toContain(soloPaymentId)
+                    expect(res.data.count).toEqual(res.data.payments.length)
+
+                    const asked = await get(`/vendor/payments?id=${bOnlyPaymentId}`, sellerA.headers)
+                    expect(asked.status).toEqual(200)
+                    expect({ payments: asked.data.payments, count: asked.data.count }).toEqual({
+                        payments: [],
+                        count: 0,
+                    })
+
+                    const other = await get(`/vendor/payments?limit=100`, sellerB.headers)
+                    expect(other.status).toEqual(200)
+                    expect(paymentIds(other)).toContain(bOnlyPaymentId)
+                    expect(paymentIds(other)).not.toContain(sharedPaymentId)
+                    expect(paymentIds(other)).not.toContain(soloPaymentId)
                 })
             })
 
