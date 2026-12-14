@@ -364,6 +364,48 @@ medusaIntegrationTestRunner({
         expect(leaked(support, IBAN.B)).toEqual([])
       })
 
+      it("still carries each seat's own role through a route policy on a panel session", async () => {
+        // The panels sign in by cookie only; a role lost there would refuse
+        // every policy route in them.
+        const detail = (sellerId: string) =>
+          `/vendor/sellers/${sellerId}?fields=${encodeURIComponent(SELLER_DETAIL_FIELDS)}`
+        const ibanIn = (res: Res) =>
+          (res.data.seller as { payment_details?: { iban?: string } } | undefined)
+            ?.payment_details?.iban
+
+        const owner = await signIn(tokenFor(a.ownerId))
+        await select(owner, a.sellerId)
+        const ownerRead = await call("get", detail(a.sellerId), owner)
+
+        // B's owner keeps A's books: Accounting may change A's bank account but
+        // holds no `seller:read`, and the refusal names that policy, where a
+        // request carrying no role is refused as plain "Forbidden". On their
+        // own store they hold every policy.
+        const accounting = await signIn(tokenFor(b.ownerId))
+        await select(accounting, a.sellerId)
+        const accountingWrite = await call(
+          "post",
+          `/vendor/sellers/${a.sellerId}/payment-details`,
+          accounting,
+          { holder_name: "Store A", iban: IBAN.A }
+        )
+        const accountingRead = await call("get", detail(a.sellerId), accounting)
+        await select(accounting, b.sellerId)
+        const ownStoreRead = await call("get", detail(b.sellerId), accounting)
+
+        expect([
+          [ownerRead.status, ibanIn(ownerRead)],
+          [accountingWrite.status],
+          [accountingRead.status, accountingRead.data.message],
+          [ownStoreRead.status, ibanIn(ownStoreRead)],
+        ]).toEqual([
+          [200, IBAN.A],
+          [200],
+          [403, "Insufficient permissions. Required policies: seller:read"],
+          [200, IBAN.B],
+        ])
+      })
+
       it("sorts no store list or team list by bank details, so no pivot spells out another store's account", async () => {
         // A's owner holds no role on B but may write A's own account. Review r1
         // rebuilt B's IBAN by writing guesses as A's and reading which store
