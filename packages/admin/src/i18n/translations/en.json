@@ -737,8 +737,8 @@
         "label": "Stores"
       },
       "globally_available": {
-        "label": "Globally available",
-        "hint": "When unchecked, only the selected stores will be able to offer this product"
+        "label": "Operator's product",
+        "hint": "When unchecked, the product is made for the selected stores: they see it before it is published, and a store chosen alone edits it. Once published, every store can offer on it either way."
       },
       "categories": {
         "label": "Categories"

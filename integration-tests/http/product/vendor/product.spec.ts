@@ -354,10 +354,11 @@ medusaIntegrationTestRunner({
         expect(idsB).not.toContain(proposedByA)
       })
 
-      it("hides a restricted published product from sellers it is not assigned to", async () => {
-        // Published, but restricted (product_seller) to seller A only.
-        const restrictedToA = await createProduct(
-          "Restricted To A",
+      it("lists a published product assigned to one seller to every seller", async () => {
+        // `product_seller` names the store an operator made it for; once
+        // published every store may offer on it (owner's rule, 2026-12-14).
+        const assignedToA = await createProduct(
+          "Assigned To A",
           "published",
           "other-actor",
           [sellerA.id]
@@ -365,11 +366,11 @@ medusaIntegrationTestRunner({
 
         const listAsA = await api.get("/vendor/products?limit=100", headersA)
         const idsA = listAsA.data.products.map((p: { id: string }) => p.id)
-        expect(idsA).toContain(restrictedToA)
+        expect(idsA).toContain(assignedToA)
 
         const listAsB = await api.get("/vendor/products?limit=100", headersB)
         const idsB = listAsB.data.products.map((p: { id: string }) => p.id)
-        expect(idsB).not.toContain(restrictedToA)
+        expect(idsB).toContain(assignedToA)
       })
     })
 

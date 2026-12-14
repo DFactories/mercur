@@ -18,7 +18,6 @@ import {
 import {
   CREATOR_VISIBLE_STATUSES,
   ensureSellerCanAccessProduct,
-  getProductIdsRestrictedFromSeller,
   getSellerUnpublishedProductIds,
 } from "./helpers"
 import {
@@ -44,12 +43,10 @@ const applySellerProductLinkFilter = async (
   _res: MedusaResponse,
   next: MedusaNextFunction
 ) => {
-  const sellerId = req.seller_context!.seller_id
-
-  const [ownProductIds, restrictedFromSellerIds] = await promiseAll([
-    getSellerUnpublishedProductIds(req.scope, sellerId),
-    getProductIdsRestrictedFromSeller(req.scope, sellerId),
-  ])
+  const ownProductIds = await getSellerUnpublishedProductIds(
+    req.scope,
+    req.seller_context!.seller_id
+  )
 
   req.filterableFields ??= {}
   const existingAnd = (req.filterableFields.$and as object[] | undefined) ?? []
@@ -58,16 +55,13 @@ const applySellerProductLinkFilter = async (
     {
       $or: [
         // Attribution (or an operator's assignment) only covers unpublished
-        // products; a published product is shared and the allowlist alone
-        // decides (upstream #1552).
+        // products; a published product is shared with every store
+        // (upstream #1552).
         {
           id: ownProductIds,
           status: { $in: CREATOR_VISIBLE_STATUSES },
         },
-        {
-          status: ProductStatus.PUBLISHED,
-          id: { $nin: restrictedFromSellerIds },
-        },
+        { status: ProductStatus.PUBLISHED },
       ],
     },
   ]
@@ -154,6 +148,22 @@ const ensureSellerCanAccess = async (
   return next()
 }
 
+/** See {@link ensureSellerCanAccessProduct}. */
+const ensureSellerCanChange = async (
+  req: AuthenticatedMedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  await ensureSellerCanAccessProduct(
+    req.scope,
+    req.seller_context!.seller_id,
+    req.params.id,
+    { toChange: true }
+  )
+
+  return next()
+}
+
 export const vendorProductsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["GET"],
@@ -197,7 +207,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/vendor/products/:id",
     middlewares: [
-      ensureSellerCanAccess,
+      ensureSellerCanChange,
       validateAndTransformBody(VendorUpdateProduct),
       validateAndTransformQuery(
         VendorGetProductParams,
@@ -208,14 +218,14 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["DELETE"],
     matcher: "/vendor/products/:id",
-    middlewares: [ensureSellerCanAccess],
+    middlewares: [ensureSellerCanChange],
   },
 
   {
     method: ["POST"],
     matcher: "/vendor/products/:id/cancel",
     middlewares: [
-      ensureSellerCanAccess,
+      ensureSellerCanChange,
       validateAndTransformBody(VendorCancelProductChange),
     ],
   },
@@ -223,7 +233,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/vendor/products/:id/submit",
     middlewares: [
-      ensureSellerCanAccess,
+      ensureSellerCanChange,
       validateAndTransformQuery(
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
@@ -246,7 +256,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/vendor/products/:id/variants",
     middlewares: [
-      ensureSellerCanAccess,
+      ensureSellerCanChange,
       validateAndTransformBody(VendorAddProductVariant),
       validateAndTransformQuery(
         VendorGetProductParams,
@@ -270,7 +280,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/vendor/products/:id/variants/:variant_id",
     middlewares: [
-      ensureSellerCanAccess,
+      ensureSellerCanChange,
       validateAndTransformBody(VendorUpdateProductVariant),
       validateAndTransformQuery(
         VendorGetProductParams,
@@ -281,14 +291,14 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["DELETE"],
     matcher: "/vendor/products/:id/variants/:variant_id",
-    middlewares: [ensureSellerCanAccess],
+    middlewares: [ensureSellerCanChange],
   },
 
   {
     method: ["POST"],
     matcher: "/vendor/products/:id/attributes/batch",
     middlewares: [
-      ensureSellerCanAccess,
+      ensureSellerCanChange,
       validateAndTransformBody(VendorBatchProductAttributes),
       validateAndTransformQuery(
         VendorGetProductParams,

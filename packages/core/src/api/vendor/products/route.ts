@@ -73,10 +73,9 @@ export const POST = async (
   const { additional_data, ...payload } = req.validatedBody
 
   // A created product is a shared master product. No `product_seller` row is
-  // written: that link is the operator's selling allowlist, and a row naming
-  // the creator would hide the product from every other seller. The creator
-  // is recorded by `created_by` in the change history, which is what keeps an
-  // unpublished submission visible to it alone.
+  // written: that link names the store an operator made a product for. The
+  // creator is recorded by `created_by` in the change history, which is what
+  // keeps an unpublished submission visible to it alone.
   const productInput = {
     ...payload,
     status: payload.status ?? ProductStatus.PROPOSED,

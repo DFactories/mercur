@@ -9,7 +9,6 @@ import { ProductStatus } from "@mercurjs/types"
 
 import {
   CREATOR_VISIBLE_STATUSES,
-  getProductIdsRestrictedFromSeller,
   getSellerUnpublishedProductIds,
 } from "../products/helpers"
 import { vendorProductVariantsQueryConfig } from "./query-config"
@@ -20,12 +19,10 @@ const applySellerProductVariantFilter = async (
   _res: MedusaResponse,
   next: MedusaNextFunction
 ) => {
-  const sellerId = req.seller_context!.seller_id
-
-  const [ownProductIds, restrictedFromSellerIds] = await Promise.all([
-    getSellerUnpublishedProductIds(req.scope, sellerId),
-    getProductIdsRestrictedFromSeller(req.scope, sellerId),
-  ])
+  const ownProductIds = await getSellerUnpublishedProductIds(
+    req.scope,
+    req.seller_context!.seller_id
+  )
 
   req.filterableFields ??= {}
   const existingAnd = (req.filterableFields.$and as object[] | undefined) ?? []
@@ -39,10 +36,7 @@ const applySellerProductVariantFilter = async (
           product_id: ownProductIds,
           product: { status: { $in: CREATOR_VISIBLE_STATUSES } },
         },
-        {
-          product: { status: ProductStatus.PUBLISHED },
-          product_id: { $nin: restrictedFromSellerIds },
-        },
+        { product: { status: ProductStatus.PUBLISHED } },
       ],
     },
   ]
