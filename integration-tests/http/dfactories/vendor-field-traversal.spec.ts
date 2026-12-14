@@ -1557,6 +1557,33 @@ medusaIntegrationTestRunner({
                 })
             })
 
+            // The handlers trim these from their answer, not from the SQL `ORDER BY`:
+            // as a sort key each would order the store's rows by the rows it hides.
+            describe("a sort key through what a handler trims from its answer", () => {
+                it.each([
+                    ["a buyer's customer groups", () => `/vendor/customers?fields=id,email&order=groups.name`],
+                    ["the members of a buyer's customer groups", () => `/vendor/customers?fields=id&order=groups.customers.email`],
+                    ["a category's products", () => `/vendor/product-categories?fields=id,name&order=products.title&limit=50`],
+                    ["a category's products, descending", () => `/vendor/product-categories?fields=id,name&order=-products.title&limit=50`],
+                    ["a collection's products", () => `/vendor/collections?fields=id,title&order=products.title`],
+                    ["an order line's variant prices", () => `/vendor/orders?fields=id&order=items.variant.prices.amount`],
+                ])("is refused through %s", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(res.status).toEqual(400)
+                })
+
+                it("the panels' own sort keys still sort", async () => {
+                    for (const url of [
+                        `/vendor/customers?order=-created_at`,
+                        `/vendor/customers?order=email`,
+                        `/vendor/orders?fields=id,display_id&order=-display_id`,
+                    ]) {
+                        expect((await get(url, sellerA.headers)).status).toEqual(200)
+                    }
+                })
+            })
+
             describe("a field path through Object.prototype", () => {
                 // Medusa 2.18 builds a query from a path's segments with
                 // `acc[segment] ??= {}`, so `__proto__.x` lands on Object.prototype

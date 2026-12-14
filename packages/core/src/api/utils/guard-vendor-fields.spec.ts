@@ -185,7 +185,7 @@ describe("the vendor panels' requests pass the field guard", () => {
   })
 
   it.each(PANEL_ORDERS)("GET %s order=%s", (route, order, source) => {
-    expect(vendorFieldRefusal(route, "GET", [order]), source).toBeUndefined()
+    expect(vendorFieldRefusal(route, "GET", [order], true), source).toBeUndefined()
   })
 })
 
@@ -381,6 +381,26 @@ describe("vendorFieldRefusal", () => {
       vendorFieldRefusal("/vendor/orders/order_1/cancel", "POST", ["items.variant.prices"])
     ).toEqual("items.variant.prices")
   })
+
+  // The handler trims these rows from the answer, not from the SQL `ORDER BY`:
+  // a sort through them orders the store's rows by the rows it hides.
+  it.each([
+    ["/vendor/customers", "groups.name"],
+    ["/vendor/customers", "groups.customers.email"],
+    ["/vendor/customers/cus_1", "-groups.name"],
+    ["/vendor/product-categories", "products.title"],
+    ["/vendor/product-categories", "-products.title"],
+    ["/vendor/collections", "products.title"],
+    ["/vendor/orders", "items.variant.prices.amount"],
+    ["/vendor/sellers/me", "payment_details.iban"],
+    ["/vendor/stores", "members.email"],
+    // dropPaymentProviderData trims these from the answer
+    ["/vendor/orders", "payment_collections.payments.data"],
+    ["/vendor/payments/pay_1", "payment_session.context"],
+  ])("GET %s allows the field but refuses the sort key %s", (route, path) => {
+    expect(vendorFieldRefusal(route, "GET", [path])).toBeUndefined()
+    expect(vendorFieldRefusal(route, "GET", [path], true)).toEqual(path)
+  })
 })
 
 describe("guardVendorFields", () => {
@@ -445,6 +465,16 @@ describe("guardVendorFields", () => {
       limit: "20",
     })
     expect(next).toHaveBeenCalledWith()
+  })
+
+  it("refuses a sort key through a category's products, which the handler trims", () => {
+    const sort = run({ order: "products.title" }, "/vendor/product-categories").next
+    expect(sort.mock.calls[0][0]).toMatchObject({
+      type: "invalid_data",
+      message: "Field products.title is not available on this route",
+    })
+
+    expect(run({ fields: "id,*products" }, "/vendor/product-categories").next).toHaveBeenCalledWith()
   })
 })
 

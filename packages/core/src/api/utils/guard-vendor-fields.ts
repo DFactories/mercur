@@ -115,6 +115,24 @@ const PRODUCTS_UNTRIMMED =
  */
 const PROTOTYPE = new Set(["__proto__", "constructor", "prototype"])
 
+/**
+ * What a handler trims from its answer (keepOwnCustomerGroups,
+ * keepAccessibleProducts, the collection reads, keepOwnOfferPrices,
+ * hideSellerPaymentDetails, dropPaymentProviderData) or a route's `disallowed`
+ * drops from its fields. The SQL `ORDER BY` still reads them, so a sort key
+ * through them would order the store's rows by the records hidden from it. No
+ * panel sorts by any of them, on any route.
+ */
+const UNSORTABLE = new Set([
+  "groups",
+  "products",
+  "prices",
+  "payment_details",
+  "members",
+  "data",
+  "context",
+])
+
 /** A cart id unlocks the cart on the store API: `cart`, `cart_id`, `order_cart`... */
 const CART = /(^|_)carts?(_|$)/
 
@@ -142,10 +160,18 @@ const segmentsOf = (path: string): string[] =>
     .map((segment) => segment.trim().replace(/^\*+/, "").toLowerCase())
     .filter((segment) => segment && segment !== "*")
 
-const isRefused = (segments: string[], route: string, method: string): boolean =>
+const isRefused = (
+  segments: string[],
+  route: string,
+  method: string,
+  sort: boolean
+): boolean =>
   segments.some((segment, i) => {
     const parent = segments[i - 1]
 
+    if (sort && UNSORTABLE.has(segment)) {
+      return true
+    }
     // That route's static `disallowed` drops these itself and still answers 200.
     if (route === "/vendor/stores" && vendorStoreDisallowedFields.includes(segment)) {
       return false
@@ -209,17 +235,20 @@ const isRefused = (segments: string[], route: string, method: string): boolean =
   })
 
 /**
- * The first of `paths` that `route` may not return. Express matches a route
- * case-insensitively and with or without a trailing slash, so `route` is
- * compared the same way.
+ * The first of `paths` that `route` may not return, or, as `sort` keys, may
+ * not order by. Express matches a route case-insensitively and with or without
+ * a trailing slash, so `route` is compared the same way.
  */
 export const vendorFieldRefusal = (
   route: string,
   method: string,
-  paths: string[]
+  paths: string[],
+  sort = false
 ): string | undefined => {
   const at = route.toLowerCase().replace(/\/+$/, "")
-  return paths.find((path) => isRefused(segmentsOf(path), at, method.toUpperCase()))
+  return paths.find((path) =>
+    isRefused(segmentsOf(path), at, method.toUpperCase(), sort)
+  )
 }
 
 /**
@@ -349,7 +378,9 @@ export const guardVendorFields = (
 
   // A methodless middleware runs before the route is matched, so `req.route`
   // is unset; `baseUrl` is the path the `/vendor/*` matcher consumed.
-  const refused = vendorFieldRefusal(req.baseUrl, req.method, [...fields, ...order])
+  const refused =
+    vendorFieldRefusal(req.baseUrl, req.method, fields) ??
+    vendorFieldRefusal(req.baseUrl, req.method, order, true)
   if (refused !== undefined) {
     return next(
       new MedusaError(
