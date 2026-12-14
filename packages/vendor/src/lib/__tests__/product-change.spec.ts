@@ -7,7 +7,84 @@ import {
   isQueuedForReview,
   PENDING_PRODUCT_CHANGE_ERROR_MESSAGE,
   withPendingValues,
+  withPendingVariantValues,
 } from "../product-change"
+
+describe("withPendingVariantValues", () => {
+  const variant = {
+    id: "v1",
+    title: "Live",
+    sku: "SKU-LIVE",
+    thumbnail: "a.jpg",
+    options: [{ id: "optval_1", value: "M", option: { id: "opt_1", title: "Size" } }],
+    product: {
+      images: [
+        { id: "img_a", url: "a.jpg", variants: [{ id: "v1" }, { id: "v2" }] },
+        { id: "img_b", url: "b.jpg", variants: [] },
+        { id: "img_c", url: "c.jpg", variants: [{ id: "v1" }] },
+      ],
+    },
+  }
+
+  it("opens the variant forms on the store's pending values", () => {
+    // The edit form sends every field back and the media form a delta from
+    // what it shows; started from live, both would take queued edits back.
+    const pending = withPendingVariantValues(variant, {
+      status: "pending",
+      actions: [
+        { action: "UPDATE", details: { field: "title", value: "Product title" } },
+        {
+          action: "VARIANT_UPDATE",
+          details: {
+            variant_id: "v1",
+            fields: {
+              title: "Requested",
+              thumbnail: "b.jpg",
+              options: { Size: "L" },
+              images: { add: ["img_b"], remove: ["img_c"] },
+            },
+          },
+        },
+        {
+          action: "VARIANT_UPDATE",
+          details: { variant_id: "v2", fields: { sku: "SKU-V2" } },
+        },
+      ],
+    })
+
+    expect(pending).toEqual({
+      ...variant,
+      title: "Requested",
+      thumbnail: "b.jpg",
+      options: [{ value: "L", option: { title: "Size" } }],
+      product: {
+        images: [
+          { id: "img_a", url: "a.jpg", variants: [{ id: "v2" }, { id: "v1" }] },
+          { id: "img_b", url: "b.jpg", variants: [{ id: "v1" }] },
+          { id: "img_c", url: "c.jpg", variants: [] },
+        ],
+      },
+    })
+  })
+
+  it("leaves the variant as it is without a pending edit of it", () => {
+    const otherVariant = {
+      action: "VARIANT_UPDATE",
+      details: { variant_id: "v2", fields: { title: "Other" } },
+    }
+    const ownEdit = {
+      action: "VARIANT_UPDATE",
+      details: { variant_id: "v1", fields: { title: "Requested" } },
+    }
+    expect(withPendingVariantValues(variant, null)).toBe(variant)
+    expect(
+      withPendingVariantValues(variant, { status: "pending", actions: [otherVariant] })
+    ).toBe(variant)
+    expect(
+      withPendingVariantValues(variant, { status: "confirmed", actions: [ownEdit] })
+    ).toBe(variant)
+  })
+})
 
 describe("withPendingValues", () => {
   const product = {

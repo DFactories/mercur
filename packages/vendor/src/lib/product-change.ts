@@ -58,6 +58,62 @@ export const withPendingValues = <P extends object>(
   return { ...product, ...requested }
 }
 
+type ImageLinks = { id: string; variants?: { id: string }[] | null }
+
+/**
+ * The variant as the store's open request would leave it, for the same reason
+ * as withPendingValues: its pending fields on top, the pending options map as
+ * the option rows the edit form reads, and the pending image delta applied to
+ * which product images link to it, so the media form's next delta is taken
+ * from what the store sees.
+ */
+export const withPendingVariantValues = <V extends { id: string }>(
+  variant: V,
+  change: PendingChangeLike
+): V => {
+  const update =
+    change?.status === "pending"
+      ? change.actions?.find(
+          ({ action, details }) =>
+            action === "VARIANT_UPDATE" && details?.variant_id === variant.id
+        )
+      : undefined
+  if (!update) {
+    return variant
+  }
+  const { options, images, ...fields } = (update.details?.fields ?? {}) as {
+    options?: Record<string, string>
+    images?: { add?: string[]; remove?: string[] }
+  } & Record<string, unknown>
+  const pending: Record<string, unknown> = { ...variant, ...fields }
+  if (options) {
+    pending.options = Object.entries(options).map(([title, value]) => ({
+      value,
+      option: { title },
+    }))
+  }
+  const product = (pending.product ?? null) as {
+    images?: ImageLinks[] | null
+  } | null
+  if (images && product?.images) {
+    pending.product = {
+      ...product,
+      images: product.images.map((image) => {
+        const others = (image.variants ?? []).filter((v) => v.id !== variant.id)
+        const linked =
+          images.add?.includes(image.id) ||
+          (others.length < (image.variants ?? []).length &&
+            !images.remove?.includes(image.id))
+        return {
+          ...image,
+          variants: linked ? [...others, { id: variant.id }] : others,
+        }
+      }),
+    }
+  }
+  return pending as V
+}
+
 /** Statuses a producer may send in for review: never submitted, or sent back. */
 export const canSubmitForReview = (status?: string | null) =>
   status === "draft" || status === "rejected"
