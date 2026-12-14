@@ -108,6 +108,16 @@ const PRODUCTS_UNTRIMMED =
   /^\/vendor\/(product-tags|product-types|shipping-profiles)(\/|$)|^\/vendor\/(collections|product-categories)\/[^/]+\/products$/
 
 /**
+ * An operator's variant axis attribute is one product option every product on
+ * the axis shares (create-product-attributes, sharedOptions), so an option
+ * value's `variants` and `product_options` are every store's on the axis,
+ * drafts included. An option value is an option's `values`, a variant's
+ * `options` and an attribute value's `product_option_value`.
+ */
+const OPTION_VALUE = new Set(["values", "options", "product_option_value"])
+const ON_AN_OPTION_VALUE = new Set(["variants", "product_options"])
+
+/**
  * Medusa 2.18 builds a query from a path's segments with `acc[segment] ??= {}`,
  * so `__proto__.x` or `constructor.prototype.x` writes onto Object.prototype
  * until the server restarts: every later query fails, and a written
@@ -183,6 +193,9 @@ const isRefused = (
       SHARED_RECORDS.has(segment) ||
       isPivot(segment)
     ) {
+      return true
+    }
+    if (ON_AN_OPTION_VALUE.has(segment) && OPTION_VALUE.has(parent)) {
       return true
     }
     if (segment === "groups") {

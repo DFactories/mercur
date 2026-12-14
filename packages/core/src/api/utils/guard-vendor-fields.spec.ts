@@ -320,6 +320,24 @@ describe("vendorFieldRefusal", () => {
     ["/vendor/products", "__proto__.polluted"],
     ["/vendor/products", "constructor.prototype.polluted"],
     ["/vendor/products", "variants.__proto__.polluted"],
+    // an operator's variant axis is one option every product on it shares: an
+    // option value's variants and products are every store's, drafts included
+    ["/vendor/products/prod_1", "options.values.variants.title"],
+    ["/vendor/products/prod_1", "options.values.variants.*"],
+    ["/vendor/products/prod_1", "*options.values.variants"],
+    ["/vendor/products/prod_1", "options.values.variants.inventory_items.inventory.location_levels.*"],
+    ["/vendor/products/prod_1", "variants.options.option.values.variants.title"],
+    ["/vendor/products/prod_1", "variants.options.variants.product_id"],
+    ["/vendor/products/prod_1", "options.values.product_options.product.title"],
+    ["/vendor/products/prod_1", "product_options.values.variants.title"],
+    ["/vendor/products/prod_1/variants", "options.variants.title"],
+    ["/vendor/product-variants", "options.option.values.variants.title"],
+    ["/vendor/product-variants", "+options.variants.sku"],
+    ["/vendor/offers/offer_1", "variant.options.option.values.variants.title"],
+    ["/vendor/offers/offer_1", "product_variant.options.variants.title"],
+    ["/vendor/orders/order_1", "items.variant.options.variants.title"],
+    ["/vendor/product-attributes/pattr_1", "product_option.values.variants.title"],
+    ["/vendor/product-attributes/pattr_1", "values.product_option_value.variants.title"],
   ])("GET %s refuses %s", (route, path) => {
     expect(vendorFieldRefusal(route, "GET", ["id", path])).toEqual(path)
   })
@@ -374,6 +392,21 @@ describe("vendorFieldRefusal", () => {
     ["GET", "/vendor/stores", "+members.*"],
   ])("%s %s allows %s", (method, route, path) => {
     expect(vendorFieldRefusal(route, method, [path])).toBeUndefined()
+  })
+
+  it("refuses a sort key through an option value's variants, and keeps a variant's own option values readable", () => {
+    expect(
+      vendorFieldRefusal("/vendor/products", "GET", ["options.values.variants.title"], true)
+    ).toEqual("options.values.variants.title")
+    expect(
+      vendorFieldRefusal("/vendor/products/prod_1/variants/variant_1", "GET", [
+        "options.value",
+        "options.option.values.value",
+        "images.variants.id",
+        "product.images.variants.id",
+        "product.variants.options.value",
+      ])
+    ).toBeUndefined()
   })
 
   it("refuses a variant's prices on an order route that does not filter them", () => {
