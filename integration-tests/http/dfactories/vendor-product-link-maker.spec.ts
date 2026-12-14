@@ -1,3 +1,6 @@
+// Production runs the review queue (the flag's default); the shared test env
+// turns it off, and a published master's links are what it decides.
+process.env.MEDUSA_FF_PRODUCT_REQUEST = "true"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import {
   IProductModuleService,
@@ -25,6 +28,12 @@ jest.setTimeout(120000)
  * operator, change it. A store on the allowlist only offers on it. A product
  * the operator made is its store's to change when assigned to that store
  * alone, and the operator's when shared.
+ *
+ * Owner's decision (2026-12-14): the maker's category or collection change to
+ * a published master waits for the operator like any other edit, since every
+ * store may offer on it and commission can follow the category or collection.
+ * The maker's unpublished products and the operator's own changes are still
+ * written at once, and so is a sales-channel link.
  */
 medusaIntegrationTestRunner({
   testSuite: ({ getContainer, api, dbConnection }) => {
@@ -107,6 +116,48 @@ medusaIntegrationTestRunner({
           sales_channels: (p.sales_channels ?? []).map((s) => s.id),
         }
       }
+
+      const publishedBy = async (store: { headers: any }, title: string) => {
+        const id = await madeBy(store, title)
+        await api.post(`/admin/products/${id}/confirm`, {}, adminHeaders)
+        return id
+      }
+
+      // What the store's own open request would write, field by field.
+      const requested = async (productId: string, store: { headers: any }) => {
+        const { product_change } = (
+          await api.get(`/vendor/products/${productId}/preview`, store.headers)
+        ).data
+        if (!product_change) {
+          return null
+        }
+        return Object.fromEntries(
+          (product_change.actions as { action: string; details: any }[])
+            .filter((a) => a.action === "UPDATE")
+            .map((a) => [
+              a.details.field,
+              a.details.field === "categories"
+                ? a.details.value.map((c: { id: string }) => c.id)
+                : a.details.value,
+            ])
+        )
+      }
+
+      const linkTo = (
+        path: string,
+        body: { add?: string[]; remove?: string[] },
+        store: { headers: any }
+      ) =>
+        api
+          .post(path, body, store.headers)
+          .then(({ status, data }) => ({
+            status,
+            changes: data.product_changes as { id: string; status: string }[] | undefined,
+          }))
+          .catch((e: { response?: { status: number } }) => ({
+            status: e.response?.status,
+            changes: undefined,
+          }))
 
       it("lets only the maker link a product the operator shared with another store", async () => {
         const [category] = await products.createProductCategories([
@@ -248,9 +299,162 @@ medusaIntegrationTestRunner({
         const everyone = await madeByOperatorFor("Open to every store", [])
         expect(await link(everyone, storeA)).toEqual(404)
 
-        expect((await read(forA)).categories).toEqual([category.id])
+        // Published, so the link waits for the operator.
+        expect((await read(forA)).categories).toEqual([])
+        expect(await requested(forA, storeA)).toEqual({ categories: [category.id] })
         expect((await read(shared)).categories).toEqual([])
         expect((await read(everyone)).categories).toEqual([])
+      })
+
+      it.each([
+        ["a master the store made", () => publishedBy(storeA, "Store-made master")],
+        [
+          "a master the operator made for the store alone",
+          () => madeByOperatorFor("Operator-made master", [storeA.seller.id]),
+        ],
+      ])(
+        "makes the maker's category and collection change on %s wait for the operator",
+        async (_name, make) => {
+          const product = await make()
+          const [category] = await products.createProductCategories([
+            { name: "Reviewed Category", is_active: true },
+          ])
+          const [collection] = await products.createProductCollections([
+            { title: "Reviewed Collection", handle: "reviewed-collection" },
+          ])
+          const categoryPath = `/vendor/product-categories/${category.id}/products`
+          const collectionPath = `/vendor/collections/${collection.id}/products`
+          const supplierSees = async () => {
+            const { data } = await api.get(
+              `/vendor/products/${product}?fields=collection_id,*categories`,
+              storeB.headers
+            )
+            return {
+              categories: (data.product.categories ?? []).map((c: { id: string }) => c.id),
+              collection_id: data.product.collection_id ?? null,
+            }
+          }
+          const confirm = (changeId: string) =>
+            api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders)
+          const nothing = { categories: [], collection_id: null }
+          const linked = { categories: [category.id], collection_id: collection.id }
+
+          const toCategory = await linkTo(categoryPath, { add: [product] }, storeA)
+          const toCollection = await linkTo(collectionPath, { add: [product] }, storeA)
+          const afterAdding = {
+            statuses: [toCategory.status, toCollection.status],
+            queued: [toCategory.changes?.length, toCollection.changes?.length],
+            one_request: toCategory.changes?.[0]?.id === toCollection.changes?.[0]?.id,
+            live: await read(product),
+            supplier: await supplierSees(),
+            requested: await requested(product, storeA),
+          }
+          expect(afterAdding).toEqual({
+            statuses: [200, 200],
+            queued: [1, 1],
+            one_request: true,
+            live: expect.objectContaining(nothing),
+            supplier: nothing,
+            requested: linked,
+          })
+
+          await confirm(toCategory.changes![0].id)
+          expect(await read(product)).toMatchObject(linked)
+          expect(await supplierSees()).toEqual(linked)
+
+          const offCategory = await linkTo(categoryPath, { remove: [product] }, storeA)
+          const offCollection = await linkTo(collectionPath, { remove: [product] }, storeA)
+          expect({
+            queued: [offCategory.changes?.length, offCollection.changes?.length],
+            live: await read(product),
+            requested: await requested(product, storeA),
+          }).toEqual({
+            queued: [1, 1],
+            live: expect.objectContaining(linked),
+            requested: nothing,
+          })
+
+          await confirm(offCategory.changes![0].id)
+          expect(await read(product)).toMatchObject(nothing)
+        }
+      )
+
+      it("still writes a store's link on its own unpublished product at once, and the operator's on any", async () => {
+        const [category] = await products.createProductCategories([
+          { name: "Mixed Category", is_active: true },
+        ])
+        const draft = await madeBy(storeA, "A's proposal")
+        const master = await publishedBy(storeA, "A's published master")
+
+        const batch = await linkTo(
+          `/vendor/product-categories/${category.id}/products`,
+          { add: [draft, master] },
+          storeA
+        )
+        expect({
+          status: batch.status,
+          queued: batch.changes?.length,
+          draft: (await read(draft)).categories,
+          master: (await read(master)).categories,
+          requested: await requested(master, storeA),
+        }).toEqual({
+          status: 200,
+          queued: 1,
+          draft: [category.id],
+          master: [],
+          requested: { categories: [category.id] },
+        })
+
+        const operatorMaster = await madeByOperatorFor("Operator's master", [])
+        await api.post(
+          `/admin/product-categories/${category.id}/products`,
+          { add: [operatorMaster] },
+          adminHeaders
+        )
+        expect((await read(operatorMaster)).categories).toEqual([category.id])
+      })
+
+      it("takes no request for a link already in place, and touches nothing it was not asked to", async () => {
+        const [here, elsewhere] = await products.createProductCategories([
+          { name: "Here", is_active: true },
+          { name: "Elsewhere", is_active: true },
+        ])
+        const hereProducts = `/vendor/product-categories/${here.id}/products`
+
+        const master = await publishedBy(storeA, "Linked master")
+        await api.post(
+          `/admin/product-categories/${here.id}/products`,
+          { add: [master] },
+          adminHeaders
+        )
+        const others = await madeBy(storeB, "B's product")
+        await api.post(hereProducts, { add: [others] }, storeB.headers)
+        const mine = await madeBy(storeA, "A's new product")
+        const moved = await madeBy(storeA, "A's product elsewhere")
+        await api.post(
+          `/vendor/product-categories/${elsewhere.id}/products`,
+          { add: [moved] },
+          storeA.headers
+        )
+
+        const again = await linkTo(hereProducts, { add: [master] }, storeA)
+        // The panel resends the category's products with every add, and the
+        // category may hold another store's: that must not refuse the save.
+        const resend = await linkTo(hereProducts, { add: [others, master, mine] }, storeA)
+        // Removing a product from a category it is not in left it in none.
+        const off = await linkTo(hereProducts, { remove: [moved] }, storeA)
+
+        expect({
+          again: { status: again.status, queued: again.changes?.length },
+          requested: await requested(master, storeA),
+          resend: { status: resend.status, mine: (await read(mine)).categories },
+          off: { status: off.status, moved: (await read(moved)).categories },
+        }).toEqual({
+          again: { status: 200, queued: 0 },
+          requested: null,
+          resend: { status: 200, mine: [here.id] },
+          off: { status: 200, moved: [elsewhere.id] },
+        })
       })
     })
   },

@@ -169,10 +169,11 @@ const productNotFound = (productId: string) =>
 
 /**
  * Refuses, as not found, every product in `productIds` this seller may not
- * change directly (a category, collection or sales-channel link is written at
- * once, with no change request for an operator to review). A store changes
- * the products it made, and the ones an operator made for it alone (assisted
- * onboarding). Every store may offer on a published product, but a product
+ * link to a category, collection or sales channel. A store changes the
+ * products it made, and the ones an operator made for it alone (assisted
+ * onboarding). A sales-channel link is written at once; a category or
+ * collection link on a published product is filed for review (see
+ * `changeProductLinks`). Every store may offer on a published product, but a product
  * another store made, or one an operator assigned to several stores or to
  * none, is changed by its maker and the operator only (owner's decision,
  * 2026-11-23).
