@@ -356,11 +356,11 @@ export const addProductAttributesToProductWorkflow = createWorkflow(
       },
     )
 
-    when({ valueLinks }, ({ valueLinks }) => valueLinks.length > 0).then(() =>
-      createRemoteLinkStep(valueLinks).config({
-        name: "add-pa-value-links",
-      }),
-    )
+    // Not inside when(): before Medusa 2.22.7 a step renamed there rolls back with no input
+    // (medusajs/medusa#17162), so a failed create kept its links. An empty list is a no-op.
+    createRemoteLinkStep(valueLinks).config({
+      name: "add-pa-value-links",
+    })
 
     return new WorkflowResponse(void 0)
   },
