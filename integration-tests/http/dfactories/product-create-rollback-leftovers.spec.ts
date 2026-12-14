@@ -13,7 +13,7 @@ import { adminHeaders, createAdminUser } from "../../helpers/create-admin-user"
  * product_attribute_value_link rows naming 10 products that do not exist).
  *
  * Medusa undoes a create by hard-deleting the product. The link step's own
- * rollback never ran: it was renamed inside when(), and before Medusa 2.23 such
+ * rollback never ran: it was renamed inside when(), and before Medusa 2.22.7 such
  * a step rolls back with no input (medusajs/medusa#17162).
  */
 
