@@ -1475,6 +1475,94 @@ medusaIntegrationTestRunner({
                     expect(await productsOf(sellerB.headers)).toEqual([productId, bDraftId].sort())
                 })
 
+                // Medusa 2.18's tree builder (@medusajs/product dist/repositories/
+                // product-category.js, buildProductCategoriesWithTree) loads every
+                // subcategory and parent with the listed categories' relations,
+                // `products` included, and nests them under `category_children` and
+                // `parent_category`.
+                it.each([
+                    ["the subcategories", () => `/vendor/product-categories?include_descendants_tree=true&fields=%2Bproducts.title`],
+                    // the panel's own tree request (category-list-data-table.tsx) and *products
+                    [
+                        "the panel's tree",
+                        () =>
+                            `/vendor/product-categories?include_descendants_tree=true&parent_category_id=null&fields=id,name,category_children,handle,is_internal,is_active,*products&limit=20&offset=0`,
+                    ],
+                    [
+                        "every category's subcategories",
+                        () =>
+                            `/vendor/product-categories?include_descendants_tree=true&fields=id,name,category_children,handle,is_internal,is_active,*products`,
+                    ],
+                    [
+                        "the subcategories asked for by name",
+                        () => `/vendor/product-categories?include_descendants_tree=true&fields=id,*category_children,products.title`,
+                    ],
+                    [
+                        "the parents",
+                        () =>
+                            `/vendor/product-categories?include_ancestors_tree=true&id=${childCategoryId}&fields=id,name,parent_category,*products`,
+                    ],
+                    [
+                        "the parents asked for by name",
+                        () =>
+                            `/vendor/product-categories?include_ancestors_tree=true&id=${childCategoryId}&fields=id,*parent_category,products.title`,
+                    ],
+                    ["the search's parents", () => `/vendor/product-categories?include_ancestors_tree=true&q=Traversal&fields=%2Bproducts.title`],
+                    // GET /vendor/product-categories/:id reads no tree flag today
+                    [
+                        "a category's subcategories",
+                        () =>
+                            `/vendor/product-categories/${sharedCategoryId}?include_descendants_tree=true&fields=%2Bproducts.title`,
+                    ],
+                    [
+                        "a category's parents",
+                        () =>
+                            `/vendor/product-categories/${childCategoryId}?include_ancestors_tree=true&fields=id,name,parent_category,*products`,
+                    ],
+                ])("a category tree lists only the products the store may reach, through %s", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(draftShown(res)).toEqual([])
+                    expect(res.status).toEqual(200)
+                })
+
+                it("a category tree still lists each store's own products, and the panel's tree requests still load", async () => {
+                    type Node = { id: string; products?: { id: string }[]; category_children?: Node[] }
+                    const treeOf = async (headers: unknown) => {
+                        const res = await get(
+                            `/vendor/product-categories?include_descendants_tree=true&parent_category_id=null&fields=id,name,category_children,*products&limit=200`,
+                            headers
+                        )
+                        expect(res.status).toEqual(200)
+                        const shared = (res.data.product_categories as Node[]).find(
+                            (category) => category.id === sharedCategoryId
+                        )!
+                        const child = shared.category_children!.find((category) => category.id === childCategoryId)!
+                        const ids = (node: Node) => (node.products ?? []).map((product) => product.id).sort()
+                        return { shared: ids(shared), child: ids(child) }
+                    }
+
+                    expect(await treeOf(sellerA.headers)).toEqual({ shared: [productId], child: [] })
+                    expect(await treeOf(sellerB.headers)).toEqual({
+                        shared: [productId, bDraftId].sort(),
+                        child: [bDraftId],
+                    })
+
+                    for (const url of [
+                        // pages/categories/_components/category-list-table/category-list-data-table.tsx
+                        `/vendor/product-categories?include_descendants_tree=true&parent_category_id=null&fields=id,name,category_children,handle,is_internal,is_active&limit=20&offset=0`,
+                        `/vendor/product-categories?include_ancestors_tree=true&q=Traversal&fields=id,name,handle,is_active,is_internal,parent_category&limit=20&offset=0`,
+                        // pages/categories/[id]/organize/organize-category-form/organize-category-form.tsx
+                        `/vendor/product-categories?fields=id,name,parent_category_id,rank,*category_children&parent_category_id=null&include_descendants_tree=true&limit=9999`,
+                        // pages/products/common/components/category-combobox
+                        `/vendor/product-categories?parent_category_id=null&include_descendants_tree=true`,
+                    ]) {
+                        const res = await get(url, sellerA.headers)
+                        expect([url, res.status]).toEqual([url, 200])
+                        expect(draftShown(res)).toEqual([])
+                    }
+                })
+
                 it("a collection lists only the store's own products", async () => {
                     for (const url of [
                         `/vendor/collections/${collectionId}?fields=id,*products`,
