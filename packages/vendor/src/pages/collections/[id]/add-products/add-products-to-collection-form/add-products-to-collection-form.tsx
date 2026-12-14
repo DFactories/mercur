@@ -23,6 +23,7 @@ import { useProductTableColumns } from "@hooks/table/columns/use-product-table-c
 import { useProductTableFilters } from "@hooks/table/filters/use-product-table-filters.tsx"
 import { useProductTableQuery } from "@hooks/table/query/use-product-table-query.tsx"
 import { useDataTable } from "@hooks/use-data-table.tsx"
+import { isQueuedForReview } from "@lib/product-change"
 import { ExtendedAdminProduct } from "@custom-types/products.ts"
 
 type AddProductsToCollectionFormProps = {
@@ -127,11 +128,13 @@ export const AddProductsToCollectionForm = ({
         add: values.add,
       },
       {
-        onSuccess: () => {
+        onSuccess: (response) => {
           toast.success(
-            t("collections.products.add.successToast", {
-              count: values.add.length,
-            })
+            isQueuedForReview(response)
+              ? t("products.edit.requestSuccessToast")
+              : t("collections.products.add.successToast", {
+                  count: values.add.length,
+                })
           )
           handleSuccess()
         },

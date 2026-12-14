@@ -10,13 +10,21 @@
  */
 
 type ProductChangeResponseLike =
-  | { product_change?: { status?: string | null } | null }
+  | {
+      product_change?: { status?: string | null } | null
+      product_changes?: { status?: string | null }[] | null
+    }
   | null
   | undefined
 
-/** True when the edit was queued for an operator rather than applied. */
+/**
+ * True when the edit was queued for an operator rather than applied. A
+ * category or collection change answers with one request per published
+ * product it touched.
+ */
 export const isQueuedForReview = (response: ProductChangeResponseLike) =>
-  response?.product_change?.status === "pending"
+  response?.product_change?.status === "pending" ||
+  !!response?.product_changes?.some((change) => change.status === "pending")
 
 /** Statuses a producer may send in for review: never submitted, or sent back. */
 export const canSubmitForReview = (status?: string | null) =>

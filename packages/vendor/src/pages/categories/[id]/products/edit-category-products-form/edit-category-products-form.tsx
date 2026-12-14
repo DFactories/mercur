@@ -22,6 +22,7 @@ import { useProductTableColumns } from "@hooks/table/columns/use-product-table-c
 import { useProductTableFilters } from "@hooks/table/filters/use-product-table-filters"
 import { useProductTableQuery } from "@hooks/table/query/use-product-table-query"
 import { useDataTable } from "@hooks/use-data-table"
+import { isQueuedForReview } from "@lib/product-change"
 import { ExtendedAdminProduct } from "@custom-types/products"
 
 type EditCategoryProductsFormProps = {
@@ -115,11 +116,13 @@ export const EditCategoryProductsForm = ({
         add: data.product_ids,
       },
       {
-        onSuccess: () => {
+        onSuccess: (response) => {
           toast.success(
-            t("categories.products.add.successToast", {
-              count: data.product_ids.length - products.length,
-            })
+            isQueuedForReview(response)
+              ? t("products.edit.requestSuccessToast")
+              : t("categories.products.add.successToast", {
+                  count: data.product_ids.length - products.length,
+                })
           )
 
           handleSuccess()

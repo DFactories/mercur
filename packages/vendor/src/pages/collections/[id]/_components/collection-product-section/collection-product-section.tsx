@@ -13,6 +13,7 @@ import { useProductTableColumns } from "@hooks/table/columns/use-product-table-c
 import { useProductTableFilters } from "@hooks/table/filters/use-product-table-filters";
 import { useProductTableQuery } from "@hooks/table/query/use-product-table-query";
 import { useDataTable } from "@hooks/use-data-table";
+import { isQueuedForReview } from "@lib/product-change";
 import { ExtendedAdminProduct } from "@custom-types/products";
 import { keepPreviousData } from "@tanstack/react-query";
 
@@ -79,11 +80,13 @@ export const CollectionProductSection = ({
         remove: ids,
       },
       {
-        onSuccess: () => {
+        onSuccess: (response) => {
           toast.success(
-            t("collections.products.remove.successToast", {
-              count: ids.length,
-            }),
+            isQueuedForReview(response)
+              ? t("products.edit.requestSuccessToast")
+              : t("collections.products.remove.successToast", {
+                  count: ids.length,
+                }),
           );
         },
         onError: (e) => {
@@ -183,11 +186,13 @@ const ProductActions = ({
         remove: [product.id],
       },
       {
-        onSuccess: () => {
+        onSuccess: (response) => {
           toast.success(
-            t("collections.products.remove.successToast", {
-              count: 1,
-            }),
+            isQueuedForReview(response)
+              ? t("products.edit.requestSuccessToast")
+              : t("collections.products.remove.successToast", {
+                  count: 1,
+                }),
           );
         },
         onError: (e) => {
