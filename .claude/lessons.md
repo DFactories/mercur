@@ -211,3 +211,12 @@ them until `wrapCollectionsWithProducts` moved onto
 product write routes pass `{ toChange: true }` (through
 `ensureSellerCanAccessProduct`), and direct category, collection and
 sales-channel link writes use `ensureSellerOwnsProduct`.
+
+Only an approved (published) master reaches the other stores, and approval
+is the operator's only while `MEDUSA_FF_PRODUCT_REQUEST` is on: with it off,
+`POST /vendor/products` takes `status: "published"` and `submit` publishes at
+once, so a store puts its own product in front of every other store. Check
+the flag before reasoning about who sees what. A maker may not take a
+product off a sales channel while another store sells it
+(`resolveOfferedRemovals`, the same 400 as deleting it): the host's wishlist
+lists only a channel's products.
