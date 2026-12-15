@@ -4,6 +4,8 @@ import { flexRender, type Table } from "@tanstack/react-table"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
 
+const listed = vi.hoisted(() => ({ is_editable: true }))
+
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
   Trans: () => null,
@@ -12,12 +14,22 @@ vi.mock("react-router-dom", () => ({
   Link: ({ children, to }: { children?: ReactNode; to: string }) => (
     <a href={to}>{children}</a>
   ),
+  useLoaderData: () => undefined,
   useNavigate: () => () => undefined,
   useSearchParams: () => [new URLSearchParams(), () => undefined],
 }))
 vi.mock("@mercurjs/dashboard-shared", () => ({
   DisplayExtensionZone: () => null,
   DisplayField: () => null,
+  ProductAttributeSection: ({ readOnly }: { readOnly?: boolean }) => (
+    <ul>
+      <li>{`attribute actions ${readOnly ? "off" : "on"}`}</li>
+    </ul>
+  ),
+  useExtendableTable: <T,>({ columns }: { columns: T[] }) => ({
+    columns,
+    filters: [],
+  }),
 }))
 vi.mock("@components/common/action-menu", () => ({
   ActionMenu: ({
@@ -47,15 +59,25 @@ vi.mock("@components/table/data-table", () => ({
     </div>
   ),
 }))
+vi.mock("@hooks/api", () => ({
+  useProductAttributes: () => ({ product_attributes: [] }),
+}))
 vi.mock("@hooks/api/products", () => {
   const mutation = () => ({ mutateAsync: async () => undefined, isPending: false })
   return {
+    useBatchProductAttributes: mutation,
     useDeleteProduct: mutation,
     useSubmitProductForReview: mutation,
     useUpdateProduct: mutation,
     useDeleteVariant: mutation,
     useDeleteVariantLazy: mutation,
     useUpdateProductVariant: mutation,
+    useProducts: () => ({
+      products: [{ id: "prod_01", title: "Cup", is_editable: listed.is_editable }],
+      count: 1,
+      isLoading: false,
+      isError: false,
+    }),
     useProductVariants: () => ({
       variants: [{ id: "variant_01", title: "Red", sku: null, options: [] }],
       count: 1,
@@ -64,16 +86,34 @@ vi.mock("@hooks/api/products", () => {
     }),
   }
 })
+vi.mock("@hooks/api/collections", () => ({
+  useUpdateCollectionProducts: () => ({ mutateAsync: async () => undefined }),
+}))
 vi.mock("@hooks/api/sales-channels", () => ({
   useSalesChannels: () => ({ count: 1 }),
 }))
+vi.mock("@hooks/table/columns/use-product-table-columns", () => ({
+  useProductTableColumns: () => [],
+}))
+vi.mock("@hooks/table/filters/use-product-table-filters", () => ({
+  useProductTableFilters: () => [],
+}))
+vi.mock("@hooks/table/query/use-product-table-query", () => ({
+  useProductTableQuery: () => ({ searchParams: {}, raw: {} }),
+}))
+vi.mock("@hooks/table/use-loader-initial-data", () => ({
+  loaderInitialData: () => undefined,
+}))
 
+import { CollectionProductSection } from "../../collections/[id]/_components/collection-product-section"
+import { ProductAttributeSection } from "../[id]/_components/product-attribute-section"
 import { ProductGeneralSection } from "../[id]/_components/product-general-section"
 import { ProductMediaSection } from "../[id]/_components/product-media-section"
 import { ProductOrganizationSection } from "../[id]/_components/product-organization-section"
 import { ProductSalesChannelSection } from "../[id]/_components/product-sales-channel-section"
 import { ProductShippingProfileSection } from "../[id]/_components/product-shipping-profile-section"
 import { ProductVariantSection } from "../[id]/_components/product-variant-section"
+import { ProductListDataTable } from "../_components/product-list-table"
 import { VariantGeneralSection } from "../../product-variants/product-variant-detail/components/variant-general-section"
 import { VariantMediaSection } from "../../product-variants/product-variant-detail/components/variant-media-section"
 
@@ -107,24 +147,41 @@ const variant = (is_editable: boolean) => ({
   is_editable,
 })
 
-type Props = { product: never; variant: never }
+const listedAs = (is_editable: boolean, node: ReactNode) => {
+  listed.is_editable = is_editable
+  return node
+}
+
+type Props = { product: never; variant: never; collection: never }
 const sections: [string, (is_editable: boolean) => ReactNode][] = [
   ["product general", (e) => <ProductGeneralSection {...({ product: product(e) } as Props)} />],
   ["product media", (e) => <ProductMediaSection product={product(e)} />],
+  ["product attributes", (e) => <ProductAttributeSection product={product(e)} />],
   ["product organization", (e) => <ProductOrganizationSection {...({ product: product(e) } as Props)} />],
   ["product variants", (e) => <ProductVariantSection {...({ product: product(e) } as Props)} />],
   ["product sales channels", (e) => <ProductSalesChannelSection product={product(e)} />],
   ["product shipping profile", (e) => <ProductShippingProfileSection product={product(e)} />],
   ["variant general", (e) => <VariantGeneralSection {...({ variant: variant(e) } as Props)} />],
   ["variant media", (e) => <VariantMediaSection {...({ variant: variant(e) } as Props)} />],
+  ["product list", (e) => listedAs(e, <ProductListDataTable />)],
+  [
+    "collection products",
+    (e) => listedAs(e, <CollectionProductSection {...({ collection: { id: "pcol_01" } } as Props)} />),
+  ],
 ]
 
-/** The product actions a section offers, each on or off, and its write links. */
+/**
+ * The product actions a section offers, each on or off, its write links and
+ * its row checkboxes.
+ */
 const controls = (node: ReactNode) => {
   const html = renderToStaticMarkup(<TooltipProvider>{node}</TooltipProvider>)
   return [
     ...[...html.matchAll(/<li>([^<]*)<\/li>/g)].map((match) => match[1]),
     ...[...html.matchAll(/href="([^"]*)"/g)].map((match) => `link ${match[1]}`),
+    ...[...html.matchAll(/<button[^>]*role="checkbox"[^>]*>/g)].map(
+      (match) => `select ${/ disabled=""/.test(match[0]) ? "off" : "on"}`
+    ),
     ...(html.includes("product-submit-for-review-button") ? ["submit for review"] : []),
   ]
 }
