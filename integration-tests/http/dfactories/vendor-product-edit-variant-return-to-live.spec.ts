@@ -11,8 +11,8 @@ import {
 import {
   adminHeaders,
   createAdminUser,
-} from "../../../helpers/create-admin-user"
-import { createSellerUser } from "../../../helpers/create-seller-user"
+} from "../../helpers/create-admin-user"
+import { createSellerUser } from "../../helpers/create-seller-user"
 
 jest.setTimeout(120_000)
 
