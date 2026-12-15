@@ -111,9 +111,14 @@ export const EditCategoryProductsForm = ({
     useUpdateProductCategoryProducts(categoryId)
 
   const handleSubmit = form.handleSubmit(async (data) => {
+    // The category's own products are ticked from the start: sending them again
+    // would ask to put back a product the store has asked to move elsewhere.
+    const added = data.product_ids.filter(
+      (id) => !products.some((p) => p.id === id)
+    )
     await mutateAsync(
       {
-        add: data.product_ids,
+        add: added,
       },
       {
         onSuccess: (response) => {
@@ -121,7 +126,7 @@ export const EditCategoryProductsForm = ({
             isQueuedForReview(response)
               ? t("products.edit.requestSuccessToast")
               : t("categories.products.add.successToast", {
-                  count: data.product_ids.length - products.length,
+                  count: added.length,
                 })
           )
 

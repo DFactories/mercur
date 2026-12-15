@@ -111,7 +111,7 @@ export const AddProductsToCollectionForm = ({
     pageSize: PAGE_SIZE,
     prefix: PREFIX,
     getRowId: (row) => row.id,
-    enableRowSelection: true,
+    enableRowSelection: (row) => row.original.collection_id !== collection.id,
     rowSelection: {
       state: rowSelection,
       updater,
