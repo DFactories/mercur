@@ -639,6 +639,50 @@ medusaIntegrationTestRunner({
           requested: null,
         })
       })
+
+      it("answers the request that holds the link, not another change the store queued", async () => {
+        const [here, there] = await products.createProductCategories([
+          { name: "Here", is_active: true },
+          { name: "There", is_active: true },
+        ])
+        const thereProducts = `/vendor/product-categories/${there.id}/products`
+        const master = await publishedBy(storeA, "Retitled master")
+        await api.post(
+          `/admin/product-categories/${here.id}/products`,
+          { add: [master] },
+          adminHeaders
+        )
+        await api.post(`/vendor/products/${master}`, { title: "Queued title" }, storeA.headers)
+
+        const inPlace = await linkTo(
+          `/vendor/product-categories/${here.id}/products`,
+          { add: [master] },
+          storeA
+        )
+        const moved = await linkTo(thereProducts, { add: [master] }, storeA)
+        // Nothing changes, but the store's request holds the product's
+        // categories, so the call names it whatever category it was for.
+        const again = await linkTo(thereProducts, { add: [master] }, storeA)
+        const offHere = await linkTo(
+          `/vendor/product-categories/${here.id}/products`,
+          { remove: [master] },
+          storeA
+        )
+
+        expect({
+          inPlace: inPlace.changes?.map(({ status }) => status),
+          moved: moved.changes?.map(({ status }) => status),
+          again: again.changes?.map(({ status }) => status),
+          offHere: offHere.changes?.map(({ status }) => status),
+          requested: await requested(master, storeA),
+        }).toEqual({
+          inPlace: [],
+          moved: ["pending"],
+          again: ["pending"],
+          offHere: ["pending"],
+          requested: { title: "Queued title", categories: [there.id] },
+        })
+      })
     })
   },
 })

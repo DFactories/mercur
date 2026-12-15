@@ -11,6 +11,7 @@ import {
   collapseProductChangeActions,
   type CollapsibleProductChangeAction,
 } from "../../../workflows/product-edit/utils/collapse-product-change-actions"
+import type { ProductLinkIntent } from "../../../workflows/product-edit/utils/product-link-update"
 import { productEditUpdateProductWorkflow } from "../../../workflows/product-edit/workflows/product-edit-update-product"
 import { ensureSellerOwnsProduct, getProductIdsSellerMayLink } from "./helpers"
 
@@ -172,10 +173,7 @@ export const changeProductLinks = async (
         link: { field, target_id: targetId, remove: remove.includes(id) },
       },
     })
-    if (
-      result.status !== ProductChangeStatus.CANCELED ||
-      (await heldActions(scope, result.id))
-    ) {
+    if (await holdsLink(scope, result.id, field)) {
       changes.push(result)
     }
   }
@@ -183,14 +181,20 @@ export const changeProductLinks = async (
   return changes
 }
 
-// A save that changes nothing opens a request without actions and cancels it
-// at once; one that takes a queued link back cancels a request that held it.
-const heldActions = async (scope: MedusaContainer, changeId: string) => {
+// The save answers the store's open request even when the link was already in
+// place, and a save that changes nothing opens a request without actions and
+// cancels it at once: only a request that holds this link is the call's.
+const holdsLink = async (
+  scope: MedusaContainer,
+  changeId: string,
+  field: ProductLinkIntent["field"]
+) => {
   const { data } = await scope.resolve(ContainerRegistrationKeys.QUERY).graph({
     entity: "product_change_action",
-    fields: ["id"],
+    fields: ["details"],
     filters: { product_change_id: changeId },
-    pagination: { take: 1 },
   })
-  return data.length > 0
+  return (data as { details?: { field?: unknown } | null }[]).some(
+    ({ details }) => details?.field === field
+  )
 }
