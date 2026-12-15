@@ -417,6 +417,37 @@ medusaIntegrationTestRunner({
         })
       })
 
+      it("lets a store withdraw its own request after the operator assigns the product to another store", async () => {
+        const product = await publishedBy(storeA, "Reassigned master")
+        const [category] = await products.createProductCategories([
+          { name: "Reassigned Category", is_active: true },
+        ])
+        await linkTo(
+          `/vendor/product-categories/${category.id}/products`,
+          { add: [product] },
+          storeA
+        )
+        await shareWith(product, [storeB.seller.id])
+
+        const cancel = (store: { headers: any }) =>
+          api
+            .post(`/vendor/products/${product}/cancel`, {}, store.headers)
+            .then(({ status, data }) => [status, data.product_change.status])
+            .catch((e: { response?: { status: number } }) => [e.response?.status])
+
+        expect({
+          byB: await cancel(storeB),
+          byA: await cancel(storeA),
+          requested: await requested(product, storeA),
+          live: await read(product),
+        }).toEqual({
+          byB: [404],
+          byA: [200, "canceled"],
+          requested: null,
+          live: expect.objectContaining({ categories: [] }),
+        })
+      })
+
       it("still writes a store's link on its own unpublished product at once, and the operator's on any", async () => {
         const [category] = await products.createProductCategories([
           { name: "Mixed Category", is_active: true },

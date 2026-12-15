@@ -224,10 +224,9 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["POST"],
     matcher: "/vendor/products/:id/cancel",
-    middlewares: [
-      ensureSellerCanChange,
-      validateAndTransformBody(VendorCancelProductChange),
-    ],
+    // The route cancels only the store's own request, which the store may
+    // withdraw even after the operator assigns the product to another store.
+    middlewares: [validateAndTransformBody(VendorCancelProductChange)],
   },
   {
     method: ["POST"],
