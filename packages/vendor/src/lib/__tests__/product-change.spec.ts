@@ -7,9 +7,87 @@ import {
   imagesAfterDelete,
   isQueuedForReview,
   PENDING_PRODUCT_CHANGE_ERROR_MESSAGE,
+  withPendingAttributes,
   withPendingValues,
   withPendingVariantValues,
 } from "../product-change"
+
+describe("withPendingAttributes", () => {
+  const value = (name: string) => ({ id: `val_${name.toLowerCase()}`, name })
+  const attribute = (name: string, values: string[], all = values) => ({
+    id: `attr_${name}`,
+    name,
+    values: values.map(value),
+    all_values: all.map(value),
+  })
+  const product = {
+    id: "prod_1",
+    attributes: [
+      { ...attribute("finish", ["Matte"]), is_scoped: true },
+      attribute("color", ["Red"], ["Red", "Blue"]),
+      attribute("size", ["S", "M"], ["S", "M", "L"]),
+      { ...attribute("cut", ["Wide", "Long"]), is_scoped: true },
+      attribute("wrapped", ["false"], ["true", "false"]),
+      attribute("kind", ["Cup"]),
+    ],
+  }
+  const update = (details: Record<string, unknown>) => ({
+    action: "ATTRIBUTE_UPDATE",
+    details: { update: details },
+  })
+
+  it("opens the attribute drawer on the store's pending values", () => {
+    // The drawer sends a value, or a select's whole selection, on every save;
+    // started from live, an untouched save would take the queued one back.
+    const [finish, color, size, cut, wrapped, kind] = withPendingAttributes(
+      product,
+      {
+        status: "pending",
+        actions: [
+          { action: "UPDATE", details: { field: "title", value: "Requested" } },
+          update({ id: "attr_finish", title: "Surface", value: "Glossy" }),
+          { action: "ATTRIBUTE_REMOVE", details: { attribute_id: "attr_color" } },
+          {
+            action: "ATTRIBUTE_ADD",
+            details: { attribute: { id: "attr_color", value_ids: ["val_blue"] } },
+          },
+          update({ id: "attr_size", add: ["val_l"], remove: ["val_s"] }),
+          update({ id: "attr_cut", add: [{ value: "Slim" }], remove: ["val_wide"] }),
+          update({ id: "attr_wrapped", value: true }),
+          { action: "ATTRIBUTE_REMOVE", details: { attribute_id: "attr_kind" } },
+        ],
+      }
+    ).attributes
+
+    expect(finish).toMatchObject({ name: "Surface", values: [{ id: "", name: "Glossy" }] })
+    expect(color.values).toEqual([value("Blue")])
+    expect(size.values).toEqual([value("M"), value("L")])
+    // An inline axis adds values by name: a removed one it hid could only be
+    // asked back as a new value, so its changes stay as live has them.
+    expect(cut.values).toEqual([value("Wide"), value("Long")])
+    expect(wrapped.values).toEqual([value("true")])
+    // Saving an attribute the request removes takes the removal back, which
+    // the drawer can only send while it shows the attribute attached.
+    expect(kind).toBe(product.attributes[5])
+  })
+
+  it("leaves the product as it is without a pending attribute edit", () => {
+    const edit = update({ id: "attr_finish", value: "Glossy" })
+    expect(withPendingAttributes(product, null)).toBe(product)
+    expect(
+      withPendingAttributes(product, { status: "confirmed", actions: [edit] })
+    ).toBe(product)
+    expect(
+      withPendingAttributes(product, {
+        status: "pending",
+        actions: [
+          { action: "UPDATE", details: { field: "title", value: "Requested" } },
+          { action: "ATTRIBUTE_REMOVE", details: { attribute_id: "attr_kind" } },
+        ],
+      })
+    ).toBe(product)
+  })
+})
 
 describe("withPendingVariantValues", () => {
   const variant = {

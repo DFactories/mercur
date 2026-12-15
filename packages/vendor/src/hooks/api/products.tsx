@@ -18,6 +18,7 @@ import {
 } from "@tanstack/react-query";
 import { sdk } from "../../lib/client";
 import {
+  withPendingAttributes,
   withPendingValues,
   withPendingVariantValues,
 } from "../../lib/product-change";
@@ -131,8 +132,9 @@ export const useProductChange = (
 
 /**
  * The product for an edit form: live, with the store's open request on top
- * (see withPendingValues). Both are read fresh when the form opens, since a
- * form reads its defaults once and would send a stale value back as an edit.
+ * (see withPendingValues and withPendingAttributes). Both are read fresh when
+ * the form opens, since a form reads its defaults once and would send a stale
+ * value back as an edit.
  */
 export const usePendingProduct = (
   id: string,
@@ -153,7 +155,11 @@ export const usePendingProduct = (
 
   return {
     product:
-      live.product && withPendingValues(live.product, pending.product_change),
+      live.product &&
+      withPendingAttributes(
+        withPendingValues(live.product, pending.product_change),
+        pending.product_change
+      ),
     isLoading,
     isPending: isLoading,
     isError: live.isError || pending.isError,

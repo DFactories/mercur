@@ -144,6 +144,100 @@ export const withPendingVariantValues = <V extends { id: string }>(
   return pending as V
 }
 
+type AttributeValueLike = { id: string; name: string }
+
+type AttributeLike = {
+  id: string
+  name?: string | null
+  is_scoped?: boolean | null
+  values?: AttributeValueLike[] | null
+  all_values?: AttributeValueLike[] | null
+}
+
+type AttributeEdit = {
+  id?: string
+  title?: string
+  value?: string | number | boolean
+  value_ids?: string[]
+  add?: (string | { value: string })[]
+  remove?: string[]
+}
+
+/**
+ * The product's attributes as the store's open request would leave them, for
+ * the same reason as withPendingValues: the attribute drawer sends a value, or
+ * a select's whole selection, on every save. The request's add, then its
+ * update, are applied in the server's order. A removal alone leaves the
+ * attribute shown, since a later save of it takes the removal back. The values
+ * an inline attribute's request adds or removes stay as live has them: the
+ * drawer sends those as changes from what it shows, so none is lost, and adds
+ * values by name, so a removed value hidden here could only come back as a new
+ * one.
+ */
+export const withPendingAttributes = <
+  P extends { attributes?: AttributeLike[] | null },
+>(
+  product: P,
+  change: PendingChangeLike
+): P => {
+  if (change?.status !== "pending" || !product.attributes) {
+    return product
+  }
+  const adds = new Map<string, AttributeEdit>()
+  const updates = new Map<string, AttributeEdit>()
+  for (const { action, details } of change.actions ?? []) {
+    if (action === "ATTRIBUTE_ADD") {
+      const attribute = details?.attribute as AttributeEdit | undefined
+      if (attribute?.id) {
+        adds.set(attribute.id, attribute)
+      }
+    } else if (action === "ATTRIBUTE_UPDATE") {
+      const update = details?.update as AttributeEdit | undefined
+      if (update?.id) {
+        updates.set(update.id, update)
+      }
+    }
+  }
+  if (!adds.size && !updates.size) {
+    return product
+  }
+  return {
+    ...product,
+    attributes: product.attributes.map((attribute) => {
+      const add = adds.get(attribute.id)
+      const update = updates.get(attribute.id)
+      if (!add && !update) {
+        return attribute
+      }
+      const known = attribute.all_values ?? []
+      // A text or unit value is created on confirm, so it has no id yet.
+      const scalar = (value: string | number | boolean) => {
+        const name = String(value)
+        return [known.find((v) => v.name === name) ?? { id: "", name }]
+      }
+      let values = attribute.values ?? []
+      if (add) {
+        values =
+          add.value !== undefined
+            ? scalar(add.value)
+            : known.filter(({ id }) => add.value_ids?.includes(id))
+      }
+      if (update?.value !== undefined) {
+        values = scalar(update.value)
+      }
+      if (!attribute.is_scoped) {
+        const removed = update?.remove ?? []
+        const added = known.filter(
+          ({ id }) =>
+            update?.add?.includes(id) && !values.some((v) => v.id === id)
+        )
+        values = [...values.filter(({ id }) => !removed.includes(id)), ...added]
+      }
+      return { ...attribute, name: update?.title ?? attribute.name, values }
+    }),
+  }
+}
+
 /** Statuses a producer may send in for review: never submitted, or sent back. */
 export const canSubmitForReview = (status?: string | null) =>
   status === "draft" || status === "rejected"

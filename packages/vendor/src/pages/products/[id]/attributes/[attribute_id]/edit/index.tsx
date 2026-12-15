@@ -12,7 +12,10 @@ import {
 } from "@mercurjs/dashboard-shared";
 
 import { isQueuedForReview } from "@lib/product-change";
-import { useBatchProductAttributes, useProduct } from "@hooks/api/products";
+import {
+  useBatchProductAttributes,
+  usePendingProduct,
+} from "@hooks/api/products";
 import { useProductAttribute } from "@hooks/api/product-attributes";
 import { PRODUCT_DETAIL_QUERY } from "../../../../common/constants";
 
@@ -21,7 +24,7 @@ export const Component = () => {
   const { t } = useTranslation();
 
   const query = useLinkQuery("product", PRODUCT_DETAIL_QUERY.fields);
-  const { product, isLoading, isError, error } = useProduct(id!, query);
+  const { product, isLoading, isError, error } = usePendingProduct(id!, query);
 
   const attached = product?.attributes?.find((a) => a.id === attribute_id);
 
