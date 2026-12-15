@@ -12,6 +12,7 @@ import {
   adminHeaders,
   createAdminUser,
 } from "../../helpers/create-admin-user"
+import { createVendorProduct } from "../../helpers/create-product"
 import { createSellerUser } from "../../helpers/create-seller-user"
 
 /**
@@ -678,6 +679,93 @@ medusaIntegrationTestRunner({
           submit_rejected: 200,
           now: ["proposed", "proposed", "proposed"],
           seenBySupplier: [],
+        })
+      })
+
+      // Two reads reach a product through what many products share, a category
+      // tree and an operator's variant axis. Both showed other stores' drafts
+      // before this rule; the vendor fields package (bbcbab425, 998910c00)
+      // closes them.
+      describe("reads that reach a product through what products share", () => {
+        const leaked = (res: { data?: unknown }, secrets: string[]) =>
+          secrets.filter((secret) => JSON.stringify(res?.data ?? null).includes(secret))
+
+        it("keeps a store's proposal out of every other store's category tree", async () => {
+          const category = async (name: string, parent_category_id?: string) =>
+            (
+              await api.post(
+                `/admin/product-categories`,
+                { name, is_active: true, ...(parent_category_id ? { parent_category_id } : {}) },
+                adminHeaders
+              )
+            ).data.product_category
+          const parent = await category("Open parent")
+          const child = await category("Open child", parent.id)
+          const inChild = await proposedBy(maker, "Maker's proposal in the child")
+          const inParent = await proposedBy(maker, "Maker's proposal in the parent")
+          await api.post(`/admin/product-categories/${child.id}/products`, { add: [inChild.id] }, adminHeaders)
+          await api.post(
+            `/admin/product-categories/${parent.id}/products`,
+            { add: [inParent.id, master.id] },
+            adminHeaders
+          )
+          const secrets = [inChild.id, inChild.title, inParent.id, inParent.title]
+
+          // bbcbab425's paths: the subcategories and the parents of a listed category
+          const urls = [
+            `/vendor/product-categories?include_descendants_tree=true&fields=%2Bproducts.title`,
+            `/vendor/product-categories?include_descendants_tree=true&parent_category_id=null&fields=id,name,category_children,handle,is_internal,is_active,*products&limit=20&offset=0`,
+            `/vendor/product-categories?include_ancestors_tree=true&id=${child.id}&fields=id,name,parent_category,*products`,
+            `/vendor/product-categories/${parent.id}?include_descendants_tree=true&fields=%2Bproducts.title`,
+            `/vendor/product-categories/${child.id}?include_ancestors_tree=true&fields=id,name,parent_category,*products`,
+          ]
+          const answers = await Promise.all(urls.map((url) => call(api.get(url, supplier.headers))))
+
+          expect(answers.map((res, i) => [urls[i], res.status, leaked(res, secrets)])).toEqual(
+            urls.map((url) => [url, 200, []])
+          )
+          // The approved master stays in the other store's tree, and the maker
+          // still finds its own proposals in its own.
+          expect(leaked(answers[1], [master.id])).toEqual([master.id])
+          expect(leaked(await call(api.get(urls[1], maker.headers)), [inChild.id, inParent.id])).toEqual([
+            inChild.id,
+            inParent.id,
+          ])
+        })
+
+        it("keeps a store's draft out of the option values another store reads on a shared variant axis", async () => {
+          // An operator's variant axis is one product option every product on it shares.
+          const axis = (
+            await api.post(
+              `/admin/product-attributes`,
+              { name: "Open Axis", type: "multi_select", is_variant_axis: true, values: [{ name: "Red" }] },
+              adminHeaders
+            )
+          ).data.product_attribute
+          const onAxis = (store: Store, title: string) =>
+            createVendorProduct(api, store.headers, {
+              title,
+              status: "draft",
+              attributes: [{ id: axis.id, value_ids: [axis.values[0].id] }],
+              variants: [{ title: `${title} variant`, options: { "Open Axis": "Red" } }],
+            })
+          const own = await onAxis(supplier, "Supplier's axis product")
+          const hidden = await onAxis(maker, "Maker's axis draft")
+          const secrets = [hidden.id, hidden.title, hidden.variants[0].id, `${hidden.title} variant`]
+
+          // 998910c00's paths: an option value's variants and products
+          const urls = [
+            `/vendor/products/${own.id}?fields=id,options.values.variants.product_id,options.values.variants.title`,
+            `/vendor/products/${own.id}?fields=id,options.values.product_options.product_id,options.values.product_options.product.title`,
+            `/vendor/product-attributes/${axis.id}?fields=id,values.product_option_value.variants.title`,
+          ]
+          const answers = await Promise.all(urls.map((url) => call(api.get(url, supplier.headers))))
+
+          expect(answers.map((res, i) => [urls[i], res.status, leaked(res, secrets)])).toEqual(
+            urls.map((url) => [url, 400, []])
+          )
+          const page = await call(api.get(`/vendor/products/${own.id}`, supplier.headers))
+          expect([page.status, leaked(page, secrets)]).toEqual([200, []])
         })
       })
     })
