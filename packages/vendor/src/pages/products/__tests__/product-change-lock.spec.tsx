@@ -72,6 +72,7 @@ vi.mock("@hooks/api/products", () => {
     useDeleteVariant: mutation,
     useDeleteVariantLazy: mutation,
     useUpdateProductVariant: mutation,
+    useProductChange: () => ({ product_change: null }),
     useProducts: () => ({
       products: [{ id: "prod_01", title: "Cup", is_editable: listed.is_editable }],
       count: 1,

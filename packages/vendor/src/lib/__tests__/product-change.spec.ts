@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 
 import {
   canSubmitForReview,
+  imagesAfterDelete,
   isQueuedForReview,
   PENDING_PRODUCT_CHANGE_ERROR_MESSAGE,
   withPendingValues,
@@ -177,5 +178,36 @@ describe("canSubmitForReview", () => {
     expect(canSubmitForReview("proposed")).toBe(false)
     expect(canSubmitForReview("published")).toBe(false)
     expect(canSubmitForReview(undefined)).toBe(false)
+  })
+})
+
+describe("imagesAfterDelete", () => {
+  const product = { images: [{ id: "img_a", url: "a.jpg" }, { id: "img_b", url: "b.jpg" }] }
+
+  it("keeps an image the store's open request adds when another one is deleted", () => {
+    const change = {
+      status: "pending",
+      actions: [
+        {
+          action: "UPDATE",
+          details: {
+            field: "images",
+            value: [
+              { url: "a.jpg", id: "img_a" },
+              { url: "b.jpg", id: "img_b" },
+              { url: "c.jpg", id: "tmp_c" },
+            ],
+          },
+        },
+      ],
+    }
+
+    expect({
+      withRequest: imagesAfterDelete(product, change, ["b.jpg"]),
+      withoutRequest: imagesAfterDelete(product, null, ["b.jpg"]),
+    }).toEqual({
+      withRequest: [{ url: "a.jpg" }, { url: "c.jpg" }],
+      withoutRequest: [{ url: "a.jpg" }],
+    })
   })
 })

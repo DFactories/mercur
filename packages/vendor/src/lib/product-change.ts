@@ -66,6 +66,20 @@ export const withPendingValues = <P extends object>(
   return { ...product, ...requested }
 }
 
+/**
+ * The images a deletion on the product page leaves. The page shows the live
+ * images, but the save replaces the whole list, so it starts from the list
+ * the store's open request would leave and keeps an image the request adds.
+ */
+export const imagesAfterDelete = (
+  product: { images?: { url: string }[] | null },
+  change: PendingChangeLike,
+  deletedUrls: string[]
+) =>
+  (withPendingValues(product, change).images ?? [])
+    .filter(({ url }) => !deletedUrls.includes(url))
+    .map(({ url }) => ({ url }))
+
 type ImageLinks = { id: string; variants?: { id: string }[] | null }
 
 /**

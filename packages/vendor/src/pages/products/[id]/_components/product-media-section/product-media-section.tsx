@@ -18,8 +18,8 @@ import { Link } from 'react-router-dom';
 import { DisplayExtensionZone } from "@mercurjs/dashboard-shared"
 
 import { ActionMenu } from "@components/common/action-menu"
-import { useUpdateProduct } from "@hooks/api/products"
-import { canChangeProduct } from "@lib/product-change"
+import { useProductChange, useUpdateProduct } from "@hooks/api/products"
+import { canChangeProduct, imagesAfterDelete } from "@lib/product-change"
 
 export const ProductMediaSection = ({
   product,
@@ -48,6 +48,9 @@ export const ProductMediaSection = ({
   };
 
   const { mutateAsync } = useUpdateProduct(product.id);
+  const { product_change } = useProductChange(product.id, {
+    enabled: !readOnly,
+  });
 
   const handleDelete = async () => {
     const ids = Object.keys(selection);
@@ -70,7 +73,11 @@ export const ProductMediaSection = ({
       return;
     }
 
-    const mediaToKeep = product.images?.filter(i => !ids.includes(i.id)).map(i => ({ url: i.url }));
+    const mediaToKeep = imagesAfterDelete(
+      product,
+      product_change,
+      media.filter(m => ids.includes(m.id)).map(m => m.url)
+    );
 
     await mutateAsync(
       {
