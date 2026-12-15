@@ -20,6 +20,7 @@ import {
 import {
   checkOfferedRemovalsStep,
   normalizeVariantOptionsStep,
+  validateProductImagesStep,
   validateProductVariantsStep,
 } from "../steps"
 import {
@@ -144,6 +145,33 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
       variant_ids: variantIdsToLoad,
       variants: currentVariants,
     })
+
+    const { data: currentProducts } = useQueryGraphStep({
+      entity: "product",
+      fields: ["images.id"],
+      filters: transform({ input }, ({ input }) => ({ id: input.product_id })),
+    }).config({ name: "pc-load-product-images" })
+
+    validateProductImagesStep(
+      transform({ input, currentProducts }, ({ input, currentProducts }) => ({
+        image_ids: Array.from(
+          new Set(
+            (input.operations ?? []).flatMap((op) => {
+              if (op.type !== "update") {
+                return []
+              }
+              const delta = op.fields?.images as
+                | { add?: string[]; remove?: string[] }
+                | undefined
+              return [...(delta?.add ?? []), ...(delta?.remove ?? [])]
+            }),
+          ),
+        ),
+        images:
+          (currentProducts?.[0] as { images?: { id: string }[] } | undefined)
+            ?.images ?? [],
+      })),
+    )
 
     checkOfferedRemovalsStep(
       transform({ input }, ({ input }) => ({

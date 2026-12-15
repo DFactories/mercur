@@ -271,6 +271,59 @@ medusaIntegrationTestRunner({
           })
         })
 
+        it("refuses another product's image on the store's own variant", async () => {
+          // Before: another store's image went onto this variant, and its own
+          // variant stopped showing it: an image linked to no variant shows on
+          // every variant of its product.
+          const other = await createWithMedia()
+          const store = await createSellerUser(container, {
+            email: "variant-image-other@test.com",
+            name: "Variant Image Other",
+          })
+          const res = await api.post(
+            `/vendor/products`,
+            { title: "Mug", status: "proposed", variants: [{ title: "Default" }] },
+            store.headers,
+          )
+          const id = res.data.product.id as string
+          const variantId = (
+            await api.get(`/vendor/products/${id}`, store.headers)
+          ).data.product.variants[0].id as string
+
+          const send = (images: { add?: string[]; remove?: string[] }) =>
+            api
+              .post(`/vendor/products/${id}/variants/${variantId}`, { images }, store.headers)
+              .then(({ status }) => status)
+              .catch((e: { response: { status: number } }) => e.response.status)
+
+          // The image's owner reads its variant's images.
+          const otherImages = async () =>
+            (
+              await api.get(
+                `/vendor/products/${other.id}/variants/${other.variantId}?fields=id,images.url`,
+                sellerHeaders,
+              )
+            ).data.variant.images
+              .map((image: { url: string }) => image.url)
+              .sort()
+
+          const add = await send({ add: [other.imageB] })
+          const afterAdd = {
+            mine: await liveVariant(variantId),
+            other: await otherImages(),
+          }
+          const remove = await send({ remove: [other.imageB] })
+
+          expect({ add, afterAdd, remove }).toEqual({
+            add: 404,
+            afterAdd: {
+              mine: expect.objectContaining({ image_ids: [] }),
+              other: [urlA, urlB],
+            },
+            remove: 404,
+          })
+        })
+
         it("queues the thumbnail cleared with the image it pointed at", async () => {
           // Before: the diff never read the live thumbnail, so a null sent
           // here matched "nothing" and the confirm kept image A's thumbnail.
