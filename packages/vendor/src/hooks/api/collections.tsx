@@ -16,7 +16,7 @@ import {
 import { sdk } from "../../lib/client";
 import { queryClient } from "../../lib/query-client";
 import { queryKeysFactory } from "../../lib/query-key-factory";
-import { productsQueryKeys } from "./products";
+import { productChangeQueryKeys, productsQueryKeys } from "./products";
 import { useInfiniteList } from "../use-infinite-list";
 
 const COLLECTION_QUERY_KEY = "collections" as const;
@@ -153,6 +153,9 @@ export const useUpdateCollectionProducts: UseUpdateCollectionProducts = (
        */
       queryClient.invalidateQueries({
         queryKey: productsQueryKeys.lists(),
+      });
+      queryClient.invalidateQueries({
+        queryKey: productChangeQueryKeys.details(),
       });
 
       options?.onSuccess?.(data, variables, context);
