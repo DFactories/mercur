@@ -130,7 +130,7 @@ const product = (is_editable: boolean) => ({
   title: "Cup",
   status: "draft",
   is_editable,
-  images: [],
+  images: [{ id: "img_01", url: "cup.jpg" }],
   thumbnail: null,
   options: [],
   attributes: [],
@@ -149,7 +149,7 @@ const variant = (is_editable: boolean) => ({
   title: "Red",
   sku: null,
   options: [],
-  images: [],
+  images: [{ id: "img_01", url: "cup.jpg", variants: [{ id: "variant_01" }] }],
   thumbnail: null,
   inventory_items: [],
   is_editable,
@@ -165,6 +165,10 @@ type Props = { product: never; variant: never; collection: never }
 const sections: [string, (is_editable: boolean) => ReactNode][] = [
   ["product general", (e) => <ProductGeneralSection {...({ product: product(e) } as Props)} />],
   ["product media", (e) => <ProductMediaSection product={product(e)} />],
+  [
+    "empty product media",
+    (e) => <ProductMediaSection product={{ ...product(e), images: [] }} />,
+  ],
   ["product attributes", (e) => <ProductAttributeSection product={product(e)} />],
   ["product organization", (e) => <ProductOrganizationSection {...({ product: product(e) } as Props)} />],
   ["product variants", (e) => <ProductVariantSection {...({ product: product(e) } as Props)} />],
@@ -172,6 +176,10 @@ const sections: [string, (is_editable: boolean) => ReactNode][] = [
   ["product shipping profile", (e) => <ProductShippingProfileSection product={product(e)} />],
   ["variant general", (e) => <VariantGeneralSection {...({ variant: variant(e) } as Props)} />],
   ["variant media", (e) => <VariantMediaSection {...({ variant: variant(e) } as Props)} />],
+  [
+    "empty variant media",
+    (e) => <VariantMediaSection {...({ variant: { ...variant(e), images: [] } } as Props)} />,
+  ],
   ["product list", (e) => listedAs(e, <ProductListDataTable />)],
   [
     "collection products",
