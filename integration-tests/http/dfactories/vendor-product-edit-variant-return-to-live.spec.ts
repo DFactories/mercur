@@ -470,6 +470,94 @@ medusaIntegrationTestRunner({
             },
           )
 
+          it("refuses the confirm before it writes anything when the variant it changes is gone", async () => {
+            // Before: the confirm deleted the image, then failed on the variant
+            // the operator had deleted, and the deletion stayed live.
+            const { id, variantId, ids } = await createWithThree()
+            await keep(id, ids, [urlA, urlB])
+            await editVariant(id, variantId, { title: "Renamed" })
+            await api.delete(`/admin/products/${id}/variants/${variantId}`, adminHeaders)
+
+            const review = await shown(id)
+            const confirmed = await answer(
+              api.post(
+                `/admin/product-changes/${review.id}/confirm`,
+                { revision: review.revision },
+                adminHeaders,
+              ),
+            )
+            const afterConfirm = { images: await productImages(id), review: await shown(id) }
+            const declined = await answer(
+              api.post(
+                `/admin/product-changes/${review.id}/reject`,
+                { revision: review.revision },
+                adminHeaders,
+              ),
+            )
+
+            expect({
+              confirmed,
+              afterConfirm,
+              declined,
+              afterDecline: await productImages(id),
+            }).toEqual({
+              confirmed: {
+                status: 400,
+                message: "apiErrors.product.requestEditsMissingVariant",
+              },
+              afterConfirm: { images: ids, review },
+              declined: { status: 200 },
+              afterDecline: ids,
+            })
+          })
+
+          it.each([
+            ["a link", { add: [urlB], remove: [] as string[] }],
+            ["an unlink", { add: [] as string[], remove: [urlA] }],
+          ])("refuses %s on a variant that is gone", async (_, images) => {
+            // Before: both confirmed with 200 on the removed variant.
+            const draft = await createDraft({
+              images: [{ url: urlA }, { url: urlB }, { url: urlC }],
+            })
+            const ids = await productImages(draft.id)
+            await editVariant(draft.id, draft.variantId, {
+              images: { add: [ids[urlA]], remove: [] },
+            })
+            await publish(draft.id)
+            await editVariant(draft.id, draft.variantId, {
+              images: {
+                add: images.add.map((url) => ids[url]),
+                remove: images.remove.map((url) => ids[url]),
+              },
+            })
+            await api.delete(
+              `/admin/products/${draft.id}/variants/${draft.variantId}`,
+              adminHeaders,
+            )
+
+            const review = await shown(draft.id)
+            const confirmed = await answer(
+              api.post(
+                `/admin/product-changes/${review.id}/confirm`,
+                { revision: review.revision },
+                adminHeaders,
+              ),
+            )
+
+            expect({
+              confirmed,
+              review: await shown(draft.id),
+              images: await productImages(draft.id),
+            }).toEqual({
+              confirmed: {
+                status: 400,
+                message: "apiErrors.product.requestEditsMissingVariant",
+              },
+              review,
+              images: ids,
+            })
+          })
+
           it("confirms a link to an image the request keeps", async () => {
             const { id, variantId, ids } = await createWithThree()
             await keep(id, ids, [urlA, urlC])

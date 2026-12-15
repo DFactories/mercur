@@ -13705,6 +13705,9 @@
             "requestLinksMissingImage": {
               "type": "string"
             },
+            "requestEditsMissingVariant": {
+              "type": "string"
+            },
             "variantOnSale": {
               "type": "string"
             },

@@ -24,6 +24,7 @@ import {
   checkOfferedRemovalsStep,
   updateProductChangeActionsStep,
   validateRequestedImageLinksStep,
+  validateRequestedVariantsStep,
   type VariantImageLinks,
 } from "../steps"
 import { deleteOffersWorkflow } from "../../offer/workflows/delete-offers"
@@ -281,6 +282,15 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
         pendingActionIds,
       }
       },
+    )
+
+    validateRequestedVariantsStep(
+      transform({ buckets }, ({ buckets }) => ({
+        variant_ids: [
+          ...buckets.variantUpdates.map(({ id }) => id),
+          ...buckets.variantImageLinks.map(({ variant_id }) => variant_id),
+        ],
+      })),
     )
 
     validateRequestedImageLinksStep(
