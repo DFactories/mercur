@@ -3,7 +3,7 @@ process.env.MEDUSA_FF_PRODUCT_REQUEST = "true"
 
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import {
   ProductChangeActionType,
   ProductChangeStatus,
@@ -221,6 +221,41 @@ medusaIntegrationTestRunner({
             ),
           ),
         ).toEqual({ title: "Pending", subtitle: "Added" })
+      })
+
+      it("waits while the operator holds the request before it joins it", async () => {
+        const id = await createDraft("Held")
+        await publish(id)
+        const first = await api.post(
+          `/vendor/products/${id}`,
+          { title: "Queued" },
+          sellerHeaders,
+        )
+
+        // The key the operator's confirm holds while it applies the request.
+        const key = `product-change:${first.data.product_change.id}`
+        const locking = container.resolve(Modules.LOCKING)
+        await locking.acquire(key, { expire: 30 })
+        const save = api.post(
+          `/vendor/products/${id}`,
+          { subtitle: "Later" },
+          sellerHeaders,
+        )
+        const whileHeld = await new Promise((resolve) => setTimeout(resolve, 1500))
+          .then(() => preview(id))
+          .then((change) => change.actions.length)
+          .finally(() => locking.release(key))
+        const saved = await save
+
+        expect({
+          whileHeld,
+          afterRelease: (await preview(id)).actions.length,
+          status: saved.data.product_change.status,
+        }).toEqual({
+          whileHeld: 1,
+          afterRelease: 2,
+          status: ProductChangeStatus.PENDING,
+        })
       })
 
       it("merges two edits of one variant", async () => {

@@ -103,7 +103,14 @@ export const stageProductChangeWorkflow = createWorkflow(
         productChangeLockKey(input.existing_change_id as string),
       )
 
-      acquireLockStep({ key: lockKey, timeout: 10, ttl: 30 })
+      // Every caller runs this workflow as a step, where Medusa skips a lock
+      // step unless it is told otherwise.
+      acquireLockStep({
+        key: lockKey,
+        timeout: 10,
+        ttl: 30,
+        executeOnSubWorkflow: true,
+      })
 
       const appended = appendProductChangeActionsStep(
         transform({ input }, ({ input }) => ({
@@ -112,7 +119,7 @@ export const stageProductChangeWorkflow = createWorkflow(
         })),
       )
 
-      releaseLockStep({ key: lockKey })
+      releaseLockStep({ key: lockKey, executeOnSubWorkflow: true })
 
       return appended
     })
@@ -157,7 +164,12 @@ export const stageProductChangeWorkflow = createWorkflow(
       productChangeLockKey(changeId),
     )
 
-    acquireLockStep({ key: stagedLockKey, timeout: 10, ttl: 30 }).config({
+    acquireLockStep({
+      key: stagedLockKey,
+      timeout: 10,
+      ttl: 30,
+      executeOnSubWorkflow: true,
+    }).config({
       name: "stage-lock-staged-change",
     })
 
@@ -199,7 +211,7 @@ export const stageProductChangeWorkflow = createWorkflow(
       })
     })
 
-    releaseLockStep({ key: stagedLockKey }).config({
+    releaseLockStep({ key: stagedLockKey, executeOnSubWorkflow: true }).config({
       name: "stage-unlock-staged-change",
     })
 
