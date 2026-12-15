@@ -452,6 +452,61 @@ medusaIntegrationTestRunner({
         expect((await read(operatorMaster)).categories).toEqual([category.id])
       })
 
+      it("takes a queued move back when the store asks the product back where it is live", async () => {
+        const [here, there] = await products.createProductCategories([
+          { name: "Live here", is_active: true },
+          { name: "Moving there", is_active: true },
+        ])
+        const [collection] = await products.createProductCollections([
+          { title: "Live collection", handle: "live-collection" },
+        ])
+        const master = await publishedBy(storeA, "A's master in place")
+        await api.post(
+          `/admin/product-categories/${here.id}/products`,
+          { add: [master] },
+          adminHeaders
+        )
+        await api.post(
+          `/admin/collections/${collection.id}/products`,
+          { add: [master] },
+          adminHeaders
+        )
+        await api.post(
+          `/vendor/products/${master}`,
+          { categories: [{ id: there.id }] },
+          storeA.headers
+        )
+        const collectionProducts = `/vendor/collections/${collection.id}/products`
+        await linkTo(collectionProducts, { remove: [master] }, storeA)
+
+        // The panel's add forms send only what the store ticks, so this comes
+        // from the store asking for the live link back, like any other save.
+        const categoryBack = await linkTo(
+          `/vendor/product-categories/${here.id}/products`,
+          { add: [master] },
+          storeA
+        )
+        const afterCategory = await requested(master, storeA)
+        const collectionBack = await linkTo(collectionProducts, { add: [master] }, storeA)
+
+        expect({
+          categoryBack: [categoryBack.status, categoryBack.changes?.[0]?.status],
+          afterCategory,
+          collectionBack: [collectionBack.status, collectionBack.changes?.[0]?.status],
+          afterCollection: await requested(master, storeA),
+          live: await read(master),
+        }).toEqual({
+          categoryBack: [200, "pending"],
+          afterCategory: { collection_id: null },
+          collectionBack: [200, "canceled"],
+          afterCollection: null,
+          live: expect.objectContaining({
+            categories: [here.id],
+            collection_id: collection.id,
+          }),
+        })
+      })
+
       it("takes no request for a link already in place, and touches nothing it was not asked to", async () => {
         const [here, elsewhere] = await products.createProductCategories([
           { name: "Here", is_active: true },
