@@ -513,6 +513,62 @@ medusaIntegrationTestRunner({
         })
       })
 
+      it("tells each store which products it may link, as the link routes decide", async () => {
+        const products = container.resolve<IProductModuleService>(Modules.PRODUCT)
+        const storeMade = (
+          await api.post(
+            `/vendor/products`,
+            { title: "Store-made master", variants: [{ title: "Default" }] },
+            maker.headers
+          )
+        ).data.product
+        await products.updateProducts(storeMade.id, { status: "published" })
+        const unassigned = (
+          await api.post(
+            `/admin/products`,
+            { title: "Unassigned master", status: "published", variants: [{ title: "Default" }] },
+            adminHeaders
+          )
+        ).data.product
+        const [collection] = await products.createProductCollections([
+          { title: "Linked collection", handle: `linked-collection-${++seq}` },
+        ])
+
+        // Any store may ask to change a product another store made, but only its
+        // own store links it, so the panel's link actions read `is_linkable`.
+        const seenBy = async (store: Store, productId: string) => {
+          const detail = await api.get(`/vendor/products/${productId}`, store.headers)
+          const list = await api.get(`/vendor/products?id=${productId}`, store.headers)
+          const link = await call(
+            api.post(
+              `/vendor/collections/${collection.id}/products`,
+              { add: [productId] },
+              store.headers
+            )
+          )
+          return {
+            editable: detail.data.product.is_editable,
+            detail: detail.data.product.is_linkable,
+            list: list.data.products.map((row: { is_linkable?: boolean }) => row.is_linkable),
+            link: link.status,
+          }
+        }
+
+        expect({
+          supplier_on_master: await seenBy(supplier, master.id),
+          maker_on_master: await seenBy(maker, master.id),
+          supplier_on_store_made: await seenBy(supplier, storeMade.id),
+          maker_on_store_made: await seenBy(maker, storeMade.id),
+          supplier_on_unassigned: await seenBy(supplier, unassigned.id),
+        }).toEqual({
+          supplier_on_master: { editable: false, detail: false, list: [false], link: 404 },
+          maker_on_master: { editable: true, detail: true, list: [true], link: 200 },
+          supplier_on_store_made: { editable: true, detail: false, list: [false], link: 404 },
+          maker_on_store_made: { editable: true, detail: true, list: [true], link: 200 },
+          supplier_on_unassigned: { editable: true, detail: false, list: [false], link: 404 },
+        })
+      })
+
       it("keeps the maker from pulling the product from under another store's offer", async () => {
         await createOffer(supplier, master.variants[0].id, 2000)
 

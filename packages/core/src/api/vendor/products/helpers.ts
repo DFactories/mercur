@@ -183,8 +183,24 @@ export const ensureSellerOwnsProduct = async (
   sellerId: string,
   productIds: string[]
 ): Promise<void> => {
+  const linkable = await getProductIdsSellerMayLink(scope, sellerId, productIds)
+  const missingProductId = productIds.find((id) => !linkable.has(id))
+  if (missingProductId) {
+    throw productNotFound(missingProductId)
+  }
+}
+
+/**
+ * The subset of `productIds` this seller may link to a category, collection
+ * or sales channel: the rule {@link ensureSellerOwnsProduct} enforces.
+ */
+export const getProductIdsSellerMayLink = async (
+  scope: MedusaContainer,
+  sellerId: string,
+  productIds: string[]
+): Promise<Set<string>> => {
   if (!productIds.length) {
-    return
+    return new Set()
   }
 
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
@@ -223,19 +239,17 @@ export const ensureSellerOwnsProduct = async (
     allowlists.set(link.product_id, sellers)
   }
 
-  const missingProductId = productIds.find((id) => {
-    if (made.has(id)) {
-      return false
-    }
-    const allowlist = allowlists.get(id)
-    return (
-      storeMade.has(id) || allowlist?.size !== 1 || !allowlist.has(sellerId)
-    )
-  })
-
-  if (missingProductId) {
-    throw productNotFound(missingProductId)
-  }
+  return new Set(
+    productIds.filter((id) => {
+      if (made.has(id)) {
+        return true
+      }
+      const allowlist = allowlists.get(id)
+      return (
+        !storeMade.has(id) && allowlist?.size === 1 && allowlist.has(sellerId)
+      )
+    })
+  )
 }
 
 /**
@@ -360,22 +374,26 @@ export const getProductIdsAccessibleToSeller = async (
 
 /**
  * Sets `is_editable` on each product: whether this seller may file a change
- * to it, the rule the product's write routes apply (`toChange` above). The
- * vendor panel turns the product's actions off where it is false.
+ * to it, the rule the product's write routes apply (`toChange` above). Sets
+ * `is_linkable`: whether it may add the product to, or take it out of, a
+ * category or collection, the rule the link routes apply
+ * ({@link ensureSellerOwnsProduct}). The two differ: any store may ask to
+ * change a product another store made, but only its maker links it. The
+ * vendor panel turns the product's actions off where they are false.
  */
 export const annotateEditableProducts = async (
   scope: MedusaContainer,
   sellerId: string,
-  products: { id: string; is_editable?: boolean }[]
+  products: { id: string; is_editable?: boolean; is_linkable?: boolean }[]
 ): Promise<void> => {
-  const changeable = await getProductIdsAccessibleToSeller(
-    scope,
-    sellerId,
-    products.map((product) => product.id),
-    { toChange: true }
-  )
+  const ids = products.map((product) => product.id)
+  const [changeable, linkable] = await promiseAll([
+    getProductIdsAccessibleToSeller(scope, sellerId, ids, { toChange: true }),
+    getProductIdsSellerMayLink(scope, sellerId, ids),
+  ])
   for (const product of products) {
     product.is_editable = changeable.has(product.id)
+    product.is_linkable = linkable.has(product.id)
   }
 }
 
