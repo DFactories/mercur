@@ -21,13 +21,16 @@ type ProductMediaGalleryProps = {
 
 export const ProductMediaGallery = ({ product }: ProductMediaGalleryProps) => {
   const { state } = useLocation()
-  const [curr, setCurr] = useState<number>(state?.curr || 0)
-
   const { t } = useTranslation()
   const prompt = usePrompt()
   const { mutateAsync, isPending } = useUpdateProduct(product.id)
 
   const media = getMedia(product.images, product.thumbnail)
+  // The product page lists the live images and this gallery the ones the
+  // store's open request leaves, so it opens on the clicked image's url.
+  const [curr, setCurr] = useState(() =>
+    Math.max(0, media.findIndex(({ url }) => url === state?.url))
+  )
 
   const next = useCallback(() => {
     if (isPending) {

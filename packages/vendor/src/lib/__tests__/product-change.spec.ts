@@ -198,6 +198,35 @@ describe("withPendingValues", () => {
     })
   })
 
+  it("gives a queued image the live image's id, and one the request adds its url", () => {
+    // The request keeps urls only; without ids the gallery and the media form
+    // took every queued image for the same one.
+    const live = {
+      ...product,
+      images: [
+        { id: "img_a", url: "a.png" },
+        { id: "img_b", url: "b.png" },
+      ],
+    }
+    expect(
+      withPendingValues(live, {
+        status: "pending",
+        actions: [
+          {
+            action: "UPDATE",
+            details: {
+              field: "images",
+              value: [{ url: "b.png" }, { url: "new.png" }],
+            },
+          },
+        ],
+      }).images
+    ).toEqual([
+      { id: "img_b", url: "b.png" },
+      { id: "new.png", url: "new.png" },
+    ])
+  })
+
   it("leaves the product as it is without an open request", () => {
     const update = {
       action: "UPDATE",

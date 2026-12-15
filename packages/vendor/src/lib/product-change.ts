@@ -71,6 +71,20 @@ export const withPendingValues = <P extends object>(
       requested[details.field] = details.value
     }
   }
+  if (Array.isArray(requested.images)) {
+    // A request keeps its images as urls only, and the media screens tell
+    // images apart by id: a queued image takes the live image's id, one the
+    // request adds its url.
+    const liveIds = new Map(
+      (("images" in product && Array.isArray(product.images)
+        ? product.images
+        : []) as { id: string; url: string }[]).map(({ id, url }) => [url, id])
+    )
+    requested.images = (requested.images as { url: string }[]).map((image) => ({
+      id: liveIds.get(image.url) ?? image.url,
+      ...image,
+    }))
+  }
   return { ...product, ...requested }
 }
 

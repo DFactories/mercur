@@ -114,7 +114,7 @@ export const ProductMediaSection = ({
       </div>
       {media.length > 0 ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-4 px-6 py-4">
-          {media.map((i, index) => {
+          {media.map((i) => {
             const isSelected = selection[i.id];
 
             return (
@@ -154,7 +154,7 @@ export const ProductMediaSection = ({
                     className="size-full object-cover"
                   />
                 ) : (
-                  <Link to={`media`} state={{ curr: index }}>
+                  <Link to={`media`} state={{ url: i.url }}>
                     <img
                       src={i.url}
                       alt={product.title}
