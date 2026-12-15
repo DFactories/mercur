@@ -161,13 +161,13 @@ export const EditProductMediaForm = ({ product }: ProductMediaViewProps) => {
   })
 
   const handleCheckedChange = useCallback(
-    (id: string) => {
+    (url: string) => {
       return (val: boolean) => {
         if (!val) {
-          const { [id]: _, ...rest } = selection
+          const { [url]: _, ...rest } = selection
           setSelection(rest)
         } else {
-          setSelection((prev) => ({ ...prev, [id]: true }))
+          setSelection((prev) => ({ ...prev, [url]: true }))
         }
       }
     },
@@ -175,17 +175,17 @@ export const EditProductMediaForm = ({ product }: ProductMediaViewProps) => {
   )
 
   const handleDelete = () => {
-    const ids = Object.keys(selection)
-    const indices = ids.map((id) => fields.findIndex((m) => m.id === id))
+    const urls = Object.keys(selection)
+    const indices = urls.map((url) => fields.findIndex((m) => m.url === url))
 
     remove(indices)
     setSelection({})
   }
 
   const handlePromoteToThumbnail = () => {
-    const ids = Object.keys(selection)
+    const urls = Object.keys(selection)
 
-    if (!ids.length) {
+    if (!urls.length) {
       return
     }
 
@@ -198,7 +198,7 @@ export const EditProductMediaForm = ({ product }: ProductMediaViewProps) => {
       })
     }
 
-    const index = fields.findIndex((m) => m.id === ids[0])
+    const index = fields.findIndex((m) => m.url === urls[0])
 
     update(index, {
       ...fields[index],
@@ -242,8 +242,10 @@ export const EditProductMediaForm = ({ product }: ProductMediaViewProps) => {
                     {fields.map((m) => {
                       return (
                         <MediaGridItem
-                          onCheckedChange={handleCheckedChange(m.id!)}
-                          checked={!!selection[m.id!]}
+                          // An image the store's open request adds has no id
+                          // yet, so the selection goes by url.
+                          onCheckedChange={handleCheckedChange(m.url)}
+                          checked={!!selection[m.url]}
                           key={m.field_id}
                           media={m}
                         />
@@ -256,7 +258,7 @@ export const EditProductMediaForm = ({ product }: ProductMediaViewProps) => {
                         media={fields.find((m) => m.field_id === activeId)!}
                         checked={
                           !!selection[
-                            fields.find((m) => m.field_id === activeId)!.id!
+                            fields.find((m) => m.field_id === activeId)!.url
                           ]
                         }
                       />

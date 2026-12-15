@@ -93,7 +93,7 @@ export const ProductMediaGallery = ({ product }: ProductMediaGalleryProps) => {
 
     const mediaToKeep =
       product.images
-        ?.filter((i) => i.id !== current.id)
+        ?.filter((i) => i.url !== current.url)
         .map((i) => ({ url: i.url })) || []
 
     if (curr === media.length - 1) {
@@ -315,7 +315,8 @@ const getMedia = (
 ) => {
   const media: Media[] =
     images?.map((image) => ({
-      id: image.id,
+      // An image the store's open request adds has no id yet.
+      id: image.id ?? image.url,
       url: image.url,
       isThumbnail: image.url === thumbnail,
     })) || []

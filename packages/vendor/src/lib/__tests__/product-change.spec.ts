@@ -198,9 +198,9 @@ describe("withPendingValues", () => {
     })
   })
 
-  it("gives a queued image the live image's id, and one the request adds its url", () => {
-    // The request keeps urls only; without ids the gallery and the media form
-    // took every queued image for the same one.
+  it("gives a queued image its live id back, and an added one none", () => {
+    // The request keeps urls only, and the media form sends back the ids it
+    // reads: a live image's own, never a made-up one.
     const live = {
       ...product,
       images: [
@@ -221,10 +221,7 @@ describe("withPendingValues", () => {
           },
         ],
       }).images
-    ).toEqual([
-      { id: "img_b", url: "b.png" },
-      { id: "new.png", url: "new.png" },
-    ])
+    ).toEqual([{ id: "img_b", url: "b.png" }, { url: "new.png" }])
   })
 
   it("leaves the product as it is without an open request", () => {

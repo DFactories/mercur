@@ -72,18 +72,16 @@ export const withPendingValues = <P extends object>(
     }
   }
   if (Array.isArray(requested.images)) {
-    // A request keeps its images as urls only, and the media screens tell
-    // images apart by id: a queued image takes the live image's id, one the
-    // request adds its url.
+    // A request keeps images as they were sent, often as urls only: a queued
+    // image takes its live id back, so the media form's next save keeps it.
     const liveIds = new Map(
       (("images" in product && Array.isArray(product.images)
         ? product.images
         : []) as { id: string; url: string }[]).map(({ id, url }) => [url, id])
     )
-    requested.images = (requested.images as { url: string }[]).map((image) => ({
-      id: liveIds.get(image.url) ?? image.url,
-      ...image,
-    }))
+    requested.images = (requested.images as { id?: string; url: string }[]).map(
+      (image) => ({ id: liveIds.get(image.url), ...image })
+    )
   }
   return { ...product, ...requested }
 }

@@ -88,6 +88,34 @@ describe("the media gallery of a product with an open request", () => {
     })
   })
 
+  it("deletes only the added image it shows, not the other added one", async () => {
+    // Two images the request adds have no id, only their urls.
+    const withAdded = withPendingValues(live, {
+      status: "pending",
+      actions: [
+        {
+          action: "UPDATE",
+          details: {
+            field: "images",
+            value: [{ url: "a.png" }, { url: "new-1.png" }, { url: "new-2.png" }],
+          },
+        },
+      ],
+    }) as unknown as ComponentProps<typeof ProductMediaGallery>["product"]
+    seen.location = { state: { url: "new-1.png" } }
+    const markup = renderToStaticMarkup(<ProductMediaGallery product={withAdded} />)
+    expect(markup.match(/shadow-borders-focus/g)).toHaveLength(1)
+
+    await seen.buttons
+      .find(({ label }) => label.includes("products.media.deleteImageLabel"))!
+      .onClick()
+
+    expect(seen.update).toHaveBeenCalledWith({
+      images: [{ url: "a.png" }, { url: "new-2.png" }],
+      thumbnail: undefined,
+    })
+  })
+
   it("opens on the image the store clicked on the product page", () => {
     renderToStaticMarkup(<ProductMediaSection product={live} />)
     seen.location = { state: seen.linkStates[2] }
