@@ -19,6 +19,7 @@ import {
   ProductChangeDTO,
 } from "@mercurjs/types"
 
+import { validateProductImagesStep } from "../steps"
 import {
   collapseProductChangeActions,
   type CollapsibleProductChangeAction,
@@ -135,6 +136,22 @@ export const productEditUpdateProductWorkflow: ReturnWorkflow<
       ],
       filters: transform({ input }, ({ input }) => ({ id: input.product_id })),
     }).config({ name: "load-current-product-for-diff" })
+
+    const { data: productImages } = useQueryGraphStep({
+      entity: "product",
+      fields: ["images.id"],
+      filters: transform({ input }, ({ input }) => ({ id: input.product_id })),
+    }).config({ name: "pc-load-product-images" })
+
+    validateProductImagesStep(
+      transform({ input, productImages }, ({ input, productImages }) => ({
+        image_ids: ((input.update?.images ?? []) as { id?: string }[]).flatMap(
+          ({ id }) => (id ? [id] : []),
+        ),
+        images: (productImages?.[0] as { images?: { id: string }[] } | undefined)
+          ?.images ?? [],
+      })),
+    )
 
     const openActions = when(
       "load-open-request-when",

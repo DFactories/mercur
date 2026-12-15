@@ -324,6 +324,47 @@ medusaIntegrationTestRunner({
           })
         })
 
+        it("refuses at the save an image id the product does not hold", async () => {
+          // Before: the id was kept with the request, became the new image's
+          // id on apply, and a taken one failed only at the operator's confirm.
+          const { id, imageA } = await createWithMedia()
+          const other = await createDraft({ title: "Saucer", images: [{ url: urlB }] })
+          const {
+            data: [saucer],
+          } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+            entity: "product",
+            fields: ["images.id"],
+            filters: { id: other.id },
+          })
+          const otherImage = (saucer as { images: { id: string }[] }).images[0].id
+          const send = (images: { id?: string; url: string }[]) =>
+            api
+              .post(`/vendor/products/${id}`, { images }, sellerHeaders)
+              .then(({ status }) => status)
+              .catch((e: { response: { status: number } }) => e.response.status)
+
+          const foreign = await send([
+            { id: imageA, url: urlA },
+            { id: otherImage, url: urlB },
+          ])
+          const madeUp = await send([
+            { id: imageA, url: urlA },
+            { id: "x7k2q", url: "https://cdn.test/cup-new.jpg" },
+          ])
+          const refused = await storePreview(id)
+          const added = await send([
+            { id: imageA, url: urlA },
+            { url: "https://cdn.test/cup-new.jpg" },
+          ])
+
+          expect({ foreign, madeUp, refused, added }).toEqual({
+            foreign: 404,
+            madeUp: 404,
+            refused: null,
+            added: 202,
+          })
+        })
+
         it("queues the thumbnail cleared with the image it pointed at", async () => {
           // Before: the diff never read the live thumbnail, so a null sent
           // here matched "nothing" and the confirm kept image A's thumbnail.
