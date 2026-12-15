@@ -612,6 +612,8 @@ medusaIntegrationTestRunner({
         const off = await linkTo(hereProducts, { remove: [moved] }, storeA)
         // Another store's draft stays out of reach even where it is linked.
         const intruder = await linkTo(hereProducts, { add: [mine] }, storeB)
+        // A product both added and taken out asks for nothing it could keep.
+        const both = await linkTo(hereProducts, { add: [master], remove: [master] }, storeA)
         // A link to a collection that does not exist must queue nothing.
         const nowhere = await linkTo(
           `/vendor/collections/pcol_does_not_exist/products`,
@@ -624,6 +626,7 @@ medusaIntegrationTestRunner({
           resend: { status: resend.status, mine: (await read(mine)).categories },
           off: { status: off.status, moved: (await read(moved)).categories },
           intruder: intruder.status,
+          both: both.status,
           nowhere: nowhere.status,
           requested: await requested(master, storeA),
         }).toEqual({
@@ -631,6 +634,7 @@ medusaIntegrationTestRunner({
           resend: { status: 200, mine: [here.id] },
           off: { status: 200, moved: [elsewhere.id] },
           intruder: 404,
+          both: 400,
           nowhere: 404,
           requested: null,
         })

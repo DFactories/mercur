@@ -25,13 +25,23 @@ import {
   sameFieldValue,
 } from "../utils/collapse-product-change-actions"
 import { productEditLockKey } from "../utils/product-change-lock"
+import {
+  type ProductLinkIntent,
+  productLinkUpdate,
+} from "../utils/product-link-update"
 import { prepareProductEditWorkflow } from "./prepare-product-edit"
 import { stageProductChangeWorkflow } from "./stage-product-change"
 
 export type ProductEditUpdateProductWorkflowInput = {
   product_id: string
   created_by?: string
-  update: Record<string, unknown>
+  update?: Record<string, unknown>
+  /**
+   * A category or collection link to add or take out, in place of `update`.
+   * Its value is worked out under the product's lock, from the live product
+   * and the store's open request as they are then.
+   */
+  link?: ProductLinkIntent
 } & AdditionalData
 
 export type ProductEditUpdateProductWorkflowHooks = [
@@ -145,7 +155,6 @@ export const productEditUpdateProductWorkflow: ReturnWorkflow<
       { input, currentProducts, openActions },
       ({ input, currentProducts, openActions }) => {
         const current = (currentProducts?.[0] ?? {}) as Record<string, unknown>
-        const proposed = input.update ?? {}
 
         // A field the store's open request already changes is compared with
         // the requested value, so a save that sets it back to live is recorded
@@ -162,6 +171,9 @@ export const productEditUpdateProductWorkflow: ReturnWorkflow<
             requested.set(field, action.details?.value)
           }
         }
+        const proposed = input.link
+          ? productLinkUpdate(input.link, current, requested)
+          : input.update ?? {}
 
         const acts: Array<
           Omit<CreateProductChangeActionDTO, "product_change_id">

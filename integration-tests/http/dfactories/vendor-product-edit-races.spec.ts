@@ -271,6 +271,174 @@ medusaIntegrationTestRunner({
 
         expect(lost).toEqual([])
       })
+
+      it("keeps both of a store's link calls that overlap on a product", async () => {
+        const products = container.resolve<IProductModuleService>(Modules.PRODUCT)
+        const [from, to] = await products.createProductCategories([
+          { name: "Pair from", is_active: true },
+          { name: "Pair to", is_active: true },
+        ])
+
+        const lost: number[] = []
+        for (let offset = -10; offset <= 20; offset++) {
+          const id = await published(`Link pair n${offset + 100}`)
+          await api.post(
+            `/admin/product-categories/${from.id}/products`,
+            { add: [id] },
+            adminHeaders,
+          )
+          await Promise.all([
+            after(offset).then(() =>
+              settle(
+                api.post(
+                  `/vendor/product-categories/${to.id}/products`,
+                  { add: [id] },
+                  sellerHeaders,
+                ),
+              ),
+            ),
+            after(-offset).then(() =>
+              settle(
+                api.post(
+                  `/vendor/product-categories/${from.id}/products`,
+                  { remove: [id] },
+                  sellerHeaders,
+                ),
+              ),
+            ),
+          ])
+          // In either order the product moves to `to` alone.
+          const queued = ((await requested(id, "categories")) ?? []) as { id: string }[]
+          if (queued.map((category) => category.id).join() !== to.id) {
+            lost.push(offset)
+          }
+        }
+
+        expect(lost).toEqual([])
+      })
+
+      it("works out a link the store changes during a confirm from the product as confirmed", async () => {
+        // The confirm marks the request confirmed before it moves the product:
+        // holding the product's rows keeps it there while the store's call reads.
+        const products = container.resolve<IProductModuleService>(Modules.PRODUCT)
+        const db = container.resolve(ContainerRegistrationKeys.PG_CONNECTION) as {
+          transaction: () => Promise<{
+            raw: (sql: string, bindings: string[]) => Promise<unknown>
+            commit: () => Promise<void>
+          }>
+        }
+        const requests = container.resolve(MercurModules.PRODUCT_EDIT) as {
+          listProductChanges: (filters: object) => Promise<{ status: string }[]>
+        }
+        const [categoryHere, categoryThere] = await products.createProductCategories([
+          { name: "Window here", is_active: true },
+          { name: "Window there", is_active: true },
+        ])
+        const [collectionHere, collectionThere] = await products.createProductCollections([
+          { title: "Window here", handle: "window-here" },
+          { title: "Window there", handle: "window-there" },
+        ])
+        const targets = {
+          categories: {
+            here: categoryHere.id,
+            there: categoryThere.id,
+            path: (target: string) => `product-categories/${target}/products`,
+          },
+          collection_id: {
+            here: collectionHere.id,
+            there: collectionThere.id,
+            path: (target: string) => `collections/${target}/products`,
+          },
+        }
+        const named = (value: unknown, field: keyof typeof targets): unknown =>
+          Array.isArray(value)
+            ? value.map((v) => named(typeof v === "string" ? v : (v as { id: string }).id, field))
+            : value === targets[field].here
+              ? "here"
+              : value === targets[field].there
+                ? "there"
+                : value
+        const live = async (id: string, field: keyof typeof targets) => {
+          const {
+            data: [product],
+          } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+            entity: "product",
+            fields: ["collection_id", "categories.id"],
+            filters: { id },
+          })
+          const { collection_id, categories } = product as {
+            collection_id: string | null
+            categories?: { id: string }[]
+          }
+          return named(field === "categories" ? categories ?? [] : collection_id, field)
+        }
+
+        const seen: Record<string, unknown> = {}
+        for (const field of ["categories", "collection_id"] as const) {
+          for (const from of ["here", "there"] as const) {
+            const { here, there, path } = targets[field]
+            const id = await published(`Window ${field} ${from}`)
+            await api.post(`/admin/${path(here)}`, { add: [id] }, adminHeaders)
+            const moved = await api.post(
+              `/vendor/${path(there)}`,
+              { add: [id] },
+              sellerHeaders,
+            )
+            const changeId = moved.data.product_changes[0].id as string
+
+            const hold = await db.transaction()
+            await hold.raw(`select id from product where id = ? for update`, [id])
+            await hold.raw(
+              `select product_id from product_category_product where product_id = ? for update`,
+              [id],
+            )
+            const confirmed = confirm(changeId)
+            await after(1500)
+            const [change] = await requests.listProductChanges({ id: changeId })
+            const window = { status: change.status, live: await live(id, field) }
+            const call = settle(
+              api.post(
+                `/vendor/${path(targets[field][from])}`,
+                { remove: [id] },
+                sellerHeaders,
+              ),
+            )
+            await after(1500)
+            await hold.commit()
+            await Promise.all([confirmed, call])
+
+            seen[`${field} off ${from}`] = {
+              window,
+              live: await live(id, field),
+              requested: named(await requested(id, field), field),
+            }
+          }
+        }
+
+        // What the same call gives right after the confirm.
+        expect(seen).toEqual({
+          "categories off here": {
+            window: { status: "confirmed", live: ["here"] },
+            live: ["there"],
+            requested: undefined,
+          },
+          "categories off there": {
+            window: { status: "confirmed", live: ["here"] },
+            live: ["there"],
+            requested: [],
+          },
+          "collection_id off here": {
+            window: { status: "confirmed", live: "here" },
+            live: "there",
+            requested: undefined,
+          },
+          "collection_id off there": {
+            window: { status: "confirmed", live: "here" },
+            live: "there",
+            requested: null,
+          },
+        })
+      })
     })
   },
 })

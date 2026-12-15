@@ -1,5 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import {
   ProductChangeActionType,
   ProductChangeDTO,
@@ -42,9 +42,13 @@ const categoryIds = (value: unknown): string[] =>
  * product already in place skips the maker check, since naming a link that is
  * there changes nothing; every other id is checked, so another store's draft
  * stays out of reach. Adds already in place and removes of a link the product
- * does not have write nothing. On a product the store may link they still go
- * through the save, which settles them under the product's lock: this read is
- * taken before it, while a confirm may be moving the product.
+ * does not have write nothing.
+ *
+ * This read is taken before the product's lock, while a confirm or another
+ * save may be changing the product, so it only decides who may link what and
+ * writes an unpublished product's link. A published product the store may link
+ * goes to the save with the link asked for, and the save works out its value
+ * under the lock (`productLinkUpdate`).
  */
 export const changeProductLinks = async (
   scope: MedusaContainer,
@@ -56,6 +60,13 @@ export const changeProductLinks = async (
 ): Promise<ProductChangeDTO[]> => {
   const add = batch.add ?? []
   const remove = batch.remove ?? []
+  const both = add.find((id) => remove.includes(id))
+  if (both) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `Product ${both} can't be both added and removed`
+    )
+  }
   const ids = Array.from(new Set([...add, ...remove]))
   if (!ids.length) {
     return []
@@ -144,51 +155,42 @@ export const changeProductLinks = async (
     await applyDirect(direct)
   }
 
+  // An add already in place skipped the maker check above: for a store that
+  // may not link the product it writes nothing.
   const mayLink = await getProductIdsSellerMayLink(
     scope,
     sellerId,
     ids.filter(isPublished)
   )
-  const inPlace = ids.filter(
-    (id) =>
-      mayLink.has(id) && !toAdd.includes(id) && !toRemove.includes(id)
-  )
 
   const changes: ProductChangeDTO[] = []
-  for (const id of new Set([
-    ...[...toAdd, ...toRemove].filter(isPublished),
-    ...inPlace,
-  ])) {
-    const link = linkOf(id)
-    const settling = inPlace.includes(id)
-    const removing = toRemove.includes(id)
-    // Added back to a category it is live in, the product keeps all its live
-    // categories, which takes the queued move back.
-    const live = categoryIds(byId.get(id)?.categories)
-    const added = live.includes(targetId) ? live : [targetId]
-    const update =
-      field === "categories"
-        ? {
-            categories: (toAdd.includes(id) ? added : (link as string[]))
-              .filter((categoryId) => !removing || categoryId !== targetId)
-              .map((categoryId) => ({ id: categoryId })),
-          }
-        : {
-            collection_id: settling
-              ? (link as string | null)
-              : removing
-                ? null
-                : targetId,
-          }
-
+  for (const id of ids.filter((id) => mayLink.has(id))) {
     const { result } = await productEditUpdateProductWorkflow(scope).run({
-      input: { product_id: id, created_by: sellerId, update },
+      input: {
+        product_id: id,
+        created_by: sellerId,
+        link: { field, target_id: targetId, remove: remove.includes(id) },
+      },
     })
-    // A link that was in place and still is leaves no request to report.
-    if (!settling || result.status !== ProductChangeStatus.CANCELED) {
+    if (
+      result.status !== ProductChangeStatus.CANCELED ||
+      (await heldActions(scope, result.id))
+    ) {
       changes.push(result)
     }
   }
 
   return changes
+}
+
+// A save that changes nothing opens a request without actions and cancels it
+// at once; one that takes a queued link back cancels a request that held it.
+const heldActions = async (scope: MedusaContainer, changeId: string) => {
+  const { data } = await scope.resolve(ContainerRegistrationKeys.QUERY).graph({
+    entity: "product_change_action",
+    fields: ["id"],
+    filters: { product_change_id: changeId },
+    pagination: { take: 1 },
+  })
+  return data.length > 0
 }
