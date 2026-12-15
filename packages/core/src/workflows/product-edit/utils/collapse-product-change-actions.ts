@@ -4,29 +4,31 @@ import {
   ProductChangeActionType,
 } from "@mercurjs/types"
 
-// Relation arrays compare as sorted ids and image arrays as sorted urls (the
-// live product is read with urls only, the media form sends ids too). A key
-// set to an empty string counts as absent, which is how the metadata form
-// removes one, and an empty string as null, so clearing a text field reads as
-// equal to an unset one.
+// Relation arrays compare as sorted ids. Image arrays compare as urls in their
+// order, because Medusa ranks images by their index (the live product is read
+// with urls only, the media form sends ids too). A key set to an empty string
+// counts as absent, which is how the metadata form removes one, an object left
+// with no key as unset, and an empty string as null, so clearing a text field
+// reads as equal to an unset one.
+const isImage = (item: unknown) =>
+  !!item && typeof item === "object" && "url" in item
+
 const normalizeFieldValue = (value: unknown): unknown => {
   if (Array.isArray(value)) {
-    return value
-      .map((item) => {
-        if (item && typeof item === "object" && "url" in item) {
-          return (item as { url: string }).url
-        }
-        if (item && typeof item === "object" && "id" in item) {
-          return (item as { id: string }).id
-        }
-        return item
-      })
-      .sort()
+    const keys = value.map((item) => {
+      if (isImage(item)) {
+        return (item as { url: string }).url
+      }
+      if (item && typeof item === "object" && "id" in item) {
+        return (item as { id: string }).id
+      }
+      return item
+    })
+    return value.length && value.every(isImage) ? keys : keys.sort()
   }
   if (value && typeof value === "object" && !(value instanceof Date)) {
-    return Object.fromEntries(
-      Object.entries(value).filter(([, entry]) => entry !== "")
-    )
+    const entries = Object.entries(value).filter(([, entry]) => entry !== "")
+    return entries.length ? Object.fromEntries(entries) : null
   }
   return value === "" ? null : (value ?? null)
 }

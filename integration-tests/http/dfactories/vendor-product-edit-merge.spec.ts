@@ -467,6 +467,100 @@ medusaIntegrationTestRunner({
         expect((await product(id)).title).toBe("Reject me")
       })
 
+      const withImages = async (title: string) => {
+        const res = await api.post(
+          `/vendor/products`,
+          {
+            title,
+            status: "proposed",
+            variants: [{ title: "Default" }],
+            images: ["a", "b", "c"].map((name) => ({
+              url: `https://images.test/${title.replace(/ /g, "-")}-${name}.png`,
+            })),
+          },
+          sellerHeaders,
+        )
+        return res.data.product.id as string
+      }
+
+      const images = async (id: string) =>
+        (await api.get(`/vendor/products/${id}?fields=id,*images`, sellerHeaders))
+          .data.product.images as { id: string; url: string }[]
+
+      const urls = (list: { url: string }[]) => list.map((image) => image.url)
+
+      it("applies a draft's images in the order the store saves them", async () => {
+        const id = await withImages("Draft order")
+        const before = await images(id)
+
+        await api.post(
+          `/vendor/products/${id}`,
+          { images: [...before].reverse() },
+          sellerHeaders,
+        )
+
+        expect(urls(await images(id))).toEqual(urls(before).reverse())
+      })
+
+      it("queues a new image order for review and applies it on confirm", async () => {
+        const id = await withImages("Published order")
+        await publish(id)
+        const before = await images(id)
+
+        // The media form sends each image with its id.
+        const untouched = await api.post(
+          `/vendor/products/${id}`,
+          { images: before },
+          sellerHeaders,
+        )
+        const reordered = await api.post(
+          `/vendor/products/${id}`,
+          { images: [...before].reverse() },
+          sellerHeaders,
+        )
+        const whileQueued = urls(await images(id))
+        await confirm(reordered.data.product_change.id)
+
+        expect({
+          untouched: untouched.data.product_change.status,
+          reordered: reordered.data.product_change.status,
+          whileQueued,
+          confirmed: urls(await images(id)),
+        }).toEqual({
+          untouched: ProductChangeStatus.CANCELED,
+          reordered: ProductChangeStatus.PENDING,
+          whileQueued: urls(before),
+          confirmed: urls(before).reverse(),
+        })
+      })
+
+      it("takes a queued image order back when the store restores the live order", async () => {
+        const id = await withImages("Order back")
+        await publish(id)
+        const before = await images(id)
+
+        await api.post(
+          `/vendor/products/${id}`,
+          { images: [...before].reverse() },
+          sellerHeaders,
+        )
+        const back = await api.post(
+          `/vendor/products/${id}`,
+          { images: before },
+          sellerHeaders,
+        )
+
+        expect({
+          status: back.data.product_change.status,
+          store_preview: await storePreview(id),
+          live: urls(await images(id)),
+        }).toEqual({
+          status: ProductChangeStatus.CANCELED,
+          store_preview: null,
+          live: urls(before),
+        })
+      })
+
       it("answers 404 to a review of a request that does not exist", async () => {
         const statuses = await Promise.all(
           ["confirm", "reject", "cancel"].map((action) =>

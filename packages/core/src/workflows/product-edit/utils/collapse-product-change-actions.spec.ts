@@ -273,19 +273,30 @@ describe("collapseProductChangeActions", () => {
 })
 
 describe("sameFieldValue", () => {
-  it("compares images by url, the way the live product is read", () => {
+  it("compares images by url and in order, the way the live product is read", () => {
     const live = [{ url: "u1" }, { url: "u2" }]
     expect({
-      mediaForm: sameFieldValue([{ url: "u2", id: "img_2" }, { url: "u1", id: "img_1" }], live),
+      mediaForm: sameFieldValue([{ url: "u1", id: "img_1" }, { url: "u2", id: "img_2" }], live),
+      reordered: sameFieldValue([{ url: "u2", id: "img_2" }, { url: "u1", id: "img_1" }], live),
       newUpload: sameFieldValue([{ url: "u1", id: "img_1" }, { url: "u3", id: "tmp_3" }], live),
-      categories: sameFieldValue([{ id: "pcat_1" }], [{ id: "pcat_1", name: "Cups" }]),
-    }).toEqual({ mediaForm: true, newUpload: false, categories: true })
+      categories: sameFieldValue(
+        [{ id: "pcat_2" }, { id: "pcat_1" }],
+        [{ id: "pcat_1", name: "Cups" }, { id: "pcat_2" }],
+      ),
+    }).toEqual({ mediaForm: true, reordered: false, newUpload: false, categories: true })
   })
 
   it("reads a metadata key the form sends as empty as removed", () => {
     expect({
       removedAgain: sameFieldValue({ a: "x", b: "" }, { a: "x" }),
       removedLive: sameFieldValue({ a: "x", b: "" }, { a: "x", b: "y" }),
-    }).toEqual({ removedAgain: true, removedLive: false })
+      emptiedToNull: sameFieldValue(null, {}),
+      lastKeyRemoved: sameFieldValue({ b: "" }, {}),
+    }).toEqual({
+      removedAgain: true,
+      removedLive: false,
+      emptiedToNull: true,
+      lastKeyRemoved: true,
+    })
   })
 })
