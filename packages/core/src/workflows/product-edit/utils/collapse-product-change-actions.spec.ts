@@ -1,7 +1,10 @@
 import { ProductChangeActionType } from "@mercurjs/types"
 import { describe, expect, it } from "vitest"
 
-import { collapseProductChangeActions } from "./collapse-product-change-actions"
+import {
+  collapseProductChangeActions,
+  sameFieldValue,
+} from "./collapse-product-change-actions"
 
 let ordering = 0
 const action = (
@@ -266,5 +269,23 @@ describe("collapseProductChangeActions", () => {
     ])
 
     expect(collapsed).toHaveLength(3)
+  })
+})
+
+describe("sameFieldValue", () => {
+  it("compares images by url, the way the live product is read", () => {
+    const live = [{ url: "u1" }, { url: "u2" }]
+    expect({
+      mediaForm: sameFieldValue([{ url: "u2", id: "img_2" }, { url: "u1", id: "img_1" }], live),
+      newUpload: sameFieldValue([{ url: "u1", id: "img_1" }, { url: "u3", id: "tmp_3" }], live),
+      categories: sameFieldValue([{ id: "pcat_1" }], [{ id: "pcat_1", name: "Cups" }]),
+    }).toEqual({ mediaForm: true, newUpload: false, categories: true })
+  })
+
+  it("reads a metadata key the form sends as empty as removed", () => {
+    expect({
+      removedAgain: sameFieldValue({ a: "x", b: "" }, { a: "x" }),
+      removedLive: sameFieldValue({ a: "x", b: "" }, { a: "x", b: "y" }),
+    }).toEqual({ removedAgain: true, removedLive: false })
   })
 })

@@ -4,21 +4,29 @@ import {
   ProductChangeActionType,
 } from "@mercurjs/types"
 
-// Relation and image arrays compare as sorted ids or urls, and an empty string
-// as null, so clearing a text field reads as equal to an unset one.
+// Relation arrays compare as sorted ids and image arrays as sorted urls (the
+// live product is read with urls only, the media form sends ids too). A key
+// set to an empty string counts as absent, which is how the metadata form
+// removes one, and an empty string as null, so clearing a text field reads as
+// equal to an unset one.
 const normalizeFieldValue = (value: unknown): unknown => {
   if (Array.isArray(value)) {
     return value
       .map((item) => {
-        if (item && typeof item === "object" && "id" in item) {
-          return (item as { id: string }).id
-        }
         if (item && typeof item === "object" && "url" in item) {
           return (item as { url: string }).url
+        }
+        if (item && typeof item === "object" && "id" in item) {
+          return (item as { id: string }).id
         }
         return item
       })
       .sort()
+  }
+  if (value && typeof value === "object" && !(value instanceof Date)) {
+    return Object.fromEntries(
+      Object.entries(value).filter(([, entry]) => entry !== "")
+    )
   }
   return value === "" ? null : (value ?? null)
 }
