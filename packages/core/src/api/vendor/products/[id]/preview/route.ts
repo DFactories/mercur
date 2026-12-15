@@ -27,6 +27,8 @@ export const GET = async (
       created_by: sellerId,
       status: ProductChangeStatus.PENDING,
     },
+    // The oldest, which a save joins (prepare-product-edit).
+    pagination: { order: { created_at: "ASC" } },
   })
 
   const change = changes[0] as

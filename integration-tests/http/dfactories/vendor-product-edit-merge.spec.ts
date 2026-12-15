@@ -5,6 +5,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import {
+  MercurModules,
   ProductChangeActionType,
   ProductChangeStatus,
 } from "@mercurjs/types"
@@ -29,6 +30,7 @@ medusaIntegrationTestRunner({
     describe("Vendor edits to a published product join the open request", () => {
       let container: MedusaContainer
       let sellerHeaders: { headers: Record<string, string> }
+      let sellerId: string
 
       beforeAll(() => {
         container = getContainer()
@@ -41,6 +43,7 @@ medusaIntegrationTestRunner({
           name: "Merge Seller",
         })
         sellerHeaders = res.headers
+        sellerId = res.seller.id
       })
 
       const createDraft = async (title: string) => {
@@ -256,6 +259,34 @@ medusaIntegrationTestRunner({
           afterRelease: 2,
           status: ProductChangeStatus.PENDING,
         })
+      })
+
+      it("shows the store the request its next save joins", async () => {
+        const id = await createDraft("Two requests")
+        await publish(id)
+        const first = await api.post(
+          `/vendor/products/${id}`,
+          { title: "Older" },
+          sellerHeaders,
+        )
+        // Two first saves at the same moment can each open a request.
+        const requests = container.resolve(MercurModules.PRODUCT_EDIT) as {
+          createProductChanges: (data: object[]) => Promise<unknown>
+          updateProductChanges: (data: object) => Promise<unknown>
+        }
+        await requests.createProductChanges([
+          { product_id: id, created_by: sellerId, status: ProductChangeStatus.PENDING },
+        ])
+        // Touched last, the older request is still the one a save joins.
+        await requests.updateProductChanges({
+          id: first.data.product_change.id,
+          internal_note: "touched",
+        })
+
+        const shown = (
+          await api.get(`/vendor/products/${id}/preview`, sellerHeaders)
+        ).data.product_change
+        expect(shown?.id).toBe(first.data.product_change.id)
       })
 
       it("merges two edits of one variant", async () => {
