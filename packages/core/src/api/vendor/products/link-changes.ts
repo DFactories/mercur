@@ -173,7 +173,7 @@ export const changeProductLinks = async (
         link: { field, target_id: targetId, remove: remove.includes(id) },
       },
     })
-    if (await holdsLink(scope, result.id, field)) {
+    if (await holdsLink(scope, result, field)) {
       changes.push(result)
     }
   }
@@ -182,19 +182,28 @@ export const changeProductLinks = async (
 }
 
 // The save answers the store's open request even when the link was already in
-// place, and a save that changes nothing opens a request without actions and
-// cancels it at once: only a request that holds this link is the call's.
+// place or was just taken back, and a save that changes nothing opens a request
+// without actions and cancels it at once. The call answers a request only while
+// it still holds this link as the operator would see it, or when taking the
+// link back emptied and canceled it.
 const holdsLink = async (
   scope: MedusaContainer,
-  changeId: string,
+  change: ProductChangeDTO,
   field: ProductLinkIntent["field"]
 ) => {
   const { data } = await scope.resolve(ContainerRegistrationKeys.QUERY).graph({
     entity: "product_change_action",
-    fields: ["details"],
-    filters: { product_change_id: changeId },
+    fields: ["id", "product_id", "action", "details", "ordering", "created_at"],
+    filters: { product_change_id: change.id },
   })
-  return (data as { details?: { field?: unknown } | null }[]).some(
-    ({ details }) => details?.field === field
+  const actions = data as CollapsibleProductChangeAction[]
+  return (
+    change.status === ProductChangeStatus.CANCELED
+      ? actions
+      : collapseProductChangeActions(actions)
+  ).some(
+    (action) =>
+      action.action === ProductChangeActionType.UPDATE &&
+      action.details?.field === field
   )
 }

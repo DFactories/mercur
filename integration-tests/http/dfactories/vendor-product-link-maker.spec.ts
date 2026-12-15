@@ -409,7 +409,7 @@ medusaIntegrationTestRunner({
           live: await read(product),
         }).toEqual({
           afterCategory: {
-            status: "pending",
+            status: undefined,
             requested: { collection_id: collection.id },
           },
           afterCollection: { status: "canceled", requested: null },
@@ -527,7 +527,7 @@ medusaIntegrationTestRunner({
           afterCollection: await requested(master, storeA),
           live: await read(master),
         }).toEqual({
-          categoryBack: [200, "pending"],
+          categoryBack: [200, undefined],
           afterCategory: { collection_id: null },
           collectionBack: [200, "canceled"],
           afterCollection: null,
@@ -668,19 +668,30 @@ medusaIntegrationTestRunner({
           { remove: [master] },
           storeA
         )
+        const queued = await requested(master, storeA)
+        // Taking the move back leaves the request with the title only.
+        const back = await linkTo(
+          `/vendor/product-categories/${here.id}/products`,
+          { add: [master] },
+          storeA
+        )
 
         expect({
           inPlace: inPlace.changes?.map(({ status }) => status),
           moved: moved.changes?.map(({ status }) => status),
           again: again.changes?.map(({ status }) => status),
           offHere: offHere.changes?.map(({ status }) => status),
+          queued,
+          back: back.changes?.map(({ status }) => status),
           requested: await requested(master, storeA),
         }).toEqual({
           inPlace: [],
           moved: ["pending"],
           again: ["pending"],
           offHere: ["pending"],
-          requested: { title: "Queued title", categories: [there.id] },
+          queued: { title: "Queued title", categories: [there.id] },
+          back: [],
+          requested: { title: "Queued title" },
         })
       })
     })
