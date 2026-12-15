@@ -365,6 +365,137 @@ medusaIntegrationTestRunner({
           })
         })
 
+        describe("an image the request links to a variant and the product loses", () => {
+          const urlC = "https://cdn.test/cup-c.jpg"
+
+          const productImages = async (id: string) => {
+            const { data } = await container
+              .resolve(ContainerRegistrationKeys.QUERY)
+              .graph({
+                entity: "product",
+                fields: ["images.id", "images.url"],
+                filters: { id },
+              })
+            return Object.fromEntries(
+              (data[0] as { images: { id: string; url: string }[] }).images.map(
+                (image) => [image.url, image.id],
+              ),
+            ) as Record<string, string>
+          }
+
+          const createWithThree = async () => {
+            const draft = await createDraft({
+              images: [{ url: urlA }, { url: urlB }, { url: urlC }],
+            })
+            await publish(draft.id)
+            return { ...draft, ids: await productImages(draft.id) }
+          }
+
+          // The product-page delete sends the images it keeps, with their ids.
+          const keep = (id: string, ids: Record<string, string>, urls: string[]) =>
+            api.post(
+              `/vendor/products/${id}`,
+              { images: urls.map((url) => ({ id: ids[url], url })) },
+              sellerHeaders,
+            )
+
+          const shown = async (id: string) => {
+            const { data } = await api.get(`/admin/products/${id}/preview`, adminHeaders)
+            return { id: data.product_change?.id as string, revision: data.revision as number }
+          }
+
+          const answer = (call: Promise<{ status: number }>) =>
+            call
+              .then(({ status }) => ({ status }))
+              .catch(
+                (e: { response: { status: number; data: { message: string } } }) => ({
+                  status: e.response.status,
+                  message: e.response.data.message,
+                }),
+              )
+
+          it.each(["deleted first", "linked first"])(
+            "refuses the confirm before it writes anything, %s",
+            async (order) => {
+              // Before: the confirm deleted the image, then failed to link it,
+              // and left the product without it while the request stayed
+              // pending; a decline then kept the deletion live.
+              const { id, variantId, ids } = await createWithThree()
+              const remove = () => keep(id, ids, [urlA, urlC])
+              const link = () =>
+                editVariant(id, variantId, { images: { add: [ids[urlB]], remove: [] } })
+              if (order === "deleted first") {
+                await remove()
+                await link()
+              } else {
+                await link()
+                await remove()
+              }
+
+              const review = await shown(id)
+              const confirmed = await answer(
+                api.post(
+                  `/admin/product-changes/${review.id}/confirm`,
+                  { revision: review.revision },
+                  adminHeaders,
+                ),
+              )
+              const afterConfirm = {
+                images: await productImages(id),
+                variant: (await liveVariant(variantId)).image_ids,
+                review: await shown(id),
+              }
+              const declined = await answer(
+                api.post(
+                  `/admin/product-changes/${review.id}/reject`,
+                  { revision: review.revision },
+                  adminHeaders,
+                ),
+              )
+
+              expect({
+                confirmed,
+                afterConfirm,
+                declined,
+                afterDecline: await productImages(id),
+              }).toEqual({
+                confirmed: {
+                  status: 400,
+                  message: "apiErrors.product.requestLinksMissingImage",
+                },
+                afterConfirm: { images: ids, variant: [], review },
+                declined: { status: 200 },
+                afterDecline: ids,
+              })
+            },
+          )
+
+          it("confirms a link to an image the request keeps", async () => {
+            const { id, variantId, ids } = await createWithThree()
+            await keep(id, ids, [urlA, urlC])
+            await editVariant(id, variantId, { images: { add: [ids[urlC]], remove: [] } })
+
+            const review = await shown(id)
+            const confirmed = await answer(
+              api.post(
+                `/admin/product-changes/${review.id}/confirm`,
+                { revision: review.revision },
+                adminHeaders,
+              ),
+            )
+
+            expect({
+              confirmed,
+              images: await productImages(id),
+              variant: (await liveVariant(variantId)).image_ids,
+            }).toEqual({
+              confirmed: { status: 200 },
+              images: { [urlA]: ids[urlA], [urlC]: ids[urlC] },
+              variant: [ids[urlC]],
+            })
+          })
+        })
+
         it("queues the thumbnail cleared with the image it pointed at", async () => {
           // Before: the diff never read the live thumbnail, so a null sent
           // here matched "nothing" and the confirm kept image A's thumbnail.

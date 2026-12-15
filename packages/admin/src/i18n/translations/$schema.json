@@ -13702,6 +13702,9 @@
             "requestChangedSinceReview": {
               "type": "string"
             },
+            "requestLinksMissingImage": {
+              "type": "string"
+            },
             "variantOnSale": {
               "type": "string"
             },
