@@ -6,7 +6,11 @@ import {
   WorkflowResponse,
   type ReturnWorkflow,
 } from "@medusajs/framework/workflows-sdk"
-import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
+import {
+  acquireLockStep,
+  releaseLockStep,
+  useQueryGraphStep,
+} from "@medusajs/medusa/core-flows"
 import {
   CreateProductChangeActionDTO,
   ProductChangeActionType,
@@ -23,6 +27,7 @@ import {
   type CollapsibleProductChangeAction,
   sameFieldValue,
 } from "../utils/collapse-product-change-actions"
+import { productEditLockKey } from "../utils/product-change-lock"
 import { prepareProductEditWorkflow } from "./prepare-product-edit"
 import { stageProductChangeWorkflow } from "./stage-product-change"
 
@@ -65,6 +70,14 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
 > = createWorkflow(
   productEditUpdateVariantsWorkflowId,
   function (input: ProductEditUpdateVariantsWorkflowInput) {
+    const productLockKey = transform({ input }, ({ input }) =>
+      productEditLockKey(input.product_id),
+    )
+
+    acquireLockStep({ key: productLockKey, timeout: 10, ttl: 60 }).config({
+      name: "product-edit-acquire-lock",
+    })
+
     const editMode = prepareProductEditWorkflow.runAsStep({
       input: transform({ input }, ({ input }) => ({
         product_id: input.product_id,
@@ -314,6 +327,10 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
           existing_change_id: editMode.existing_change_id,
         }),
       ),
+    })
+
+    releaseLockStep({ key: productLockKey }).config({
+      name: "product-edit-release-lock",
     })
 
     return new WorkflowResponse(change)

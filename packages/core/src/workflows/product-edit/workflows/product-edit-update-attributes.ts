@@ -7,7 +7,11 @@ import {
   transform,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
+import {
+  acquireLockStep,
+  releaseLockStep,
+  useQueryGraphStep,
+} from "@medusajs/medusa/core-flows"
 import {
   AttributeType,
   CreateProductChangeActionDTO,
@@ -19,6 +23,7 @@ import {
 
 import { validateVariantAxesDetachableStep } from "../../product-attribute/steps"
 import { validateProductAttributeBatchRefsWorkflow } from "../../product-attribute/workflows/validate-product-attribute-batch-refs"
+import { productEditLockKey } from "../utils/product-change-lock"
 import { prepareProductEditWorkflow } from "./prepare-product-edit"
 import { stageProductChangeWorkflow } from "./stage-product-change"
 
@@ -51,6 +56,14 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
 > = createWorkflow(
   productEditUpdateAttributesWorkflowId,
   function (input: ProductEditUpdateAttributesWorkflowInput) {
+    const productLockKey = transform({ input }, ({ input }) =>
+      productEditLockKey(input.product_id),
+    )
+
+    acquireLockStep({ key: productLockKey, timeout: 10, ttl: 60 }).config({
+      name: "product-edit-acquire-lock",
+    })
+
     // Refused here rather than at confirm, where it would hold up every other
     // edit waiting in the same request.
     validateProductAttributeBatchRefsWorkflow.runAsStep({
@@ -181,6 +194,10 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
           existing_change_id: editMode.existing_change_id,
         }),
       ),
+    })
+
+    releaseLockStep({ key: productLockKey }).config({
+      name: "product-edit-release-lock",
     })
 
     const productChangeCreated = createHook("productChangeCreated", {

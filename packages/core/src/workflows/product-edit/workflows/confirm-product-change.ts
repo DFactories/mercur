@@ -19,7 +19,10 @@ import {
   confirmProductChangeValidationStep,
   confirmProductChangesStep,
 } from "../steps"
-import { productChangeLockKey } from "../utils/product-change-lock"
+import {
+  productChangeLockKey,
+  productEditLockKey,
+} from "../utils/product-change-lock"
 import { applyProductChangeActionsWorkflow } from "./apply-product-change-actions"
 
 export type ConfirmProductChangeWorkflowInput = {
@@ -51,6 +54,30 @@ export const confirmProductChangeWorkflow: ReturnWorkflow<
   confirmProductChangeWorkflowId,
   function (input: ConfirmProductChangeWorkflowInput) {
     const validate = createHook("validate", { input })
+
+    const { data: changedProducts } = useQueryGraphStep({
+      entity: "product_change",
+      fields: ["id", "product_id"],
+      filters: { id: input.ids },
+    }).config({ name: "pc-confirm-load-products" })
+
+    const productLockKeys = transform(
+      { changedProducts },
+      ({ changedProducts }) =>
+        Array.from(
+          new Set(
+            (changedProducts as { product_id: string }[]).map((change) =>
+              productEditLockKey(change.product_id),
+            ),
+          ),
+        ).sort(),
+    )
+
+    // Not on a sub-workflow: auto-confirm runs inside a save that already
+    // holds this lock, and a lock with no owner does not re-enter.
+    acquireLockStep({ key: productLockKeys, timeout: 10, ttl: 60 }).config({
+      name: "pc-confirm-acquire-product-lock",
+    })
 
     const lockKeys = transform({ input }, ({ input }) =>
       input.ids.map(productChangeLockKey),
@@ -96,6 +123,10 @@ export const confirmProductChangeWorkflow: ReturnWorkflow<
 
     releaseLockStep({ key: lockKeys, executeOnSubWorkflow: true }).config({
       name: "pc-confirm-release-lock",
+    })
+
+    releaseLockStep({ key: productLockKeys }).config({
+      name: "pc-confirm-release-product-lock",
     })
 
     emitEventStep({

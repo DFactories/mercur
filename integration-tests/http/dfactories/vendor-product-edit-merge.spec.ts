@@ -467,6 +467,19 @@ medusaIntegrationTestRunner({
         expect((await product(id)).title).toBe("Reject me")
       })
 
+      it("answers 404 to a review of a request that does not exist", async () => {
+        const statuses = await Promise.all(
+          ["confirm", "reject", "cancel"].map((action) =>
+            api
+              .post(`/admin/product-changes/pc_missing/${action}`, {}, adminHeaders)
+              .then((res) => res.status)
+              .catch((e: { response: { status: number } }) => e.response.status),
+          ),
+        )
+
+        expect(statuses).toEqual([404, 404, 404])
+      })
+
       it("opens a new request once the previous one was confirmed", async () => {
         const id = await createDraft("After review")
         await publish(id)

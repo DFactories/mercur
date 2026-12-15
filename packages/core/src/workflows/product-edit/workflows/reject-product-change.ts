@@ -8,10 +8,13 @@ import {
   type ReturnWorkflow,
 } from "@medusajs/framework/workflows-sdk"
 import {
+  acquireLockStep,
   emitEventStep,
+  releaseLockStep,
   useQueryGraphStep,
 } from "@medusajs/medusa/core-flows"
 
+import { productEditLockKey } from "../utils/product-change-lock"
 import { ProductChangeWorkflowEvents } from "../events"
 import {
   declineProductChangeStep,
@@ -47,6 +50,24 @@ export const rejectProductChangeWorkflow: ReturnWorkflow<
   function (input: RejectProductChangeWorkflowInput) {
     const validate = createHook("validate", { input })
 
+    const { data: changedProducts } = useQueryGraphStep({
+      entity: "product_change",
+      fields: ["id", "product_id"],
+      filters: { id: input.id },
+    }).config({ name: "pc-reject-load-product" })
+
+    const productLockKey = transform(
+      { changedProducts },
+      ({ changedProducts }) =>
+        (changedProducts as { product_id: string }[]).map((change) =>
+          productEditLockKey(change.product_id),
+        ),
+    )
+
+    acquireLockStep({ key: productLockKey, timeout: 10, ttl: 60 }).config({
+      name: "pc-reject-acquire-product-lock",
+    })
+
     const { data: changes } = useQueryGraphStep({
       entity: "product_change",
       fields: ["id", "status"],
@@ -62,6 +83,10 @@ export const rejectProductChangeWorkflow: ReturnWorkflow<
       id: input.id,
       declined_by: input.declined_by,
       declined_reason: input.declined_reason,
+    })
+
+    releaseLockStep({ key: productLockKey }).config({
+      name: "pc-reject-release-product-lock",
     })
 
     emitEventStep({

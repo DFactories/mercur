@@ -12,7 +12,7 @@ import {
   type CollapsibleProductChangeAction,
 } from "../../../workflows/product-edit/utils/collapse-product-change-actions"
 import { productEditUpdateProductWorkflow } from "../../../workflows/product-edit/workflows/product-edit-update-product"
-import { ensureSellerOwnsProduct } from "./helpers"
+import { ensureSellerOwnsProduct, getProductIdsSellerMayLink } from "./helpers"
 
 export type ProductLinkBatch = { add: string[]; remove: string[] }
 
@@ -39,11 +39,12 @@ const categoryIds = (value: unknown): string[] =>
  *
  * A published product's link is read as the store's own open request leaves
  * it, so a second change joins the first instead of replacing it. A published
- * product already in place skips the maker check, because the panel resends a
- * category's current products and some may be other stores' published masters;
- * every other id is checked, so another store's draft stays out of reach.
- * Adds already in place and removes of a link the product does not have write
- * nothing.
+ * product already in place skips the maker check, since naming a link that is
+ * there changes nothing; every other id is checked, so another store's draft
+ * stays out of reach. Adds already in place and removes of a link the product
+ * does not have write nothing. On a product the store may link they still go
+ * through the save, which settles them under the product's lock: this read is
+ * taken before it, while a confirm may be moving the product.
  */
 export const changeProductLinks = async (
   scope: MedusaContainer,
@@ -143,9 +144,23 @@ export const changeProductLinks = async (
     await applyDirect(direct)
   }
 
+  const mayLink = await getProductIdsSellerMayLink(
+    scope,
+    sellerId,
+    ids.filter(isPublished)
+  )
+  const inPlace = ids.filter(
+    (id) =>
+      mayLink.has(id) && !toAdd.includes(id) && !toRemove.includes(id)
+  )
+
   const changes: ProductChangeDTO[] = []
-  for (const id of new Set([...toAdd, ...toRemove].filter(isPublished))) {
+  for (const id of new Set([
+    ...[...toAdd, ...toRemove].filter(isPublished),
+    ...inPlace,
+  ])) {
     const link = linkOf(id)
+    const settling = inPlace.includes(id)
     const removing = toRemove.includes(id)
     const update =
       field === "categories"
@@ -154,12 +169,21 @@ export const changeProductLinks = async (
               .filter((categoryId) => !removing || categoryId !== targetId)
               .map((categoryId) => ({ id: categoryId })),
           }
-        : { collection_id: removing ? null : targetId }
+        : {
+            collection_id: settling
+              ? (link as string | null)
+              : removing
+                ? null
+                : targetId,
+          }
 
     const { result } = await productEditUpdateProductWorkflow(scope).run({
       input: { product_id: id, created_by: sellerId, update },
     })
-    changes.push(result)
+    // A link that was in place and still is leaves no request to report.
+    if (!settling || result.status !== ProductChangeStatus.CANCELED) {
+      changes.push(result)
+    }
   }
 
   return changes
