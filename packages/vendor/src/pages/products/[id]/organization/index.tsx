@@ -12,7 +12,7 @@ export const Component = () => {
   const { t } = useTranslation()
 
   const { product, isLoading, isError, error } = usePendingProduct(id!, {
-    fields: "*categories",
+    fields: "*categories,*tags",
   })
 
   if (isError) {
