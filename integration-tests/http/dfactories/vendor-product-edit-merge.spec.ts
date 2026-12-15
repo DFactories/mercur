@@ -325,6 +325,29 @@ medusaIntegrationTestRunner({
         expect(shown?.id).toBe(first.data.product_change.id)
       })
 
+      it("withdraws every request the store has pending on the product", async () => {
+        const id = await createDraft("Two requests to withdraw")
+        await publish(id)
+        await api.post(`/vendor/products/${id}`, { title: "First" }, sellerHeaders)
+        // Two first saves at the same moment can each open a request.
+        const requests = container.resolve(MercurModules.PRODUCT_EDIT) as {
+          createProductChanges: (data: object[]) => Promise<unknown>
+          listProductChanges: (filters: object) => Promise<{ id: string }[]>
+        }
+        await requests.createProductChanges([
+          { product_id: id, created_by: sellerId, status: ProductChangeStatus.PENDING },
+        ])
+
+        const canceled = await api.post(`/vendor/products/${id}/cancel`, {}, sellerHeaders)
+
+        const left = await requests.listProductChanges({
+          product_id: id,
+          created_by: sellerId,
+          status: ProductChangeStatus.PENDING,
+        })
+        expect({ status: canceled.status, left }).toEqual({ status: 200, left: [] })
+      })
+
       it("merges two edits of one variant", async () => {
         const id = await createDraft("Variant merge")
         await publish(id)
