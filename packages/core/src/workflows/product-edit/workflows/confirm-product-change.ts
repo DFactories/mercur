@@ -56,7 +56,14 @@ export const confirmProductChangeWorkflow: ReturnWorkflow<
       input.ids.map(productChangeLockKey),
     )
 
-    acquireLockStep({ key: lockKeys, timeout: 10, ttl: 60 }).config({
+    // Auto-confirm runs this workflow as a step, where Medusa skips a lock
+    // step unless it is told otherwise.
+    acquireLockStep({
+      key: lockKeys,
+      timeout: 10,
+      ttl: 60,
+      executeOnSubWorkflow: true,
+    }).config({
       name: "pc-confirm-acquire-lock",
     })
 
@@ -87,7 +94,7 @@ export const confirmProductChangeWorkflow: ReturnWorkflow<
       input: { change_ids: input.ids },
     })
 
-    releaseLockStep({ key: lockKeys }).config({
+    releaseLockStep({ key: lockKeys, executeOnSubWorkflow: true }).config({
       name: "pc-confirm-release-lock",
     })
 

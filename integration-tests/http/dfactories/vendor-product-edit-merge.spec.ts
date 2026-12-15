@@ -10,6 +10,8 @@ import {
   ProductChangeStatus,
 } from "@mercurjs/types"
 
+import { autoConfirmProductChangeWorkflow } from "@mercurjs/core/workflows"
+
 import {
   adminHeaders,
   createAdminUser,
@@ -258,6 +260,40 @@ medusaIntegrationTestRunner({
           whileHeld: 1,
           afterRelease: 2,
           status: ProductChangeStatus.PENDING,
+        })
+      })
+
+      it("auto-confirms a request only once nobody else holds it", async () => {
+        const id = await createDraft("Held confirm")
+        await publish(id)
+        const queued = await api.post(
+          `/vendor/products/${id}`,
+          { title: "Confirmed later" },
+          sellerHeaders,
+        )
+
+        // An operator's save confirms its request through auto-confirm, which
+        // runs the confirm as a step.
+        const key = `product-change:${queued.data.product_change.id}`
+        const locking = container.resolve(Modules.LOCKING)
+        await locking.acquire(key, { expire: 30 })
+        const run = autoConfirmProductChangeWorkflow(container).run({
+          input: { change_id: queued.data.product_change.id, force: true },
+        })
+        const whileHeld = await new Promise((resolve) => setTimeout(resolve, 1500))
+          .then(() => storePreview(id))
+          .then((change) => change?.status ?? null)
+          .finally(() => locking.release(key))
+        await run
+
+        expect({
+          whileHeld,
+          afterRelease: await storePreview(id),
+          title: (await product(id)).title,
+        }).toEqual({
+          whileHeld: ProductChangeStatus.PENDING,
+          afterRelease: null,
+          title: "Confirmed later",
         })
       })
 
