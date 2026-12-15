@@ -22,7 +22,7 @@ import { useProductTableColumns } from "@hooks/table/columns/use-product-table-c
 import { useProductTableFilters } from "@hooks/table/filters/use-product-table-filters"
 import { useProductTableQuery } from "@hooks/table/query/use-product-table-query"
 import { useDataTable } from "@hooks/use-data-table"
-import { isQueuedForReview } from "@lib/product-change"
+import { canLinkProduct, isQueuedForReview } from "@lib/product-change"
 import { ExtendedAdminProduct } from "@custom-types/products"
 
 type EditCategoryProductsFormProps = {
@@ -97,13 +97,16 @@ export const EditCategoryProductsForm = ({
     count,
     pageSize: PAGE_SIZE,
     prefix: PREFIX,
-    enableRowSelection: (row) => {
-      return !products.some((p) => p.id === row.original.id)
-    },
+    enableRowSelection: (row) =>
+      !products.some((p) => p.id === row.original.id) &&
+      canLinkProduct(row.original),
     enablePagination: true,
     rowSelection: {
       state: selection,
       updater,
+    },
+    meta: {
+      productIds: products.map((p) => p.id),
     },
   })
 
@@ -215,14 +218,16 @@ const useColumns = () => {
             />
           )
         },
-        cell: ({ row }) => {
-          const isPreSelected = !row.getCanSelect()
+        cell: ({ row, table }) => {
+          const { productIds } = table.options.meta as { productIds: string[] }
+          const isPreSelected = productIds.includes(row.original.id)
+          const isLocked = !isPreSelected && !row.getCanSelect()
           const isSelected = row.getIsSelected() || isPreSelected
 
           const Component = (
             <Checkbox
               checked={isSelected}
-              disabled={isPreSelected}
+              disabled={isPreSelected || isLocked}
               onCheckedChange={(value) => row.toggleSelected(!!value)}
               onClick={(e) => {
                 e.stopPropagation()
@@ -230,10 +235,14 @@ const useColumns = () => {
             />
           )
 
-          if (isPreSelected) {
+          if (isPreSelected || isLocked) {
             return (
               <Tooltip
-                content={t("categories.products.add.disabledTooltip")}
+                content={t(
+                  isPreSelected
+                    ? "categories.products.add.disabledTooltip"
+                    : "products.linkLocked"
+                )}
                 side="right"
               >
                 {Component}

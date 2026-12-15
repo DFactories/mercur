@@ -3025,6 +3025,9 @@
         },
         "changeLocked": {
           "type": "string"
+        },
+        "linkLocked": {
+          "type": "string"
         }
       },
       "additionalProperties": false

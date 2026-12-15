@@ -34,6 +34,14 @@ export const isQueuedForReview = (response: ProductChangeResponseLike) =>
 export const canChangeProduct = (product: object | null | undefined) =>
   !(product && "is_editable" in product && product.is_editable === false)
 
+/**
+ * False where the API says this store may not add the product to, or take it
+ * out of, a category or collection (`is_linkable`): only its maker may, even
+ * where any store may ask for a change to it.
+ */
+export const canLinkProduct = (product: object | null | undefined) =>
+  !(product && "is_linkable" in product && product.is_linkable === false)
+
 type PendingChangeLike =
   | {
       status?: string | null

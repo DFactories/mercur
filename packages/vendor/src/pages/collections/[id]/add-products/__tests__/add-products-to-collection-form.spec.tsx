@@ -1,7 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
 
-type CanSelect = boolean | ((row: { original: { collection_id?: string | null } }) => boolean)
+type CanSelect =
+  | boolean
+  | ((row: { original: { collection_id?: string | null; is_linkable?: boolean } }) => boolean)
 
 const table = vi.hoisted(() => ({ enableRowSelection: undefined as unknown }))
 
@@ -52,6 +54,26 @@ describe("adding products to a collection", () => {
       inCollection: false,
       elsewhere: true,
       none: true,
+    })
+  })
+})
+
+// Only the product's own store may put it in a collection; the route answers
+// 404 to the others, which failed the whole save.
+describe("adding another store's product to a collection", () => {
+  it("leaves out the products the store may not link", () => {
+    renderToStaticMarkup(
+      <AddProductsToCollectionForm collection={{ id: "pcol_1" } as never} />
+    )
+    const canSelect = table.enableRowSelection as CanSelect
+    const selectable = (is_linkable: boolean) =>
+      typeof canSelect === "function"
+        ? canSelect({ original: { collection_id: null, is_linkable } })
+        : canSelect
+
+    expect({ linkable: selectable(true), locked: selectable(false) }).toEqual({
+      linkable: true,
+      locked: false,
     })
   })
 })

@@ -23,7 +23,7 @@ import { useProductTableColumns } from "@hooks/table/columns/use-product-table-c
 import { useProductTableFilters } from "@hooks/table/filters/use-product-table-filters.tsx"
 import { useProductTableQuery } from "@hooks/table/query/use-product-table-query.tsx"
 import { useDataTable } from "@hooks/use-data-table.tsx"
-import { isQueuedForReview } from "@lib/product-change"
+import { canLinkProduct, isQueuedForReview } from "@lib/product-change"
 import { ExtendedAdminProduct } from "@custom-types/products.ts"
 
 type AddProductsToCollectionFormProps = {
@@ -111,7 +111,9 @@ export const AddProductsToCollectionForm = ({
     pageSize: PAGE_SIZE,
     prefix: PREFIX,
     getRowId: (row) => row.id,
-    enableRowSelection: (row) => row.original.collection_id !== collection.id,
+    enableRowSelection: (row) =>
+      row.original.collection_id !== collection.id &&
+      canLinkProduct(row.original),
     rowSelection: {
       state: rowSelection,
       updater,
@@ -225,13 +227,14 @@ const useColumns = () => {
           }
 
           const isAdded = row.original.collection_id === collectionId
+          const isLocked = !isAdded && !row.getCanSelect()
 
           const isSelected = row.getIsSelected() || isAdded
 
           const Component = (
             <Checkbox
               checked={isSelected}
-              disabled={isAdded}
+              disabled={isAdded || isLocked}
               onCheckedChange={(value) => row.toggleSelected(!!value)}
               onClick={(e) => {
                 e.stopPropagation()
@@ -239,10 +242,14 @@ const useColumns = () => {
             />
           )
 
-          if (isAdded) {
+          if (isAdded || isLocked) {
             return (
               <Tooltip
-                content={t("salesChannels.productAlreadyAdded")}
+                content={t(
+                  isAdded
+                    ? "salesChannels.productAlreadyAdded"
+                    : "products.linkLocked"
+                )}
                 side="right"
               >
                 {Component}

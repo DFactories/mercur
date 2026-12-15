@@ -4,7 +4,7 @@ import { flexRender, type Table } from "@tanstack/react-table"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
 
-const listed = vi.hoisted(() => ({ is_editable: true }))
+const listed = vi.hoisted(() => ({ is_editable: true, is_linkable: true }))
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
@@ -74,7 +74,14 @@ vi.mock("@hooks/api/products", () => {
     useUpdateProductVariant: mutation,
     useProductChange: () => ({ product_change: null }),
     useProducts: () => ({
-      products: [{ id: "prod_01", title: "Cup", is_editable: listed.is_editable }],
+      products: [
+        {
+          id: "prod_01",
+          title: "Cup",
+          is_editable: listed.is_editable,
+          is_linkable: listed.is_linkable,
+        },
+      ],
       count: 1,
       isLoading: false,
       isError: false,
@@ -148,8 +155,9 @@ const variant = (is_editable: boolean) => ({
   is_editable,
 })
 
-const listedAs = (is_editable: boolean, node: ReactNode) => {
+const listedAs = (is_editable: boolean, node: ReactNode, is_linkable = is_editable) => {
   listed.is_editable = is_editable
+  listed.is_linkable = is_linkable
   return node
 }
 
@@ -205,5 +213,24 @@ describe.each(sections)("the %s section", (_name, render) => {
 
     expect(shown.length).toBeGreaterThan(0)
     expect(shown.filter((control) => control.endsWith(" off"))).toEqual([])
+  })
+})
+
+/**
+ * Any store may ask to change a product another store made, but the link
+ * routes let only the product's own store put it in a collection or take it
+ * out, and answer 404 to the others.
+ */
+describe("the collection products section", () => {
+  it("offers no link change to a product the store may change but not link", () => {
+    const shown = controls(
+      listedAs(
+        true,
+        <CollectionProductSection {...({ collection: { id: "pcol_01" } } as Props)} />,
+        false
+      )
+    )
+
+    expect(shown).toEqual(["actions.edit on", "actions.remove off", "select off"])
   })
 })
