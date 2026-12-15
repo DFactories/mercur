@@ -13,7 +13,7 @@ import { useProductTableColumns } from "@hooks/table/columns/use-product-table-c
 import { useProductTableFilters } from "@hooks/table/filters/use-product-table-filters";
 import { useProductTableQuery } from "@hooks/table/query/use-product-table-query";
 import { useDataTable } from "@hooks/use-data-table";
-import { isQueuedForReview } from "@lib/product-change";
+import { canChangeProduct, isQueuedForReview } from "@lib/product-change";
 import { ExtendedAdminProduct } from "@custom-types/products";
 import { keepPreviousData } from "@tanstack/react-query";
 
@@ -48,7 +48,7 @@ export const CollectionProductSection = ({
     getRowId: (row) => row.id,
     count,
     enablePagination: true,
-    enableRowSelection: true,
+    enableRowSelection: (row) => canChangeProduct(row.original),
     pageSize: PAGE_SIZE,
     meta: {
       collectionId: collection.id,
@@ -166,6 +166,10 @@ const ProductActions = ({
   const { t } = useTranslation();
   const prompt = usePrompt();
   const { mutateAsync } = useUpdateCollectionProducts(collectionId);
+  const lock = {
+    disabled: !canChangeProduct(product),
+    disabledTooltip: t("products.changeLocked"),
+  };
 
   const handleRemove = async () => {
     const res = await prompt({
@@ -211,6 +215,7 @@ const ProductActions = ({
               icon: <PencilSquare />,
               label: t("actions.edit"),
               to: `/products/${product.id}/edit`,
+              ...lock,
             },
           ],
         },
@@ -220,6 +225,7 @@ const ProductActions = ({
               icon: <Trash />,
               label: t("actions.remove"),
               onClick: handleRemove,
+              ...lock,
             },
           ],
         },
@@ -255,6 +261,7 @@ const useColumns = () => {
           return (
             <Checkbox
               checked={row.getIsSelected()}
+              disabled={!row.getCanSelect()}
               onCheckedChange={(value) => row.toggleSelected(!!value)}
               onClick={(e) => {
                 e.stopPropagation();

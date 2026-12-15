@@ -16,6 +16,7 @@ import {
   withoutLinkedAttributeValues,
   wrapProductVariantsWithOffers,
 } from "../../../utils"
+import { annotateEditableProducts } from "../helpers"
 import { VendorUpdateProductType } from "../validators"
 
 export const GET = async (
@@ -49,6 +50,9 @@ export const GET = async (
   }
 
   await enrichProductAttributes(req.scope, [product])
+  await annotateEditableProducts(req.scope, req.seller_context!.seller_id, [
+    product as { id: string },
+  ])
 
   if (withOffers) {
     await wrapProductVariantsWithOffers(

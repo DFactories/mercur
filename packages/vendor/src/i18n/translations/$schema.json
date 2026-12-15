@@ -3022,6 +3022,9 @@
             }
           },
           "additionalProperties": false
+        },
+        "changeLocked": {
+          "type": "string"
         }
       },
       "additionalProperties": false

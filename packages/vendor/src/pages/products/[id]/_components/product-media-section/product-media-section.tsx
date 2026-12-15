@@ -19,10 +19,11 @@ import { DisplayExtensionZone } from "@mercurjs/dashboard-shared"
 
 import { ActionMenu } from "@components/common/action-menu"
 import { useUpdateProduct } from "@hooks/api/products"
+import { canChangeProduct } from "@lib/product-change"
 
 export const ProductMediaSection = ({
   product,
-  readOnly = false,
+  readOnly: displayOnly = false,
 }: {
   product: Record<string, any>;
   /** Display media only — no edit kebab, selection, or delete (SPEC-009 offer detail). */
@@ -30,6 +31,7 @@ export const ProductMediaSection = ({
 }) => {
   const { t } = useTranslation();
   const prompt = usePrompt();
+  const readOnly = displayOnly || !canChangeProduct(product);
   const [selection, setSelection] = useState<Record<string, boolean>>({});
 
   const media = getMedia(product);

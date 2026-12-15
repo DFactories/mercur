@@ -359,6 +359,27 @@ export const getProductIdsAccessibleToSeller = async (
 }
 
 /**
+ * Sets `is_editable` on each product: whether this seller may file a change
+ * to it, the rule the product's write routes apply (`toChange` above). The
+ * vendor panel turns the product's actions off where it is false.
+ */
+export const annotateEditableProducts = async (
+  scope: MedusaContainer,
+  sellerId: string,
+  products: { id: string; is_editable?: boolean }[]
+): Promise<void> => {
+  const changeable = await getProductIdsAccessibleToSeller(
+    scope,
+    sellerId,
+    products.map((product) => product.id),
+    { toChange: true }
+  )
+  for (const product of products) {
+    product.is_editable = changeable.has(product.id)
+  }
+}
+
+/**
  * Which product a seller may reach under `/vendor/products/:id` — to read it,
  * or with `toChange` to file a change against it. See
  * {@link getProductIdsAccessibleToSeller}; everything else answers 404.

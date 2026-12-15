@@ -26,6 +26,14 @@ export const isQueuedForReview = (response: ProductChangeResponseLike) =>
   response?.product_change?.status === "pending" ||
   !!response?.product_changes?.some((change) => change.status === "pending")
 
+/**
+ * False where the API says this store may not change the product: it was
+ * made for another store, which the store only offers on (`is_editable`).
+ * Without the flag, as on a product just created, the actions stay.
+ */
+export const canChangeProduct = (product: object | null | undefined) =>
+  !(product && "is_editable" in product && product.is_editable === false)
+
 type PendingChangeLike =
   | {
       status?: string | null

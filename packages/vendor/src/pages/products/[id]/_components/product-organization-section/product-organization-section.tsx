@@ -8,6 +8,7 @@ import { DisplayExtensionZone } from "@mercurjs/dashboard-shared";
 
 import { ActionMenu } from "@components/common/action-menu";
 import { SectionRow } from "@components/common/section";
+import { canChangeProduct } from "@lib/product-change";
 
 export const ProductOrganizationSection = ({
   product,
@@ -15,6 +16,7 @@ export const ProductOrganizationSection = ({
   product: HttpTypes.AdminProduct;
 }) => {
   const { t } = useTranslation();
+  const locked = !canChangeProduct(product);
 
   return (
     <Container
@@ -36,6 +38,8 @@ export const ProductOrganizationSection = ({
                   label: t("actions.edit"),
                   to: "organization",
                   icon: <PencilSquare />,
+                  disabled: locked,
+                  disabledTooltip: t("products.changeLocked"),
                 },
               ],
             },

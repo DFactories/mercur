@@ -16,6 +16,7 @@ import {
   withoutLinkedAttributeValues,
   wrapProductVariantsWithOffers,
 } from "../../utils"
+import { annotateEditableProducts } from "./helpers"
 import { VendorCreateProductType, VendorGetProductsParamsType } from "./validators"
 
 export const GET = async (
@@ -45,6 +46,11 @@ export const GET = async (
     req.scope,
     products as { id: string }[],
     req.seller_context!.seller_id
+  )
+  await annotateEditableProducts(
+    req.scope,
+    req.seller_context!.seller_id,
+    products as { id: string }[]
   )
 
   if (withOffers) {

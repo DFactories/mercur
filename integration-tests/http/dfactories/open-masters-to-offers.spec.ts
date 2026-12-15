@@ -471,6 +471,48 @@ medusaIntegrationTestRunner({
         )
       })
 
+      it("tells each store which products it may change, as the change routes decide", async () => {
+        const products = container.resolve<IProductModuleService>(Modules.PRODUCT)
+        const storeMade = (
+          await api.post(
+            `/vendor/products`,
+            { title: "Store-made master", variants: [{ title: "Default" }] },
+            maker.headers
+          )
+        ).data.product
+        await products.updateProducts(storeMade.id, { status: "published" })
+
+        // The panel turns a product's actions off where `is_editable` is false.
+        const seenBy = async (store: Store, productId: string) => {
+          const [variant] = await products.listProductVariants({ product_id: productId })
+          const detail = await api.get(`/vendor/products/${productId}`, store.headers)
+          const list = await api.get(`/vendor/products?id=${productId}`, store.headers)
+          const variantRead = await api.get(
+            `/vendor/products/${productId}/variants/${variant.id}`,
+            store.headers
+          )
+          const change = await call(
+            api.post(`/vendor/products/${productId}`, { title: "Asked rename" }, store.headers)
+          )
+          return {
+            detail: detail.data.product.is_editable,
+            list: list.data.products.map((row: { is_editable?: boolean }) => row.is_editable),
+            variant: variantRead.data.variant.is_editable,
+            change: change.status,
+          }
+        }
+
+        expect({
+          supplier_on_master: await seenBy(supplier, master.id),
+          maker_on_master: await seenBy(maker, master.id),
+          supplier_on_store_made: await seenBy(supplier, storeMade.id),
+        }).toEqual({
+          supplier_on_master: { detail: false, list: [false], variant: false, change: 404 },
+          maker_on_master: { detail: true, list: [true], variant: true, change: 202 },
+          supplier_on_store_made: { detail: true, list: [true], variant: true, change: 202 },
+        })
+      })
+
       it("keeps the maker from pulling the product from under another store's offer", async () => {
         await createOffer(supplier, master.variants[0].id, 2000)
 

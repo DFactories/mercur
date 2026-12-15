@@ -18,7 +18,11 @@ import {
   useDeleteProduct,
   useSubmitProductForReview,
 } from "@hooks/api/products";
-import { canSubmitForReview, isQueuedForReview } from "@lib/product-change";
+import {
+  canChangeProduct,
+  canSubmitForReview,
+  isQueuedForReview,
+} from "@lib/product-change";
 
 const GENERAL_FIELD_IDS = [
   "title",
@@ -52,6 +56,11 @@ export const ProductGeneralSection = ({
   const { t } = useTranslation();
   const prompt = usePrompt();
   const navigate = useNavigate();
+  const locked = !canChangeProduct(product);
+  const lock = {
+    disabled: locked,
+    disabledTooltip: t("products.changeLocked"),
+  };
 
   const { mutateAsync } = useDeleteProduct(product.id);
   const { mutateAsync: submitForReview, isPending: isSubmitting } =
@@ -138,7 +147,7 @@ export const ProductGeneralSection = ({
           <Heading>{product.title}</Heading>
         </DisplayField>
         <div className="flex items-center gap-x-4">
-          {canSubmitForReview(product.status) && (
+          {!locked && canSubmitForReview(product.status) && (
             <Button
               size="small"
               variant="secondary"
@@ -168,6 +177,7 @@ export const ProductGeneralSection = ({
                     label: t("actions.edit"),
                     to: "edit",
                     icon: <PencilSquare />,
+                    ...lock,
                   },
                 ],
               },
@@ -177,6 +187,7 @@ export const ProductGeneralSection = ({
                     label: t("actions.delete"),
                     onClick: handleDelete,
                     icon: <Trash />,
+                    ...lock,
                   },
                 ],
               },
