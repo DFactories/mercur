@@ -4,7 +4,7 @@ import { adminMiddlewares } from "./admin/middlewares"
 import { storeMiddlewares } from "./store/middlewares"
 import { vendorMiddlewares } from "./vendor/middlewares"
 import { hooksRoutesMiddlewares } from "./hooks/middlewares"
-import { guardPrototypePaths } from "./utils/guard-vendor-fields"
+import { guardPrototypePaths, guardStorePaths } from "./utils/guard-vendor-fields"
 import { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework"
 import { MercurModules } from "@mercurjs/types"
 import VendorUIModuleService from "../modules/vendor-ui/services/vendor-ui-module-service"
@@ -26,7 +26,7 @@ export default defineMiddlewares({
   routes: [
     // Methodless, so they run before every route's own validator; the vendor
     // routes get the same check from guardVendorFields.
-    { matcher: "/store/*", middlewares: [guardPrototypePaths] },
+    { matcher: "/store/*", middlewares: [guardStorePaths] },
     { matcher: "/admin/*", middlewares: [guardPrototypePaths] },
     ...adminMiddlewares,
     ...storeMiddlewares,

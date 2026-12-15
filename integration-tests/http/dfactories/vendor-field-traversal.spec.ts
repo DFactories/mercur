@@ -18,6 +18,7 @@ import { MercurModules, SellerRole } from "@mercurjs/types"
 
 import { OFFER_PRODUCT_DETAIL_FIELDS } from "../../../packages/vendor/src/pages/offers/common/constants"
 import { DEFAULT_FIELDS as PANEL_ORDER_FIELDS } from "../../../packages/vendor/src/pages/orders/[id]/constants"
+import { PRODUCT_DETAIL_FIELDS } from "../../../packages/vendor/src/pages/products/common/constants"
 import { LOCATION_LIST_FIELDS } from "../../../packages/vendor/src/pages/settings/locations/constants"
 import {
     adminHeaders,
@@ -48,6 +49,9 @@ const B_PRODUCT_REVIEW = "traversal-b-product-review"
 const B_STORE_REVIEW = "traversal-b-store-review"
 // Store B's draft: only B may see it, so its title must reach no other store.
 const B_DRAFT_TITLE = "Traversal B draft"
+// Store B's draft on the operator's variant axis that store A's product uses too.
+const B_AXIS_DRAFT_TITLE = "Traversal B axis draft"
+const B_AXIS_VARIANT_TITLE = "Traversal B axis variant"
 
 type Reach = "own" | "buyer" | "shared"
 
@@ -109,6 +113,7 @@ const ROOTS: [route: string, entity: string, reach: Reach][] = [
     ["/vendor/orders", "Order", "own"],
     ["/vendor/orders/x", "Order", "own"],
     ["/vendor/orders/x/changes", "OrderChange", "own"],
+    ["/vendor/payments", "Payment", "own"],
     ["/vendor/payments/x", "Payment", "own"],
     ["/vendor/payments/payment-providers", "PaymentProvider", "shared"],
     ["/vendor/payout-accounts/x", "PayoutAccount", "own"],
@@ -220,6 +225,57 @@ const crossings = (graph: Record<string, Record<string, string>>, depth: number)
     return [...found].map(([step, example]) => `${step}: ${example}`)
 }
 
+/** One product's records: reached from what many products share, they are any store's, drafts included. */
+const OF_ONE_PRODUCT = new Set(["Product", "ProductVariant", "ProductImage", "ProductProductOption"])
+
+const PRODUCT_STEPS = new Set([
+    // The category read keeps the products the store may reach
+    // (keepAccessibleProducts) and the collection read swaps in the store's own
+    // (wrapCollectionsWithProducts); the guard refuses them below the root.
+    "ProductCategory.products",
+    "ProductCollection.products",
+    // A price set is one variant's, and the walk reaches one only through the
+    // store's own prices: a variant's own price set is refused.
+    "PriceSet.variant",
+])
+
+/**
+ * Each step the guard lets a vendor read take, up to `depth` relations from a
+ * route's root, out of a record many products share (a category, an option
+ * value, an attribute value...) into one product's records.
+ */
+const productCrossings = (graph: Record<string, Record<string, string>>, depth: number) => {
+    const found = new Map<string, string>()
+    const kindOf = (entity: string) =>
+        OF_ONE_PRODUCT.has(entity) ? "product" : SHARED.has(entity) ? "shared" : "other"
+    for (const [route, entity, reach] of ROOTS) {
+        const start = OF_ONE_PRODUCT.has(entity) ? "product" : reach === "shared" ? "shared" : "other"
+        const stack: [string, string[], string][] = [[entity, [], start]]
+        while (stack.length) {
+            const [from, path, at] = stack.pop()!
+            if (path.length === depth) {
+                continue
+            }
+            for (const [field, to] of Object.entries(graph[from] ?? {})) {
+                const next = [...path, field]
+                if (vendorFieldRefusal(route, "GET", [`${next.join(".")}.id`]) !== undefined) {
+                    continue
+                }
+                const step = `${from}.${field}`
+                if (OF_ONE_PRODUCT.has(to) && at === "shared" && !PRODUCT_STEPS.has(step)) {
+                    if (!found.has(step)) {
+                        found.set(step, `${route}?fields=${next.join(".")}`)
+                    }
+                    continue
+                }
+                // A link's pivot row belongs to whatever it hangs off.
+                stack.push([to, next, to.startsWith("Link") ? at : kindOf(to)])
+            }
+        }
+    }
+    return [...found].map(([step, example]) => `${step}: ${example}`)
+}
+
 /**
  * What a store reads through `fields`, `order` and its own payments.
  *
@@ -276,6 +332,7 @@ medusaIntegrationTestRunner({
             let bFulfillmentId: string
             let bChangeId: string
             let salesChannelId: string
+            let regionId: string
             let aLocationId: string
             let aOptionId: string
             let sharedCategoryId: string
@@ -285,6 +342,11 @@ medusaIntegrationTestRunner({
             let collectionId: string
             let bDraftId: string
             let aRefundedOrderId: string
+            let axisAttributeId: string
+            let aAxisProductId: string
+            let aAxisVariantId: string
+            let bAxisDraftId: string
+            let bAxisVariantId: string
 
             const query = () =>
                 appContainer.resolve(ContainerRegistrationKeys.QUERY)
@@ -345,6 +407,7 @@ medusaIntegrationTestRunner({
                         currency_code: "usd",
                         countries: ["us"],
                     })
+                regionId = region.id
                 await appContainer.resolve(ContainerRegistrationKeys.LINK).create({
                     [Modules.REGION]: { region_id: region.id },
                     [Modules.PAYMENT]: { payment_provider_id: "pp_system_default" },
@@ -481,6 +544,36 @@ medusaIntegrationTestRunner({
                     category_ids: [category.id, childCategoryId],
                     ...organized,
                 })
+
+                // An operator's variant axis is one product option that every product on
+                // it shares (create-product-attributes, sharedOptions). Store A's own
+                // product and store B's draft both use it.
+                const axis = (
+                    await api.post(
+                        `/admin/product-attributes`,
+                        {
+                            name: "Traversal Axis",
+                            type: "multi_select",
+                            is_variant_axis: true,
+                            values: [{ name: "Red" }],
+                        },
+                        adminHeaders
+                    )
+                ).data.product_attribute
+                axisAttributeId = axis.id
+                const onAxis = (headers: unknown, title: string, variantTitle: string) =>
+                    createVendorProduct(api, headers, {
+                        title,
+                        status: "draft",
+                        attributes: [{ id: axis.id, value_ids: [axis.values[0].id] }],
+                        variants: [{ title: variantTitle, options: { "Traversal Axis": "Red" } }],
+                    })
+                const aAxis = await onAxis(sellerA.headers, "Traversal A axis", "Traversal A axis variant")
+                aAxisProductId = aAxis.id
+                aAxisVariantId = aAxis.variants[0].id
+                const bAxis = await onAxis(sellerB.headers, B_AXIS_DRAFT_TITLE, B_AXIS_VARIANT_TITLE)
+                bAxisDraftId = bAxis.id
+                bAxisVariantId = bAxis.variants[0].id
 
                 // One cart, both stores: the buyer becomes a customer of both, and
                 // one payment pays both orders.
@@ -890,15 +983,31 @@ medusaIntegrationTestRunner({
                     expect(leaks(page)).toEqual([])
                 })
 
-                it("a store's payment list errors before it lists any payment", async () => {
-                    const res = await get(`/vendor/payments`, sellerA.headers)
+                // GET /vendor/payments/:id's rule: a payment is the store's when every
+                // order of the cart it pays is the store's.
+                it("a store's payment list holds only the payments of carts whose every order is the store's", async () => {
+                    const paymentIds = (res: { data: { payments: { id: string }[] } }) =>
+                        res.data.payments.map((payment) => payment.id)
 
-                    // Its link filter names a `seller_payment` link neither this repo nor
-                    // the host defines. Once the list answers, it must keep the every-order
-                    // rule of GET /vendor/payments/:id, and this test must say so instead.
-                    expect(res.status).toEqual(500)
+                    const res = await get(`/vendor/payments?limit=100`, sellerA.headers)
                     expect(text(res)).not.toContain(sharedPaymentId)
                     expect(text(res)).not.toContain(bOnlyPaymentId)
+                    expect(res.status).toEqual(200)
+                    expect(paymentIds(res)).toContain(soloPaymentId)
+                    expect(res.data.count).toEqual(res.data.payments.length)
+
+                    const asked = await get(`/vendor/payments?id=${bOnlyPaymentId}`, sellerA.headers)
+                    expect(asked.status).toEqual(200)
+                    expect({ payments: asked.data.payments, count: asked.data.count }).toEqual({
+                        payments: [],
+                        count: 0,
+                    })
+
+                    const other = await get(`/vendor/payments?limit=100`, sellerB.headers)
+                    expect(other.status).toEqual(200)
+                    expect(paymentIds(other)).toContain(bOnlyPaymentId)
+                    expect(paymentIds(other)).not.toContain(sharedPaymentId)
+                    expect(paymentIds(other)).not.toContain(soloPaymentId)
                 })
             })
 
@@ -1361,6 +1470,26 @@ medusaIntegrationTestRunner({
                     expect(crossings(graph, 5)).toEqual([])
                 })
 
+                // The walk above takes a product for what stores share; a draft is one store's.
+                it("no path a vendor read can walk steps from what products share into another product's records", () => {
+                    const graph = relationGraph()
+                    // The product module's joiner schema (@medusajs/product dist/schema)
+                    // lacks the option pivot the 2.16 models added, which query.graph
+                    // still resolves.
+                    graph.Product.product_options = "ProductProductOption"
+                    graph.ProductOptionValue.product_options = "ProductProductOption"
+                    graph.ProductProductOption = {
+                        product: "Product",
+                        product_option: "ProductOption",
+                        values: "ProductOptionValue",
+                    }
+
+                    // an operator's variant axis is one option, and its values list every product's variants
+                    expect(graph.ProductOption?.products).toEqual("Product")
+                    expect(graph.ProductOptionValue?.variants).toEqual("ProductVariant")
+                    expect(productCrossings(graph, 5)).toEqual([])
+                })
+
                 // A product is shared, but a draft is one store's: the walk above cannot see that.
                 it("a shared record's products are refused at its root, except where the handler keeps the store's", () => {
                     const graph = relationGraph()
@@ -1475,6 +1604,94 @@ medusaIntegrationTestRunner({
                     expect(await productsOf(sellerB.headers)).toEqual([productId, bDraftId].sort())
                 })
 
+                // Medusa 2.18's tree builder (@medusajs/product dist/repositories/
+                // product-category.js, buildProductCategoriesWithTree) loads every
+                // subcategory and parent with the listed categories' relations,
+                // `products` included, and nests them under `category_children` and
+                // `parent_category`.
+                it.each([
+                    ["the subcategories", () => `/vendor/product-categories?include_descendants_tree=true&fields=%2Bproducts.title`],
+                    // the panel's own tree request (category-list-data-table.tsx) and *products
+                    [
+                        "the panel's tree",
+                        () =>
+                            `/vendor/product-categories?include_descendants_tree=true&parent_category_id=null&fields=id,name,category_children,handle,is_internal,is_active,*products&limit=20&offset=0`,
+                    ],
+                    [
+                        "every category's subcategories",
+                        () =>
+                            `/vendor/product-categories?include_descendants_tree=true&fields=id,name,category_children,handle,is_internal,is_active,*products`,
+                    ],
+                    [
+                        "the subcategories asked for by name",
+                        () => `/vendor/product-categories?include_descendants_tree=true&fields=id,*category_children,products.title`,
+                    ],
+                    [
+                        "the parents",
+                        () =>
+                            `/vendor/product-categories?include_ancestors_tree=true&id=${childCategoryId}&fields=id,name,parent_category,*products`,
+                    ],
+                    [
+                        "the parents asked for by name",
+                        () =>
+                            `/vendor/product-categories?include_ancestors_tree=true&id=${childCategoryId}&fields=id,*parent_category,products.title`,
+                    ],
+                    ["the search's parents", () => `/vendor/product-categories?include_ancestors_tree=true&q=Traversal&fields=%2Bproducts.title`],
+                    // GET /vendor/product-categories/:id reads no tree flag today
+                    [
+                        "a category's subcategories",
+                        () =>
+                            `/vendor/product-categories/${sharedCategoryId}?include_descendants_tree=true&fields=%2Bproducts.title`,
+                    ],
+                    [
+                        "a category's parents",
+                        () =>
+                            `/vendor/product-categories/${childCategoryId}?include_ancestors_tree=true&fields=id,name,parent_category,*products`,
+                    ],
+                ])("a category tree lists only the products the store may reach, through %s", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(draftShown(res)).toEqual([])
+                    expect(res.status).toEqual(200)
+                })
+
+                it("a category tree still lists each store's own products, and the panel's tree requests still load", async () => {
+                    type Node = { id: string; products?: { id: string }[]; category_children?: Node[] }
+                    const treeOf = async (headers: unknown) => {
+                        const res = await get(
+                            `/vendor/product-categories?include_descendants_tree=true&parent_category_id=null&fields=id,name,category_children,*products&limit=200`,
+                            headers
+                        )
+                        expect(res.status).toEqual(200)
+                        const shared = (res.data.product_categories as Node[]).find(
+                            (category) => category.id === sharedCategoryId
+                        )!
+                        const child = shared.category_children!.find((category) => category.id === childCategoryId)!
+                        const ids = (node: Node) => (node.products ?? []).map((product) => product.id).sort()
+                        return { shared: ids(shared), child: ids(child) }
+                    }
+
+                    expect(await treeOf(sellerA.headers)).toEqual({ shared: [productId], child: [] })
+                    expect(await treeOf(sellerB.headers)).toEqual({
+                        shared: [productId, bDraftId].sort(),
+                        child: [bDraftId],
+                    })
+
+                    for (const url of [
+                        // pages/categories/_components/category-list-table/category-list-data-table.tsx
+                        `/vendor/product-categories?include_descendants_tree=true&parent_category_id=null&fields=id,name,category_children,handle,is_internal,is_active&limit=20&offset=0`,
+                        `/vendor/product-categories?include_ancestors_tree=true&q=Traversal&fields=id,name,handle,is_active,is_internal,parent_category&limit=20&offset=0`,
+                        // pages/categories/[id]/organize/organize-category-form/organize-category-form.tsx
+                        `/vendor/product-categories?fields=id,name,parent_category_id,rank,*category_children&parent_category_id=null&include_descendants_tree=true&limit=9999`,
+                        // pages/products/common/components/category-combobox
+                        `/vendor/product-categories?parent_category_id=null&include_descendants_tree=true`,
+                    ]) {
+                        const res = await get(url, sellerA.headers)
+                        expect([url, res.status]).toEqual([url, 200])
+                        expect(draftShown(res)).toEqual([])
+                    }
+                })
+
                 it("a collection lists only the store's own products", async () => {
                     for (const url of [
                         `/vendor/collections/${collectionId}?fields=id,*products`,
@@ -1501,6 +1718,149 @@ medusaIntegrationTestRunner({
                     expect(lines.length).toBeGreaterThan(0)
                     expect(lines.flatMap((line: { variant?: { prices?: unknown[] } }) => line.variant?.prices ?? [])).toEqual([])
                     expect(amountsIn(res.data)).not.toContain(B_PRICE_ON_SHARED_VARIANT)
+                })
+            })
+
+            // An operator's variant axis attribute is one product option that every
+            // product on the axis shares, so its values' variants are every store's.
+            describe("an operator's variant axis lists every store's variants on it", () => {
+                const axisDraftShown = (res: { data: unknown }) =>
+                    [B_AXIS_DRAFT_TITLE, B_AXIS_VARIANT_TITLE, bAxisDraftId, bAxisVariantId].filter((secret) =>
+                        text(res).includes(secret)
+                    )
+
+                it.each([
+                    // review r3 (H2), live on core .44, and the five chains it named
+                    [
+                        "an option's values",
+                        () =>
+                            `/vendor/products/${aAxisProductId}?fields=id,options.values.variants.product_id,options.values.variants.title`,
+                    ],
+                    ["an option's values, every field", () => `/vendor/products/${aAxisProductId}?fields=id,options.values.variants.*`],
+                    [
+                        "an option's values, down to their stock",
+                        () =>
+                            `/vendor/products/${aAxisProductId}?fields=id,options.values.variants.inventory_items.inventory.location_levels.*`,
+                    ],
+                    [
+                        "a variant's option",
+                        () => `/vendor/products/${aAxisProductId}?fields=id,variants.options.option.values.variants.title`,
+                    ],
+                    ["the variant list's option", () => `/vendor/product-variants?fields=id,options.option.values.variants.title`],
+                    [
+                        "an offer's variant",
+                        () => `/vendor/offers/${sellerA.offer.id}?fields=id,variant.options.option.values.variants.title`,
+                    ],
+                    // a variant's `options` are its option values
+                    [
+                        "a variant's option values",
+                        () =>
+                            `/vendor/products/${aAxisProductId}?fields=id,variants.options.variants.title,variants.options.variants.product_id`,
+                    ],
+                    ["the variant list's option values", () => `/vendor/product-variants?fields=id,options.variants.title,options.variants.product_id`],
+                    ["a product's variants' option values", () => `/vendor/products/${aAxisProductId}/variants?fields=id,options.variants.title`],
+                    [
+                        "the offer's variant's option values",
+                        () => `/vendor/offers/${sellerA.offer.id}?fields=id,product_variant.options.variants.title`,
+                    ],
+                    // an option value also lists the product of every product on it
+                    [
+                        "the products on an option value",
+                        () =>
+                            `/vendor/products/${aAxisProductId}?fields=id,options.values.product_options.product_id,options.values.product_options.product.title`,
+                    ],
+                    [
+                        "a product's own option values",
+                        () => `/vendor/products/${aAxisProductId}?fields=id,product_options.values.variants.title`,
+                    ],
+                    // the attribute mirrors its option and each value's option value
+                    ["an attribute's option", () => `/vendor/product-attributes/${axisAttributeId}?fields=id,product_option.values.variants.title`],
+                    [
+                        "an attribute value's option value",
+                        () => `/vendor/product-attributes/${axisAttributeId}?fields=id,values.product_option_value.variants.title`,
+                    ],
+                    ["a sort key", () => `/vendor/products?fields=id&order=options.values.variants.title`],
+                ])("another store's draft is refused through %s", async (_name, url) => {
+                    const res = await get(url(), sellerA.headers)
+
+                    expect(axisDraftShown(res)).toEqual([])
+                    expect(res.status).toEqual(400)
+                })
+
+                it("the panels' product and variant pages still load on a product on the axis", async () => {
+                    for (const url of [
+                        // pages/products/common/constants.ts
+                        `/vendor/products/${aAxisProductId}?fields=${encodeURIComponent(PRODUCT_DETAIL_FIELDS)}`,
+                        // pages/product-variants/product-variant-detail/loader.ts
+                        `/vendor/products/${aAxisProductId}/variants/${aAxisVariantId}?fields=${encodeURIComponent(
+                            "+options.id,+options.value,+options.option.id,+options.option.title,+thumbnail,+images.id,+images.url,+images.rank,+images.variants.id,+product.images.id,+product.images.url,+product.images.rank,+product.images.variants.id"
+                        )}`,
+                        // pages/products/[id]/_components/product-variant-section/product-variant-section.tsx
+                        `/vendor/products/${aAxisProductId}/variants?fields=title,sku,created_at,updated_at,*options,*options.option&order=variant_rank`,
+                        // hooks/table/query/use-product-variants-table-query.tsx
+                        `/vendor/product-variants?fields=*options,*inventory_items,*inventory_items.inventory,*inventory_items.inventory.location_levels`,
+                    ]) {
+                        const res = await get(url, sellerA.headers)
+                        expect([url, res.status]).toEqual([url, 200])
+                        expect(axisDraftShown(res)).toEqual([])
+                    }
+                })
+            })
+
+            // The host keeps a store's bank details out of the store API with its own
+            // allowlist (public-fields.ts, PUBLIC_SELLER); the fork must not rely on it.
+            describe("a storefront request that names a store's bank details", () => {
+                const storeHeaders = async () =>
+                    generateStoreHeaders({ publishableKey: await generatePublishableKey(appContainer) })
+
+                it.each([
+                    ["a product's stores", () => `/store/products?fields=id,sellers.id,sellers.payment_details.*`],
+                    ["a marked field", () => `/store/products?fields=id,%2Bsellers.payment_details.iban`],
+                    ["a starred relation", () => `/store/products?fields=id,*sellers.payment_details`],
+                    ["a product", () => `/store/products/${productId}?fields=id,sellers.payment_details.iban`],
+                    ["an offer's store", () => `/store/offers?fields=id,seller.payment_details.*`],
+                    ["a sort key", () => `/store/products?order=sellers.payment_details.iban`],
+                ])("is refused through %s", async (_name, url) => {
+                    const res = await get(url(), await storeHeaders())
+
+                    expect(text(res)).not.toContain(B_IBAN)
+                    expect(text(res)).not.toContain(A_IBAN)
+                    expect(res.status).toEqual(400)
+                })
+
+                it("the storefront's own requests still answer, and a starred store carries no bank details", async () => {
+                    // stock is counted in the one sales channel of the key (store/offers/helpers.ts)
+                    const key = await generatePublishableKey(appContainer)
+                    await appContainer.resolve(ContainerRegistrationKeys.LINK).create({
+                        [Modules.API_KEY]: { publishable_key_id: key.id },
+                        [Modules.SALES_CHANNEL]: { sales_channel_id: salesChannelId },
+                    })
+                    const headers = generateStoreHeaders({ publishableKey: key })
+                    // storefront 15107ae, src/lib/data/products.ts OFFER_QUERY_FIELDS
+                    const offerFields =
+                        "id,product_id,variant_id,seller.id,seller.name,seller.handle,seller.logo," +
+                        "product_variant.price_set.id,calculated_price,inventory_quantity,in_stock," +
+                        "prices.id,prices.amount,prices.currency_code,prices.min_quantity,prices.max_quantity," +
+                        "metadata,inventory_item_link.required_quantity," +
+                        "inventory_item_link.inventory_item.location_levels.location_id," +
+                        "inventory_item_link.inventory_item.location_levels.stocked_quantity"
+                    for (const url of [
+                        `/store/offers?product_id=${productId}&region_id=${regionId}&limit=100&fields=${offerFields}`,
+                        // src/lib/data/quotes.ts
+                        `/store/offers?id=${sellerA.offer.id}&limit=1&fields=id,product_id,seller.id,seller.name,metadata`,
+                        // src/lib/data/categories.ts
+                        `/store/product-categories?fields=id,handle,name,rank,metadata,parent_category_id,description,updated_at,*category_children,*media_images&include_descendants_tree=true&include_ancestors_tree=true&limit=100`,
+                        `/store/product-categories?fields=*category_children&include_descendants_tree=true`,
+                        `/store/products?limit=100&fields=id,handle,created_at,updated_at,categories.id`,
+                        `/store/products/${productId}`,
+                        `/store/products?fields=id,handle,title,*sellers`,
+                        `/store/offers?fields=id,*seller`,
+                    ]) {
+                        const res = await get(url, headers)
+                        expect([url, res.status]).toEqual([url, 200])
+                        expect(text(res)).not.toContain(B_IBAN)
+                        expect(text(res)).not.toContain(A_IBAN)
+                    }
                 })
             })
 
