@@ -262,6 +262,31 @@ medusaIntegrationTestRunner({
         expect((await createOffer(supplier, variantId, 2000)).status).toEqual(201)
       })
 
+      it("keeps a proposal the operator assigned to another store out of that store's own record", async () => {
+        const proposal = await proposedBy(maker, "Assigned before approval")
+        await api.post(
+          `/admin/products/${proposal.id}/sellers`,
+          { add: [supplier.id], remove: [] },
+          adminHeaders
+        )
+
+        const own = await Promise.all(
+          [`/vendor/sellers/me`, `/vendor/sellers/${supplier.id}`].map((path) =>
+            call(api.get(`${path}?fields=id,products.id`, supplier.headers))
+          )
+        )
+
+        expect({
+          status: own.map((res) => res.status),
+          leaked: own.some((res) => JSON.stringify(res.data).includes(proposal.id)),
+          listed: await listed(supplier, "limit=100"),
+        }).toEqual({
+          status: [400, 400],
+          leaked: false,
+          listed: expect.not.arrayContaining([proposal.id]),
+        })
+      })
+
       it("shows the other stores only the approved version of a master while its maker's change waits", async () => {
         const asked = await call(
           api.post(

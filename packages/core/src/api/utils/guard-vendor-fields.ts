@@ -103,6 +103,8 @@ const PAYMENT_PROVIDER_ROOTED = /^\/vendor\/payments\/payment-providers$/
  * reads of a category (keepAccessibleProducts) and of a collection
  * (wrapCollectionsWithProducts) keep the ones its product list shows; a tag, a type, a
  * shipping profile and the refetch after a category or collection POST do not.
+ * A store's own seller record lists the products assigned to it, including an
+ * unpublished one another store made, which its product routes hide.
  */
 const PRODUCTS_UNTRIMMED =
   /^\/vendor\/(product-tags|product-types|shipping-profiles)(\/|$)|^\/vendor\/(collections|product-categories)\/[^/]+\/products$/
@@ -189,7 +191,7 @@ const isRefused = (
       return !(i === 0 && CUSTOMER_ROOTED.test(route))
     }
     if (segment === "products") {
-      return i > 0 || PRODUCTS_UNTRIMMED.test(route)
+      return i > 0 || PRODUCTS_UNTRIMMED.test(route) || SELLER_ROOTED.test(route)
     }
     if (segment === "shipping_options") {
       return !SERVICE_ZONE.has(parent)
