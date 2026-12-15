@@ -19,12 +19,15 @@ import { ProductChangeWorkflowEvents } from "../events"
 import {
   declineProductChangeStep,
   validateProductChangeIsPendingStep,
+  validateProductChangeRevisionStep,
 } from "../steps"
 
 export type RejectProductChangeWorkflowInput = {
   id: string
   declined_by?: string
   declined_reason?: string
+  /** The number of actions the request held when the operator reviewed it. */
+  revision?: number
 } & AdditionalData
 
 export type RejectProductChangeWorkflowHooks = [
@@ -70,7 +73,7 @@ export const rejectProductChangeWorkflow: ReturnWorkflow<
 
     const { data: changes } = useQueryGraphStep({
       entity: "product_change",
-      fields: ["id", "status"],
+      fields: ["id", "status", "actions.id"],
       filters: { id: input.id },
       options: { throwIfKeyNotFound: true },
     }).config({ name: "pc-load-change" })
@@ -78,6 +81,11 @@ export const rejectProductChangeWorkflow: ReturnWorkflow<
     const change = transform({ changes }, ({ changes }) => changes[0])
 
     validateProductChangeIsPendingStep({ change })
+
+    const revisions = transform({ input }, ({ input }) =>
+      input.revision === undefined ? undefined : { [input.id]: input.revision },
+    )
+    validateProductChangeRevisionStep({ changes, revisions })
 
     declineProductChangeStep({
       id: input.id,

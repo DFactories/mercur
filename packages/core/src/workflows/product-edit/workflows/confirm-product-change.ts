@@ -18,6 +18,7 @@ import { ProductChangeWorkflowEvents } from "../events"
 import {
   confirmProductChangeValidationStep,
   confirmProductChangesStep,
+  validateProductChangeRevisionStep,
 } from "../steps"
 import {
   productChangeLockKey,
@@ -30,6 +31,8 @@ export type ConfirmProductChangeWorkflowInput = {
   confirmed_by?: string
   internal_note?: string
   external_note?: string
+  /** The number of actions each request held when the operator reviewed it. */
+  revisions?: Record<string, number>
 } & AdditionalData
 
 export type ConfirmProductChangeWorkflowHooks = [
@@ -96,7 +99,7 @@ export const confirmProductChangeWorkflow: ReturnWorkflow<
 
     const { data: changes } = useQueryGraphStep({
       entity: "product_change",
-      fields: ["id", "status"],
+      fields: ["id", "status", "actions.id"],
       filters: { id: input.ids },
       options: { throwIfKeyNotFound: true },
     }).config({ name: "pc-load-changes" })
@@ -105,6 +108,8 @@ export const confirmProductChangeWorkflow: ReturnWorkflow<
       changes,
       expected_ids: input.ids,
     })
+
+    validateProductChangeRevisionStep({ changes, revisions: input.revisions })
 
     const confirmInput = transform({ input }, ({ input }) =>
       input.ids.map((id) => ({

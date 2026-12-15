@@ -81,9 +81,10 @@ export const ProductActiveEditSection = ({
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
 
-  const { product_change, isError } = useProductChange(product.id, {
-    retry: false,
-  })
+  const { product_change, revision, isError, refetch } = useProductChange(
+    product.id,
+    { retry: false },
+  )
 
   const requesterId = product_change?.created_by ?? ""
   const { seller: requesterSeller } = useSeller(requesterId, undefined, {
@@ -105,21 +106,27 @@ export const ProductActiveEditSection = ({
 
   const handleConfirm = async (note: string | undefined) => {
     try {
-      await confirmChange({ internal_note: note })
+      await confirmChange({ internal_note: note, revision: revision ?? undefined })
       toast.success(t("products.edits.toast.confirmedSuccessfully"))
       setConfirmOpen(false)
     } catch (e) {
       toast.error((e as Error).message)
+      // The store may have changed the request: show it again before another
+      // click can confirm what the operator has not seen.
+      setConfirmOpen(false)
+      refetch()
     }
   }
 
   const handleReject = async (note: string | undefined) => {
     try {
-      await rejectChange({ reason: note })
+      await rejectChange({ reason: note, revision: revision ?? undefined })
       toast.success(t("products.edits.toast.rejectedSuccessfully"))
       setRejectOpen(false)
     } catch (e) {
       toast.error((e as Error).message)
+      setRejectOpen(false)
+      refetch()
     }
   }
 

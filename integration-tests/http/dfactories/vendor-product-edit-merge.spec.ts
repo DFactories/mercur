@@ -584,6 +584,58 @@ medusaIntegrationTestRunner({
         })
       })
 
+      it("refuses to confirm or decline a request the store changed after the operator opened it", async () => {
+        const id = await createDraft("Reviewed as shown")
+        await publish(id)
+        const first = await api.post(
+          `/vendor/products/${id}`,
+          { title: "Shown to the operator" },
+          sellerHeaders,
+        )
+        const changeId = first.data.product_change.id
+        const shown = (
+          await api.get(`/admin/products/${id}/preview`, adminHeaders)
+        ).data
+        await api.post(
+          `/vendor/products/${id}`,
+          { subtitle: "Added after" },
+          sellerHeaders,
+        )
+        const review = (action: "confirm" | "reject", revision: number) =>
+          api
+            .post(
+              `/admin/product-changes/${changeId}/${action}`,
+              { revision },
+              adminHeaders,
+            )
+            .catch((e: { response: { status: number; data: { message: string } } }) => e.response)
+
+        const staleConfirm = await review("confirm", shown.revision)
+        const staleDecline = await review("reject", shown.revision)
+        const afterStale = await product(id)
+        const current = (
+          await api.get(`/admin/products/${id}/preview`, adminHeaders)
+        ).data
+        const confirmed = await review("confirm", current.revision)
+        const live = await product(id)
+
+        expect({
+          staleConfirm: [staleConfirm.status, staleConfirm.data.message],
+          staleDecline: [staleDecline.status, staleDecline.data.message],
+          afterStale: [afterStale.title, afterStale.subtitle],
+          stillPending: current.product_change?.status ?? null,
+          confirmed: confirmed.status,
+          live: [live.title, live.subtitle],
+        }).toEqual({
+          staleConfirm: [400, "apiErrors.product.requestChangedSinceReview"],
+          staleDecline: [400, "apiErrors.product.requestChangedSinceReview"],
+          afterStale: ["Reviewed as shown", null],
+          stillPending: ProductChangeStatus.PENDING,
+          confirmed: 200,
+          live: ["Shown to the operator", "Added after"],
+        })
+      })
+
       it("answers 404 to a review of a request that does not exist", async () => {
         const statuses = await Promise.all(
           ["confirm", "reject", "cancel"].map((action) =>

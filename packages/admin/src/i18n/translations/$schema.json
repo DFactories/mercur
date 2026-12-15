@@ -13699,6 +13699,9 @@
             "requestJustReviewed": {
               "type": "string"
             },
+            "requestChangedSinceReview": {
+              "type": "string"
+            },
             "variantOnSale": {
               "type": "string"
             },
