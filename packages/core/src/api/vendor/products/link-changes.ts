@@ -162,10 +162,14 @@ export const changeProductLinks = async (
     const link = linkOf(id)
     const settling = inPlace.includes(id)
     const removing = toRemove.includes(id)
+    // Added back to a category it is live in, the product keeps all its live
+    // categories, which takes the queued move back.
+    const live = categoryIds(byId.get(id)?.categories)
+    const added = live.includes(targetId) ? live : [targetId]
     const update =
       field === "categories"
         ? {
-            categories: (toAdd.includes(id) ? [targetId] : (link as string[]))
+            categories: (toAdd.includes(id) ? added : (link as string[]))
               .filter((categoryId) => !removing || categoryId !== targetId)
               .map((categoryId) => ({ id: categoryId })),
           }

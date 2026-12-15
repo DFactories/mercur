@@ -538,6 +538,47 @@ medusaIntegrationTestRunner({
         })
       })
 
+      it("takes a queued move back for a product live in several categories", async () => {
+        const [one, two, three] = await products.createProductCategories([
+          { name: "Live one", is_active: true },
+          { name: "Live two", is_active: true },
+          { name: "Moved to", is_active: true },
+        ])
+        const master = await madeByOperatorFor("Two-category master", [
+          storeA.seller.id,
+        ])
+        // The category routes keep one category per product; a product update
+        // does not.
+        await api.post(
+          `/admin/products/${master}`,
+          { categories: [{ id: one.id }, { id: two.id }] },
+          adminHeaders
+        )
+
+        const moved = await linkTo(
+          `/vendor/product-categories/${three.id}/products`,
+          { add: [master] },
+          storeA
+        )
+        const back = await linkTo(
+          `/vendor/product-categories/${one.id}/products`,
+          { add: [master] },
+          storeA
+        )
+
+        expect({
+          moved: [moved.status, moved.changes?.[0]?.status],
+          back: [back.status, back.changes?.[0]?.status],
+          requested: await requested(master, storeA),
+          live: (await read(master)).categories.sort(),
+        }).toEqual({
+          moved: [200, "pending"],
+          back: [200, "canceled"],
+          requested: null,
+          live: [one.id, two.id].sort(),
+        })
+      })
+
       it("takes no request for a link already in place, and touches nothing it was not asked to", async () => {
         const [here, elsewhere] = await products.createProductCategories([
           { name: "Here", is_active: true },
