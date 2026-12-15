@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   reject: vi.fn(),
   refetch: vi.fn(),
   toastError: vi.fn(),
+  changeId: "pc_1",
   revision: 3,
   prompts: [] as Prompt[],
   buttons: {} as Record<string, () => void>,
@@ -61,13 +62,19 @@ vi.mock("@components/common/confirm-prompt", () => ({
 
 vi.mock("@hooks/api/products", () => ({
   useProductChange: () => ({
-    product_change: { id: "pc_1", status: "pending", actions: [] },
+    product_change: { id: m.changeId, status: "pending", actions: [] },
     revision: m.revision,
     isError: false,
     refetch: m.refetch,
   }),
-  useConfirmProductChange: () => ({ mutateAsync: m.confirm, isPending: false }),
-  useRejectProductChange: () => ({ mutateAsync: m.reject, isPending: false }),
+  useConfirmProductChange: (id: string) => ({
+    mutateAsync: (body: unknown) => m.confirm(id, body),
+    isPending: false,
+  }),
+  useRejectProductChange: (id: string) => ({
+    mutateAsync: (body: unknown) => m.reject(id, body),
+    isPending: false,
+  }),
 }))
 
 vi.mock("@hooks/api/sellers", () => ({
@@ -107,6 +114,7 @@ describe("ProductActiveEditSection", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     m.state = []
+    m.changeId = "pc_1"
     m.revision = 3
   })
 
@@ -114,8 +122,8 @@ describe("ProductActiveEditSection", () => {
     await open("confirm").confirm.onConfirm("looks right")
     await open("reject").decline.onConfirm("no")
 
-    expect(m.confirm).toHaveBeenCalledWith({ internal_note: "looks right", revision: 3 })
-    expect(m.reject).toHaveBeenCalledWith({ reason: "no", revision: 3 })
+    expect(m.confirm).toHaveBeenCalledWith("pc_1", { internal_note: "looks right", revision: 3 })
+    expect(m.reject).toHaveBeenCalledWith("pc_1", { reason: "no", revision: 3 })
   })
 
   it("checks the request as it was when the prompt opened, not as refetched since", async () => {
@@ -128,8 +136,23 @@ describe("ProductActiveEditSection", () => {
     m.revision = 4
     await render().decline.onConfirm(undefined)
 
-    expect(m.confirm).toHaveBeenCalledWith({ internal_note: undefined, revision: 3 })
-    expect(m.reject).toHaveBeenCalledWith({ reason: undefined, revision: 3 })
+    expect(m.confirm).toHaveBeenCalledWith("pc_1", { internal_note: undefined, revision: 3 })
+    expect(m.reject).toHaveBeenCalledWith("pc_1", { reason: undefined, revision: 3 })
+  })
+
+  // Several stores may hold a request on one product, and the page shows one.
+  it("reviews the request the prompt opened on, even when another one shows since", async () => {
+    open("confirm")
+    m.changeId = "pc_2"
+    await render().confirm.onConfirm(undefined)
+
+    m.changeId = "pc_1"
+    open("reject")
+    m.changeId = "pc_2"
+    await render().decline.onConfirm(undefined)
+
+    expect(m.confirm).toHaveBeenCalledWith("pc_1", { internal_note: undefined, revision: 3 })
+    expect(m.reject).toHaveBeenCalledWith("pc_1", { reason: undefined, revision: 3 })
   })
 
   it("closes the prompt and shows the request again when a review is refused", async () => {
