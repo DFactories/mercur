@@ -27,8 +27,8 @@ export const getSellerOwnedProductIds = async (
 
 /**
  * A store's products as the operator sees them: the ones it created and the
- * ones an operator allowlisted for it. The allowlist alone misses everything
- * the store made itself.
+ * ones an operator made for it (`product_seller`). The link alone misses
+ * everything the store made itself.
  */
 export const getSellerProductIds = async (
   scope: MedusaContainer,
@@ -121,7 +121,7 @@ export const getProductIdsCreatedBySellers = async (
  * every one of them invisible to the store it was made for: the admin saw them,
  * the producer saw an empty list (reported from production, 2026-10-04). The
  * caller still narrows the result to {@link CREATOR_VISIBLE_STATUSES}; once
- * published, the allowlist alone decides, exactly as before.
+ * published, every store sees the product.
  *
  * An assignment never reaches a product ANOTHER store created. An unpublished
  * product is edited and deleted directly, so an operator assigning store B to
@@ -161,40 +161,6 @@ export const getSellerUnpublishedProductIds = async (
   return Array.from(ids)
 }
 
-/**
- * Product ids that are restricted (have at least one `product_seller` row) but
- * NOT assigned to this seller — i.e. restricted to other sellers, so they must
- * be hidden from this seller's product list.
- */
-export const getProductIdsRestrictedFromSeller = async (
-  scope: MedusaContainer,
-  sellerId: string
-): Promise<string[]> => {
-  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
-
-  const { data: links } = await query.graph({
-    entity: "product_seller",
-    fields: ["product_id", "seller_id"],
-  })
-
-  const assigned = new Set<string>()
-  const restricted = new Set<string>()
-  for (const link of links as {
-    product_id: string | null
-    seller_id: string | null
-  }[]) {
-    if (!link.product_id) {
-      continue
-    }
-    restricted.add(link.product_id)
-    if (link.seller_id === sellerId) {
-      assigned.add(link.product_id)
-    }
-  }
-
-  return Array.from(restricted).filter((id) => !assigned.has(id))
-}
-
 const productNotFound = (productId: string) =>
   new MedusaError(
     MedusaError.Types.NOT_FOUND,
@@ -203,21 +169,38 @@ const productNotFound = (productId: string) =>
 
 /**
  * Refuses, as not found, every product in `productIds` this seller may not
- * change directly (a category, collection or sales-channel link is written at
- * once, with no change request for an operator to review). A store changes
- * the products it made, and the ones an operator made for it alone (assisted
- * onboarding). The `product_seller` allowlist only lets a store offer: a
- * product another store made, or one an operator shares among several stores
- * or with every store, is changed by its maker and the operator only (owner's
- * decision, 2026-11-23).
+ * link to a category, collection or sales channel. A store changes the
+ * products it made, and the ones an operator made for it alone (assisted
+ * onboarding). A sales-channel link is written at once; a category or
+ * collection link on a published product is filed for review (see
+ * `changeProductLinks`). Every store may offer on a published product, but a product
+ * another store made, or one an operator assigned to several stores or to
+ * none, is changed by its maker and the operator only (owner's decision,
+ * 2026-11-23).
  */
 export const ensureSellerOwnsProduct = async (
   scope: MedusaContainer,
   sellerId: string,
   productIds: string[]
 ): Promise<void> => {
+  const linkable = await getProductIdsSellerMayLink(scope, sellerId, productIds)
+  const missingProductId = productIds.find((id) => !linkable.has(id))
+  if (missingProductId) {
+    throw productNotFound(missingProductId)
+  }
+}
+
+/**
+ * The subset of `productIds` this seller may link to a category, collection
+ * or sales channel: the rule {@link ensureSellerOwnsProduct} enforces.
+ */
+export const getProductIdsSellerMayLink = async (
+  scope: MedusaContainer,
+  sellerId: string,
+  productIds: string[]
+): Promise<Set<string>> => {
   if (!productIds.length) {
-    return
+    return new Set()
   }
 
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
@@ -256,19 +239,17 @@ export const ensureSellerOwnsProduct = async (
     allowlists.set(link.product_id, sellers)
   }
 
-  const missingProductId = productIds.find((id) => {
-    if (made.has(id)) {
-      return false
-    }
-    const allowlist = allowlists.get(id)
-    return (
-      storeMade.has(id) || allowlist?.size !== 1 || !allowlist.has(sellerId)
-    )
-  })
-
-  if (missingProductId) {
-    throw productNotFound(missingProductId)
-  }
+  return new Set(
+    productIds.filter((id) => {
+      if (made.has(id)) {
+        return true
+      }
+      const allowlist = allowlists.get(id)
+      return (
+        !storeMade.has(id) && allowlist?.size === 1 && allowlist.has(sellerId)
+      )
+    })
+  )
 }
 
 /**
@@ -276,9 +257,9 @@ export const ensureSellerOwnsProduct = async (
  * decides who sees a product.
  *
  * Attribution exists so a seller sees its own not-yet-published submissions;
- * it carries no rights once the product is published, where the allowlist
- * alone decides (upstream #1552). `rejected` stays with its creator here,
- * unlike upstream, because a rejected product is edited and resubmitted.
+ * it carries no rights once the product is published, when every store sees
+ * it and may offer on it (upstream #1552). `rejected` stays with its creator
+ * here, unlike upstream, because a rejected product is edited and resubmitted.
  * See {@link getSellerUnpublishedProductIds} for who counts as its seller.
  */
 export const CREATOR_VISIBLE_STATUSES: ProductStatus[] = [
@@ -291,16 +272,18 @@ export const CREATOR_VISIBLE_STATUSES: ProductStatus[] = [
  * The subset of `productIds` a seller may reach — exactly what
  * `GET /vendor/products` lists to it: its own unpublished submissions and the
  * unpublished products an operator created for it, plus every published
- * product that is unrestricted or restricted to a set of sellers that
- * includes it.
+ * product (owner's rule, 2026-12-14). Reading and offering follow it, so they
+ * never disagree with the list.
  *
- * One rule for every vendor route that takes a product (or a variant of one),
- * so reading, editing and offering can never disagree with the list.
+ * `toChange` is the rule for filing a change: a published product an operator
+ * made for other stores (`product_seller`) stays theirs and the operator's to
+ * change, as before the rule. Every store may still offer on it.
  */
 export const getProductIdsAccessibleToSeller = async (
   scope: MedusaContainer,
   sellerId: string,
-  productIds: string[]
+  productIds: string[],
+  { toChange = false }: { toChange?: boolean } = {}
 ): Promise<Set<string>> => {
   const accessible = new Set<string>()
   if (!productIds.length) {
@@ -369,8 +352,8 @@ export const getProductIdsAccessibleToSeller = async (
 
   for (const product of products as { id: string; status: string }[]) {
     if (product.status === ProductStatus.PUBLISHED) {
-      const allowlist = allowlists.get(product.id)
-      if (!allowlist || allowlist.has(sellerId)) {
+      const madeFor = allowlists.get(product.id)
+      if (!toChange || !madeFor || madeFor.has(sellerId)) {
         accessible.add(product.id)
       }
       continue
@@ -390,24 +373,54 @@ export const getProductIdsAccessibleToSeller = async (
 }
 
 /**
- * Which product a seller may reach under `/vendor/products/:id` — to read it
- * or to file a change against it. See {@link getProductIdsAccessibleToSeller};
- * everything else answers 404.
+ * Sets `is_editable` on each product: whether this seller may file a change
+ * to it, the rule the product's write routes apply (`toChange` above). Sets
+ * `is_linkable`: whether it may add the product to, or take it out of, a
+ * category or collection, the rule the link routes apply
+ * ({@link ensureSellerOwnsProduct}). The two differ: any store may ask to
+ * change a product another store made, but only its maker links it. The
+ * vendor panel turns the product's actions off where they are false.
+ */
+export const annotateEditableProducts = async (
+  scope: MedusaContainer,
+  sellerId: string,
+  products: { id: string; is_editable?: boolean; is_linkable?: boolean }[]
+): Promise<void> => {
+  const ids = products.map((product) => product.id)
+  const [changeable, linkable] = await promiseAll([
+    getProductIdsAccessibleToSeller(scope, sellerId, ids, { toChange: true }),
+    getProductIdsSellerMayLink(scope, sellerId, ids),
+  ])
+  for (const product of products) {
+    product.is_editable = changeable.has(product.id)
+    product.is_linkable = linkable.has(product.id)
+  }
+}
+
+/**
+ * Which product a seller may reach under `/vendor/products/:id` — to read it,
+ * or with `toChange` to file a change against it. See
+ * {@link getProductIdsAccessibleToSeller}; everything else answers 404.
  *
  * Reaching a published master product it did not create lets a seller REQUEST
  * a change (the shared catalog is edited that way, and the request waits for
- * an operator). What it can never reach is another store's unpublished
- * product: those are the ones edited and deleted directly, and the routes used
- * to accept any id — one store could delete another's draft.
+ * an operator), unless an operator made it for other stores. What it can
+ * never reach is another store's unpublished product: those are the ones
+ * edited and deleted directly, and the routes used to accept any id — one
+ * store could delete another's draft.
  */
 export const ensureSellerCanAccessProduct = async (
   scope: MedusaContainer,
   sellerId: string,
-  productId: string
+  productId: string,
+  options?: { toChange?: boolean }
 ): Promise<void> => {
-  const accessible = await getProductIdsAccessibleToSeller(scope, sellerId, [
-    productId,
-  ])
+  const accessible = await getProductIdsAccessibleToSeller(
+    scope,
+    sellerId,
+    [productId],
+    options
+  )
 
   if (!accessible.has(productId)) {
     throw productNotFound(productId)
@@ -415,13 +428,13 @@ export const ensureSellerCanAccessProduct = async (
 }
 
 /**
- * A seller may open an offer only on a variant of a product it can reach.
+ * A seller may open an offer only on a variant of a product it can reach:
+ * any published product, or an unpublished one of its own.
  *
- * `product_seller` is the selling allowlist, and until this check only the
- * product LIST honoured it: the offer routes took any `variant_id`, so a store
- * could sell on a product restricted to another store, or on another store's
- * unpublished draft. A variant that does not exist and a variant the seller may
- * not see answer the same 404, so the check reveals nothing about either.
+ * Until this check the offer routes took any `variant_id`, so a store could
+ * sell on another store's unpublished draft. A variant that does not exist and
+ * a variant the seller may not see answer the same 404, so the check reveals
+ * nothing about either.
  */
 export const ensureSellerCanOfferOnVariants = async (
   scope: MedusaContainer,

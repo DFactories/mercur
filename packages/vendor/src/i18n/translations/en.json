@@ -1005,7 +1005,9 @@
       "description": "{{title}} will be sent to the marketplace operators for review and appears in the store once approved.",
       "successToast": "{{title}} was submitted for review.",
       "publishedToast": "{{title}} was published."
-    }
+    },
+    "changeLocked": "Only the store this product was made for can change it. You can add your offer to it.",
+    "linkLocked": "Only the store that made this product, the store it was made for if it was made for no other store, or the marketplace operator can add it to a category or collection, or take it out."
   },
   "collections": {
     "domain": "Collections",

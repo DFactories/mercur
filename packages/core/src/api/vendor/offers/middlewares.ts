@@ -25,8 +25,9 @@ import { applySpellingInsensitiveSearch } from "../../utils/digit-insensitive-se
 const VENDOR_OFFERS_BATCH_BODY_LIMIT = "2mb"
 
 /**
- * An offer may only be opened on a product the seller can reach — the same
- * rule `GET /vendor/products` lists by. See {@link ensureSellerCanOfferOnVariants}.
+ * An offer may only be opened on a product the seller can reach — any
+ * published product, or an unpublished one of its own; the same rule
+ * `GET /vendor/products` lists by. See {@link ensureSellerCanOfferOnVariants}.
  * Runs after body validation, so the variant ids it reads are well-formed.
  */
 const ensureSellerCanOffer = async (

@@ -145,7 +145,7 @@ export const createOfferDraftsStep = createStep(
       ) {
         return refused(
           OfferDraftRefusals.PRODUCT_NOT_OFFERABLE,
-          `Seller ${draft.seller_id} cannot offer on product ${draft.product_id}: it is not published, or it is restricted to other stores`
+          `Seller ${draft.seller_id} cannot offer on product ${draft.product_id}: it is not published`
         )
       }
       return null

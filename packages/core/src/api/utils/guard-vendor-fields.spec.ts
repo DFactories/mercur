@@ -202,6 +202,9 @@ describe("vendorFieldRefusal", () => {
     ["/vendor/sellers/me", "*members"],
     ["/vendor/sellers/me", "member_invites.token"],
     ["/vendor/sellers/me", "products.reviews.seller.payment_details.*"],
+    // the products assigned to a store, another store's drafts included
+    ["/vendor/sellers/me", "products.title"],
+    ["/vendor/sellers/sel_1", "*products"],
     ["/vendor/sellers", "seller.payment_details.*"],
     ["/vendor/members/me", "member.seller_members.seller.*"],
     ["/vendor/members/me", "payment_details.*"],
@@ -383,12 +386,10 @@ describe("vendorFieldRefusal", () => {
     ["GET", "/vendor/offers/offer_1", "order_line_items.order_id"],
     ["GET", "/vendor/payments/pay_1", "refunds.amount"],
     // the category reads keep the products the store may reach
-    // (keepAccessibleProducts), the collection reads re-read the store's own,
-    // and a store's own products are its selling allowlist
+    // (keepAccessibleProducts), the collection reads re-read the store's own
     ["GET", "/vendor/product-categories", "products.title"],
     ["GET", "/vendor/product-categories/pcat_1", "products"],
     ["GET", "/vendor/collections/pcol_1", "*products"],
-    ["GET", "/vendor/sellers/me", "products.id"],
     // the route's own `disallowed` drops it and answers 200 (stores.spec.ts)
     ["GET", "/vendor/stores", "+members.*"],
   ])("%s %s allows %s", (method, route, path) => {

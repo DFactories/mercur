@@ -22,6 +22,7 @@ import { useProductTableColumns } from "@hooks/table/columns/use-product-table-c
 import { useProductTableFilters } from "@hooks/table/filters/use-product-table-filters"
 import { useProductTableQuery } from "@hooks/table/query/use-product-table-query"
 import { useDataTable } from "@hooks/use-data-table"
+import { canLinkProduct, isQueuedForReview } from "@lib/product-change"
 import { ExtendedAdminProduct } from "@custom-types/products"
 
 type EditCategoryProductsFormProps = {
@@ -96,13 +97,16 @@ export const EditCategoryProductsForm = ({
     count,
     pageSize: PAGE_SIZE,
     prefix: PREFIX,
-    enableRowSelection: (row) => {
-      return !products.some((p) => p.id === row.original.id)
-    },
+    enableRowSelection: (row) =>
+      !products.some((p) => p.id === row.original.id) &&
+      canLinkProduct(row.original),
     enablePagination: true,
     rowSelection: {
       state: selection,
       updater,
+    },
+    meta: {
+      productIds: products.map((p) => p.id),
     },
   })
 
@@ -110,16 +114,23 @@ export const EditCategoryProductsForm = ({
     useUpdateProductCategoryProducts(categoryId)
 
   const handleSubmit = form.handleSubmit(async (data) => {
+    // The category's own products are ticked from the start: sending them again
+    // would ask to put back a product the store has asked to move elsewhere.
+    const added = data.product_ids.filter(
+      (id) => !products.some((p) => p.id === id)
+    )
     await mutateAsync(
       {
-        add: data.product_ids,
+        add: added,
       },
       {
-        onSuccess: () => {
+        onSuccess: (response) => {
           toast.success(
-            t("categories.products.add.successToast", {
-              count: data.product_ids.length - products.length,
-            })
+            isQueuedForReview(response)
+              ? t("products.edit.requestSuccessToast")
+              : t("categories.products.add.successToast", {
+                  count: added.length,
+                })
           )
 
           handleSuccess()
@@ -207,14 +218,16 @@ const useColumns = () => {
             />
           )
         },
-        cell: ({ row }) => {
-          const isPreSelected = !row.getCanSelect()
+        cell: ({ row, table }) => {
+          const { productIds } = table.options.meta as { productIds: string[] }
+          const isPreSelected = productIds.includes(row.original.id)
+          const isLocked = !isPreSelected && !row.getCanSelect()
           const isSelected = row.getIsSelected() || isPreSelected
 
           const Component = (
             <Checkbox
               checked={isSelected}
-              disabled={isPreSelected}
+              disabled={isPreSelected || isLocked}
               onCheckedChange={(value) => row.toggleSelected(!!value)}
               onClick={(e) => {
                 e.stopPropagation()
@@ -222,10 +235,14 @@ const useColumns = () => {
             />
           )
 
-          if (isPreSelected) {
+          if (isPreSelected || isLocked) {
             return (
               <Tooltip
-                content={t("categories.products.add.disabledTooltip")}
+                content={t(
+                  isPreSelected
+                    ? "categories.products.add.disabledTooltip"
+                    : "products.linkLocked"
+                )}
                 side="right"
               >
                 {Component}

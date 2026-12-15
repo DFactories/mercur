@@ -27,7 +27,10 @@ export const productChangeQueryKeys = queryKeysFactory(
   PRODUCT_CHANGE_QUERY_KEY,
 );
 
-type ProductChangeResponse = { product_change: ProductChangeDTO };
+type ProductChangeResponse = {
+  product_change: ProductChangeDTO;
+  revision?: number | null;
+};
 
 // --- Product queries ---
 
@@ -276,7 +279,7 @@ export const useConfirmProductChange = (
   options?: UseMutationOptions<
     unknown,
     ClientError,
-    { internal_note?: string } | void
+    { internal_note?: string; revision?: number } | void
   >,
 ) => {
   return useMutation({
@@ -336,7 +339,7 @@ export const useRejectProductChange = (
   options?: UseMutationOptions<
     ProductChangeResponse,
     ClientError,
-    { reason?: string } | void
+    { reason?: string; revision?: number } | void
   >,
 ) => {
   return useMutation({

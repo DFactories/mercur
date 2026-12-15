@@ -8,15 +8,20 @@ import { HttpTypes } from "@medusajs/types"
 import { ActionMenu } from "@components/common/action-menu"
 import { SectionRow } from "@components/common/section"
 import { useDeleteVariant } from "@hooks/api/products"
+import { canChangeProduct } from "@lib/product-change"
 
 export function VariantGeneralSection({
   variant,
 }: {
-  variant: HttpTypes.AdminProductVariant
+  variant: HttpTypes.AdminProductVariant & { is_editable?: boolean }
 }) {
   const { t } = useTranslation()
   const prompt = usePrompt()
   const navigate = useNavigate()
+  const lock = {
+    disabled: !canChangeProduct(variant),
+    disabledTooltip: t("products.changeLocked"),
+  }
 
   const hasInventoryKit = (variant.inventory_items?.length ?? 0) > 1
 
@@ -68,6 +73,7 @@ export function VariantGeneralSection({
                     label: t("actions.edit"),
                     to: "edit",
                     icon: <PencilSquare />,
+                    ...lock,
                   },
                 ],
               },
@@ -77,6 +83,7 @@ export function VariantGeneralSection({
                     label: t("actions.delete"),
                     onClick: handleDelete,
                     icon: <Trash />,
+                    ...lock,
                   },
                 ],
               },

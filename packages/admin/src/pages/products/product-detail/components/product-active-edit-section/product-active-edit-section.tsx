@@ -80,20 +80,26 @@ export const ProductActiveEditSection = ({
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
+  // The request as the operator saw it when opening a prompt: a refetch while
+  // the prompt is open must not change which request is reviewed, nor what
+  // it is checked against.
+  const [shown, setShown] = useState<{ id: string; revision?: number }>()
 
-  const { product_change, isError } = useProductChange(product.id, {
-    retry: false,
-  })
+  const { product_change, revision, isError, refetch } = useProductChange(
+    product.id,
+    { retry: false },
+  )
 
   const requesterId = product_change?.created_by ?? ""
   const { seller: requesterSeller } = useSeller(requesterId, undefined, {
     enabled: !!requesterId,
   })
 
+  const reviewedId = shown?.id ?? product_change?.id ?? ""
   const { mutateAsync: confirmChange, isPending: isConfirming } =
-    useConfirmProductChange(product_change?.id ?? "", product.id)
+    useConfirmProductChange(reviewedId, product.id)
   const { mutateAsync: rejectChange, isPending: isRejecting } =
-    useRejectProductChange(product_change?.id ?? "", product.id)
+    useRejectProductChange(reviewedId, product.id)
 
   if (isError || !product_change) {
     return null
@@ -105,21 +111,27 @@ export const ProductActiveEditSection = ({
 
   const handleConfirm = async (note: string | undefined) => {
     try {
-      await confirmChange({ internal_note: note })
+      await confirmChange({ internal_note: note, revision: shown?.revision })
       toast.success(t("products.edits.toast.confirmedSuccessfully"))
       setConfirmOpen(false)
     } catch (e) {
       toast.error((e as Error).message)
+      // The store may have changed the request: show it again before another
+      // click can confirm what the operator has not seen.
+      setConfirmOpen(false)
+      refetch()
     }
   }
 
   const handleReject = async (note: string | undefined) => {
     try {
-      await rejectChange({ reason: note })
+      await rejectChange({ reason: note, revision: shown?.revision })
       toast.success(t("products.edits.toast.rejectedSuccessfully"))
       setRejectOpen(false)
     } catch (e) {
       toast.error((e as Error).message)
+      setRejectOpen(false)
+      refetch()
     }
   }
 
@@ -150,7 +162,13 @@ export const ProductActiveEditSection = ({
             <Button
               size="small"
               variant="secondary"
-              onClick={() => setConfirmOpen(true)}
+              onClick={() => {
+                setShown({
+                  id: product_change.id,
+                  revision: revision ?? undefined,
+                })
+                setConfirmOpen(true)
+              }}
               data-testid="product-active-edit-confirm-button"
             >
               {t("actions.confirm")}
@@ -158,7 +176,13 @@ export const ProductActiveEditSection = ({
             <Button
               size="small"
               variant="secondary"
-              onClick={() => setRejectOpen(true)}
+              onClick={() => {
+                setShown({
+                  id: product_change.id,
+                  revision: revision ?? undefined,
+                })
+                setRejectOpen(true)
+              }}
               data-testid="product-active-edit-reject-button"
             >
               {t("products.edits.actions.reject")}

@@ -18,8 +18,12 @@ import { ProductChangeWorkflowEvents } from "../events"
 import {
   confirmProductChangeValidationStep,
   confirmProductChangesStep,
+  validateProductChangeRevisionStep,
 } from "../steps"
-import { productChangeLockKey } from "../utils/product-change-lock"
+import {
+  productChangeLockKey,
+  productEditLockKey,
+} from "../utils/product-change-lock"
 import { applyProductChangeActionsWorkflow } from "./apply-product-change-actions"
 
 export type ConfirmProductChangeWorkflowInput = {
@@ -27,6 +31,8 @@ export type ConfirmProductChangeWorkflowInput = {
   confirmed_by?: string
   internal_note?: string
   external_note?: string
+  /** The number of actions each request held when the operator reviewed it. */
+  revisions?: Record<string, number>
 } & AdditionalData
 
 export type ConfirmProductChangeWorkflowHooks = [
@@ -52,17 +58,48 @@ export const confirmProductChangeWorkflow: ReturnWorkflow<
   function (input: ConfirmProductChangeWorkflowInput) {
     const validate = createHook("validate", { input })
 
+    const { data: changedProducts } = useQueryGraphStep({
+      entity: "product_change",
+      fields: ["id", "product_id"],
+      filters: { id: input.ids },
+    }).config({ name: "pc-confirm-load-products" })
+
+    const productLockKeys = transform(
+      { changedProducts },
+      ({ changedProducts }) =>
+        Array.from(
+          new Set(
+            (changedProducts as { product_id: string }[]).map((change) =>
+              productEditLockKey(change.product_id),
+            ),
+          ),
+        ).sort(),
+    )
+
+    // Not on a sub-workflow: auto-confirm runs inside a save that already
+    // holds this lock, and a lock with no owner does not re-enter.
+    acquireLockStep({ key: productLockKeys, timeout: 10, ttl: 60 }).config({
+      name: "pc-confirm-acquire-product-lock",
+    })
+
     const lockKeys = transform({ input }, ({ input }) =>
       input.ids.map(productChangeLockKey),
     )
 
-    acquireLockStep({ key: lockKeys, timeout: 10, ttl: 60 }).config({
+    // Auto-confirm runs this workflow as a step, where Medusa skips a lock
+    // step unless it is told otherwise.
+    acquireLockStep({
+      key: lockKeys,
+      timeout: 10,
+      ttl: 60,
+      executeOnSubWorkflow: true,
+    }).config({
       name: "pc-confirm-acquire-lock",
     })
 
     const { data: changes } = useQueryGraphStep({
       entity: "product_change",
-      fields: ["id", "status"],
+      fields: ["id", "status", "actions.id"],
       filters: { id: input.ids },
       options: { throwIfKeyNotFound: true },
     }).config({ name: "pc-load-changes" })
@@ -71,6 +108,8 @@ export const confirmProductChangeWorkflow: ReturnWorkflow<
       changes,
       expected_ids: input.ids,
     })
+
+    validateProductChangeRevisionStep({ changes, revisions: input.revisions })
 
     const confirmInput = transform({ input }, ({ input }) =>
       input.ids.map((id) => ({
@@ -87,8 +126,12 @@ export const confirmProductChangeWorkflow: ReturnWorkflow<
       input: { change_ids: input.ids },
     })
 
-    releaseLockStep({ key: lockKeys }).config({
+    releaseLockStep({ key: lockKeys, executeOnSubWorkflow: true }).config({
       name: "pc-confirm-release-lock",
+    })
+
+    releaseLockStep({ key: productLockKeys }).config({
+      name: "pc-confirm-release-product-lock",
     })
 
     emitEventStep({

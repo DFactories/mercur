@@ -195,3 +195,67 @@ a server without SSL for SSL. The pool logs `Pg connection failed ... {}`
 and every test fails with `Exceeded timeout of 120000 ms for a hook`. Use
 `DB_HOST=localhost` with the container's port; the database the runner creates
 appears on the container, never on :5432.
+
+### `product_seller` names the maker, not who may sell
+
+Since the owner's rule of 2026-12-14 every store may see and offer on every
+published product. A `product_seller` row only names the store(s) an operator
+made a product for: they see it while unpublished, and they (with the operator)
+are the only stores that may file a change to it once published. A product a
+store made itself through `POST /vendor/products` has no row at all since core
+`.31`. So the link must never decide reads or offers: a vendor read that trims
+"the store's products" by `product_seller` alone misses everything the store
+made and every published product (the vendor collection list counted none of
+them until `wrapCollectionsWithProducts` moved onto
+`getProductIdsAccessibleToSeller`). Reads and offers use that helper as is;
+product write routes pass `{ toChange: true }` (through
+`ensureSellerCanAccessProduct`), and category, collection and sales-channel
+link writes use `ensureSellerOwnsProduct`. Since the owner's decision of
+2026-12-14 a category or collection link on a published master is filed as a
+change request (`changeProductLinks`); only an unpublished product's is
+written at once.
+
+Only an approved (published) master reaches the other stores, and approval
+is the operator's only while `MEDUSA_FF_PRODUCT_REQUEST` is on: with it off,
+`POST /vendor/products` takes `status: "published"` and `submit` publishes at
+once, so a store puts its own product in front of every other store. Check
+the flag before reasoning about who sees what. A maker may not take a
+product off a sales channel while another store sells it
+(`resolveOfferedRemovals`, the same 400 as deleting it): the host's wishlist
+lists only a channel's products.
+
+### The shared test env turns the review queue off
+
+`integration-tests/.env.test` sets `MEDUSA_FF_PRODUCT_REQUEST=false`, while
+production runs the flag's default (on). With it off, every vendor edit to a
+published product is confirmed as it is filed, so a spec that asserts "this
+waits for the operator" passes or fails for the wrong reason. Such a spec sets
+`process.env.MEDUSA_FF_PRODUCT_REQUEST = "true"` on its first line, before
+any import.
+
+### An edit to a published product is read against the store's own open request
+
+`productEditUpdateProductWorkflow` compares each sent field with the value the
+store's open request already holds (live where it holds none), and records
+`previous_value` as live. A field sent back with its live value is therefore
+recorded, and collapse drops it as taken back; a request left with nothing is
+canceled in `stageProductChangeWorkflow`. Before this, a value equal to live
+was skipped, so a store could never take a queued change back, and a save that
+changed nothing opened an empty request.
+
+The vendor panel's edit forms send every field, not just the touched ones. So
+they open on `usePendingProduct` (live with the open request on top, both read
+fresh): a form opened on live values would send the untouched fields back as
+"set to live" and undo the store's earlier queued edits. A new form that saves
+through `POST /vendor/products/:id` must do the same, and core and vendor must
+ship together.
+
+Variant edits (`productEditUpdateVariantsWorkflow`) work the same way, per
+variant: a field is read against the request's `VARIANT_UPDATE` for that
+variant, `options` compare as maps, and `images` is a delta that collapse nets
+across saves and drops when it nets to nothing. The variant edit, media and
+metadata routes open on `usePendingProductVariant`; the media form's delta must
+be taken from the pending selection, or un-ticking a pending image sends an
+empty delta the server can never net away. The diff must also load every field
+a form sends: `thumbnail` was missing, so a resent thumbnail was always queued
+and a cleared one (`null`) was silently lost.

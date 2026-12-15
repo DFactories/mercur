@@ -38,10 +38,9 @@ const categoryNodes = (categories: CategoryNode[]) => {
 }
 
 /**
- * A category lists every store's products, drafts and products restricted to
- * other stores included. A store keeps the ones GET /vendor/products lists to
- * it, on every category of the answer, so the panel's category page still
- * preselects the store's own.
+ * A category lists every store's products, other stores' drafts included. A
+ * store keeps the ones GET /vendor/products lists to it, on every category of
+ * the answer, so the panel's category page still preselects the store's own.
  */
 export const keepAccessibleProducts = async (
   scope: MedusaContainer,

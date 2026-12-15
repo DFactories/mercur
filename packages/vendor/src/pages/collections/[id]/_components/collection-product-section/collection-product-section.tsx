@@ -13,6 +13,11 @@ import { useProductTableColumns } from "@hooks/table/columns/use-product-table-c
 import { useProductTableFilters } from "@hooks/table/filters/use-product-table-filters";
 import { useProductTableQuery } from "@hooks/table/query/use-product-table-query";
 import { useDataTable } from "@hooks/use-data-table";
+import {
+  canChangeProduct,
+  canLinkProduct,
+  isQueuedForReview,
+} from "@lib/product-change";
 import { ExtendedAdminProduct } from "@custom-types/products";
 import { keepPreviousData } from "@tanstack/react-query";
 
@@ -47,7 +52,7 @@ export const CollectionProductSection = ({
     getRowId: (row) => row.id,
     count,
     enablePagination: true,
-    enableRowSelection: true,
+    enableRowSelection: (row) => canLinkProduct(row.original),
     pageSize: PAGE_SIZE,
     meta: {
       collectionId: collection.id,
@@ -79,11 +84,13 @@ export const CollectionProductSection = ({
         remove: ids,
       },
       {
-        onSuccess: () => {
+        onSuccess: (response) => {
           toast.success(
-            t("collections.products.remove.successToast", {
-              count: ids.length,
-            }),
+            isQueuedForReview(response)
+              ? t("products.edit.requestSuccessToast")
+              : t("collections.products.remove.successToast", {
+                  count: ids.length,
+                }),
           );
         },
         onError: (e) => {
@@ -163,6 +170,10 @@ const ProductActions = ({
   const { t } = useTranslation();
   const prompt = usePrompt();
   const { mutateAsync } = useUpdateCollectionProducts(collectionId);
+  const lock = (allowed: boolean, tooltip: string) => ({
+    disabled: !allowed,
+    disabledTooltip: t(tooltip),
+  });
 
   const handleRemove = async () => {
     const res = await prompt({
@@ -183,11 +194,13 @@ const ProductActions = ({
         remove: [product.id],
       },
       {
-        onSuccess: () => {
+        onSuccess: (response) => {
           toast.success(
-            t("collections.products.remove.successToast", {
-              count: 1,
-            }),
+            isQueuedForReview(response)
+              ? t("products.edit.requestSuccessToast")
+              : t("collections.products.remove.successToast", {
+                  count: 1,
+                }),
           );
         },
         onError: (e) => {
@@ -206,6 +219,7 @@ const ProductActions = ({
               icon: <PencilSquare />,
               label: t("actions.edit"),
               to: `/products/${product.id}/edit`,
+              ...lock(canChangeProduct(product), "products.changeLocked"),
             },
           ],
         },
@@ -215,6 +229,7 @@ const ProductActions = ({
               icon: <Trash />,
               label: t("actions.remove"),
               onClick: handleRemove,
+              ...lock(canLinkProduct(product), "products.linkLocked"),
             },
           ],
         },
@@ -250,6 +265,7 @@ const useColumns = () => {
           return (
             <Checkbox
               checked={row.getIsSelected()}
+              disabled={!row.getCanSelect()}
               onCheckedChange={(value) => row.toggleSelected(!!value)}
               onClick={(e) => {
                 e.stopPropagation();

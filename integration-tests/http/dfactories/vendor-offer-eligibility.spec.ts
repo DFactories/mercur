@@ -11,18 +11,16 @@ import { createVendorProduct } from "../../helpers/create-product"
 /**
  * REGRESSION — a seller may only open an offer on a product it could see.
  *
- * `product_seller` is the selling allowlist: a product assigned to sellers is
- * "visible and sellable only for those sellers". Up to core
- * `2.3.1-dfactories.30` only the LIST honoured it — `GET /vendor/products`
- * hid a restricted product from everyone else, but `POST /vendor/offers` and
- * `POST /vendor/offers/batch` accepted any `variant_id`. Any store could post
- * an offer onto a product restricted to another store, or onto another
- * store's unpublished draft, and `/store/offers` (which checks only that the
- * product is published) would sell it on the restricted product's page.
+ * Up to core `2.3.1-dfactories.30` the offer routes accepted any
+ * `variant_id`: any store could post an offer onto another store's
+ * unpublished draft, and `/store/offers` (which checks only that the product
+ * is published) would sell it once the product went live.
  *
- * The rule offers now follow is exactly the list's rule: the seller's own
- * products whatever their status, plus every published product that is not
- * restricted to other sellers.
+ * The rule offers follow is exactly the list's rule: the seller's own
+ * products whatever their status, plus every published product. Until the
+ * owner's rule of 2026-12-14 a `product_seller` row also kept every store but
+ * the named ones off a published product; now it only names the store an
+ * operator made the product for, and every store may offer on it.
  */
 
 jest.setTimeout(120000)
@@ -128,33 +126,56 @@ medusaIntegrationTestRunner({
         expect(response.data.offer.product_id).toEqual(product.id)
       })
 
-      it("refuses an offer on a product restricted to other sellers", async () => {
+      it("lets another seller offer on a product assigned to one store", async () => {
         const product = await createVendorProduct(api, owner.headers, {
-          title: "Restricted Product",
+          title: "Assigned Product",
           status: "published",
         })
         await restrictTo(product.id, [owner.id])
 
         const response = await createOffer(other, product.variants[0].id)
 
-        expect(response.status).toEqual(404)
-        expect(await offersOf(other.id)).toEqual([])
+        expect(response.status).toEqual(201)
+        expect((await offersOf(other.id)).map((o) => o.product_id)).toEqual([
+          product.id,
+        ])
       })
 
-      it("refuses the same through the batch route, and writes nothing", async () => {
+      it("takes the same through the batch route", async () => {
         const open = await createVendorProduct(api, owner.headers, {
           title: "Open Product",
           status: "published",
         })
-        const restricted = await createVendorProduct(api, owner.headers, {
-          title: "Restricted Product",
+        const assigned = await createVendorProduct(api, owner.headers, {
+          title: "Assigned Product",
           status: "published",
         })
-        await restrictTo(restricted.id, [owner.id])
+        await restrictTo(assigned.id, [owner.id])
 
         const response = await createOffersBatch(other, [
           open.variants[0].id,
-          restricted.variants[0].id,
+          assigned.variants[0].id,
+        ])
+
+        expect(response.status).toEqual(201)
+        expect(
+          (await offersOf(other.id)).map((o) => o.product_id).sort()
+        ).toEqual([open.id, assigned.id].sort())
+      })
+
+      it("refuses a batch that names another store's draft, and writes nothing", async () => {
+        const open = await createVendorProduct(api, owner.headers, {
+          title: "Open Product",
+          status: "published",
+        })
+        const draft = await createVendorProduct(api, owner.headers, {
+          title: "Owner Draft",
+          status: "draft",
+        })
+
+        const response = await createOffersBatch(other, [
+          open.variants[0].id,
+          draft.variants[0].id,
         ])
 
         expect(response.status).toEqual(404)
