@@ -82,8 +82,9 @@ describe("the media gallery of a product with an open request", () => {
       .find(({ label }) => label.includes("products.media.deleteImageLabel"))!
       .onClick()
 
-    expect(seen.update).toHaveBeenCalledWith({
-      images: [{ url: "c.png" }],
+    // A kept image keeps its id, so it keeps its variant links.
+    expect(seen.update.mock.calls[0][0]).toStrictEqual({
+      images: [{ id: "img_c", url: "c.png" }],
       thumbnail: undefined,
     })
   })
@@ -110,8 +111,8 @@ describe("the media gallery of a product with an open request", () => {
       .find(({ label }) => label.includes("products.media.deleteImageLabel"))!
       .onClick()
 
-    expect(seen.update).toHaveBeenCalledWith({
-      images: [{ url: "a.png" }, { url: "new-2.png" }],
+    expect(seen.update.mock.calls[0][0]).toStrictEqual({
+      images: [{ id: "img_a", url: "a.png" }, { url: "new-2.png" }],
       thumbnail: undefined,
     })
   })

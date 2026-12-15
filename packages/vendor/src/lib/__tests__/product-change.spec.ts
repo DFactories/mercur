@@ -224,6 +224,28 @@ describe("withPendingValues", () => {
     ).toEqual([{ id: "img_b", url: "b.png" }, { url: "new.png" }])
   })
 
+  it("keeps no id a request holds for an image, only the live one", () => {
+    // An upload's made-up id, as the media form used to send it.
+    const live = { ...product, images: [{ id: "img_a", url: "a.png" }] }
+    const images = withPendingValues(live, {
+      status: "pending",
+      actions: [
+        {
+          action: "UPDATE",
+          details: {
+            field: "images",
+            value: [
+              { id: "x7k2q", url: "a.png" },
+              { id: "tmp_n", url: "new.png" },
+            ],
+          },
+        },
+      ],
+    }).images
+
+    expect(images).toStrictEqual([{ id: "img_a", url: "a.png" }, { url: "new.png" }])
+  })
+
   it("leaves the product as it is without an open request", () => {
     const update = {
       action: "UPDATE",
@@ -306,12 +328,14 @@ describe("imagesAfterDelete", () => {
       ],
     }
 
+    // A kept image sent without its id would be made again under a new one,
+    // and lose its variant links.
     expect({
       withRequest: imagesAfterDelete(product, change, ["b.jpg"]),
       withoutRequest: imagesAfterDelete(product, null, ["b.jpg"]),
-    }).toEqual({
-      withRequest: [{ url: "a.jpg" }, { url: "c.jpg" }],
-      withoutRequest: [{ url: "a.jpg" }],
+    }).toStrictEqual({
+      withRequest: [{ id: "img_a", url: "a.jpg" }, { url: "c.jpg" }],
+      withoutRequest: [{ id: "img_a", url: "a.jpg" }],
     })
   })
 })

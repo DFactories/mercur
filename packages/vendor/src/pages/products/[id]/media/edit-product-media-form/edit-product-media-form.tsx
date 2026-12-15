@@ -138,10 +138,9 @@ export const EditProductMediaForm = ({ product }: ProductMediaViewProps) => {
 
     await mutateAsync(
       {
-        images: withUpdatedUrls.map((file) => ({
-          url: file.url,
-          id: file.id,
-        })),
+        images: withUpdatedUrls.map((file) =>
+          file.file ? { url: file.url } : { url: file.url, id: file.id }
+        ),
         thumbnail: thumbnail || null,
       },
       {
@@ -327,10 +326,7 @@ const getDefaultValues = (
     })) || []
 
   if (thumbnail && !media.some((mediaItem) => mediaItem.url === thumbnail)) {
-    const id = Math.random().toString(36).substring(7)
-
     media.unshift({
-      id: id,
       url: thumbnail,
       isThumbnail: true,
       file: null,

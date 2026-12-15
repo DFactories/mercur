@@ -72,16 +72,18 @@ export const withPendingValues = <P extends object>(
     }
   }
   if (Array.isArray(requested.images)) {
-    // A request keeps images as they were sent, often as urls only: a queued
-    // image takes its live id back, so the media form's next save keeps it.
+    // A request keeps images as they were sent: often urls only, and once in a
+    // while with an upload's made-up id. A queued image takes its live id back,
+    // so the next save keeps it and its variant links; any other gets none.
     const liveIds = new Map(
       (("images" in product && Array.isArray(product.images)
         ? product.images
         : []) as { id: string; url: string }[]).map(({ id, url }) => [url, id])
     )
-    requested.images = (requested.images as { id?: string; url: string }[]).map(
-      (image) => ({ id: liveIds.get(image.url), ...image })
-    )
+    requested.images = (requested.images as { url: string }[]).map(({ url }) => {
+      const id = liveIds.get(url)
+      return id ? { id, url } : { url }
+    })
   }
   return { ...product, ...requested }
 }
@@ -92,13 +94,13 @@ export const withPendingValues = <P extends object>(
  * the store's open request would leave and keeps an image the request adds.
  */
 export const imagesAfterDelete = (
-  product: { images?: { url: string }[] | null },
+  product: { images?: { id?: string; url: string }[] | null },
   change: PendingChangeLike,
   deletedUrls: string[]
 ) =>
   (withPendingValues(product, change).images ?? [])
     .filter(({ url }) => !deletedUrls.includes(url))
-    .map(({ url }) => ({ url }))
+    .map(({ id, url }) => (id ? { id, url } : { url }))
 
 type ImageLinks = { id: string; variants?: { id: string }[] | null }
 

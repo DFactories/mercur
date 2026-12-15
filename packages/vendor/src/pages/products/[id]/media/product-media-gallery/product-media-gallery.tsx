@@ -94,7 +94,7 @@ export const ProductMediaGallery = ({ product }: ProductMediaGalleryProps) => {
     const mediaToKeep =
       product.images
         ?.filter((i) => i.url !== current.url)
-        .map((i) => ({ url: i.url })) || []
+        .map(({ id, url }) => (id ? { id, url } : { url })) || []
 
     if (curr === media.length - 1) {
       setCurr((prev) => prev - 1)
