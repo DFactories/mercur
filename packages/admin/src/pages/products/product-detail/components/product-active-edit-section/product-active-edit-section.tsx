@@ -80,6 +80,9 @@ export const ProductActiveEditSection = ({
 
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
+  // The request as the operator saw it when opening a prompt: a refetch while
+  // the prompt is open must not change what the review is checked against.
+  const [shownRevision, setShownRevision] = useState<number>()
 
   const { product_change, revision, isError, refetch } = useProductChange(
     product.id,
@@ -106,7 +109,7 @@ export const ProductActiveEditSection = ({
 
   const handleConfirm = async (note: string | undefined) => {
     try {
-      await confirmChange({ internal_note: note, revision: revision ?? undefined })
+      await confirmChange({ internal_note: note, revision: shownRevision })
       toast.success(t("products.edits.toast.confirmedSuccessfully"))
       setConfirmOpen(false)
     } catch (e) {
@@ -120,7 +123,7 @@ export const ProductActiveEditSection = ({
 
   const handleReject = async (note: string | undefined) => {
     try {
-      await rejectChange({ reason: note, revision: revision ?? undefined })
+      await rejectChange({ reason: note, revision: shownRevision })
       toast.success(t("products.edits.toast.rejectedSuccessfully"))
       setRejectOpen(false)
     } catch (e) {
@@ -157,7 +160,10 @@ export const ProductActiveEditSection = ({
             <Button
               size="small"
               variant="secondary"
-              onClick={() => setConfirmOpen(true)}
+              onClick={() => {
+                setShownRevision(revision ?? undefined)
+                setConfirmOpen(true)
+              }}
               data-testid="product-active-edit-confirm-button"
             >
               {t("actions.confirm")}
@@ -165,7 +171,10 @@ export const ProductActiveEditSection = ({
             <Button
               size="small"
               variant="secondary"
-              onClick={() => setRejectOpen(true)}
+              onClick={() => {
+                setShownRevision(revision ?? undefined)
+                setRejectOpen(true)
+              }}
               data-testid="product-active-edit-reject-button"
             >
               {t("products.edits.actions.reject")}

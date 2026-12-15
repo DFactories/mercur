@@ -1,31 +1,59 @@
-import type { ComponentProps } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+
+type Prompt = { open: boolean; onConfirm: (note: string | undefined) => Promise<void> }
 
 const m = vi.hoisted(() => ({
   confirm: vi.fn(),
   reject: vi.fn(),
   refetch: vi.fn(),
   toastError: vi.fn(),
-  prompts: [] as { onConfirm: (note: string | undefined) => Promise<void> }[],
+  revision: 3,
+  prompts: [] as Prompt[],
+  buttons: {} as Record<string, () => void>,
+  state: [] as unknown[],
+  slot: 0,
 }))
+
+// A static render keeps no state between renders; this keeps the section's,
+// so a test can click, render again and see what the operator would.
+vi.mock("react", async (importOriginal) => {
+  const react = await importOriginal<typeof import("react")>()
+  const useState = (initial?: unknown) => {
+    const slot = m.slot++
+    if (!(slot in m.state)) {
+      m.state[slot] = initial
+    }
+    return [
+      m.state[slot],
+      (next: unknown) => {
+        m.state[slot] = next
+      },
+    ]
+  }
+  return { ...react, useState }
+})
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string) => key }),
 }))
 
 vi.mock("@medusajs/ui", () => ({
-  Button: () => null,
+  Button: ({ onClick, "data-testid": testId }: { onClick: () => void; "data-testid": string }) => {
+    m.buttons[testId] = onClick
+    return null
+  },
   Text: () => null,
   toast: { success: vi.fn(), error: m.toastError },
 }))
 
 vi.mock("@mercurjs/dashboard-shared", () => ({
-  ProductChangePanel: () => null,
+  ProductChangePanel: ({ footer }: { footer: ReactNode }) => <>{footer}</>,
 }))
 
 vi.mock("@components/common/confirm-prompt", () => ({
-  ConfirmPrompt: (props: { onConfirm: (note: string | undefined) => Promise<void> }) => {
+  ConfirmPrompt: (props: Prompt) => {
     m.prompts.push(props)
     return null
   },
@@ -34,7 +62,7 @@ vi.mock("@components/common/confirm-prompt", () => ({
 vi.mock("@hooks/api/products", () => ({
   useProductChange: () => ({
     product_change: { id: "pc_1", status: "pending", actions: [] },
-    revision: 3,
+    revision: m.revision,
     isError: false,
     refetch: m.refetch,
   }),
@@ -53,7 +81,8 @@ import { ProductActiveEditSection } from "../product-active-edit-section"
 type Product = ComponentProps<typeof ProductActiveEditSection>["product"]
 
 // The first prompt confirms, the second declines.
-const prompts = () => {
+const render = () => {
+  m.slot = 0
   m.prompts.length = 0
   renderToStaticMarkup(
     <ProductActiveEditSection
@@ -64,6 +93,12 @@ const prompts = () => {
   return { confirm, decline }
 }
 
+const open = (button: "confirm" | "reject") => {
+  render()
+  m.buttons[`product-active-edit-${button}-button`]()
+  return render()
+}
+
 /**
  * Review, 2026-12-15: a store's save landed between the operator opening a
  * request and confirming it, and the confirm applied the save unseen.
@@ -71,25 +106,45 @@ const prompts = () => {
 describe("ProductActiveEditSection", () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    m.state = []
+    m.revision = 3
   })
 
   it("confirms and declines the request as the operator was shown it", async () => {
-    const { confirm, decline } = prompts()
-
-    await confirm.onConfirm("looks right")
-    await decline.onConfirm("no")
+    await open("confirm").confirm.onConfirm("looks right")
+    await open("reject").decline.onConfirm("no")
 
     expect(m.confirm).toHaveBeenCalledWith({ internal_note: "looks right", revision: 3 })
     expect(m.reject).toHaveBeenCalledWith({ reason: "no", revision: 3 })
   })
 
-  it("shows the request again when a review is refused", async () => {
+  it("checks the request as it was when the prompt opened, not as refetched since", async () => {
+    open("confirm")
+    m.revision = 4
+    await render().confirm.onConfirm(undefined)
+
+    m.revision = 3
+    open("reject")
+    m.revision = 4
+    await render().decline.onConfirm(undefined)
+
+    expect(m.confirm).toHaveBeenCalledWith({ internal_note: undefined, revision: 3 })
+    expect(m.reject).toHaveBeenCalledWith({ reason: undefined, revision: 3 })
+  })
+
+  it("closes the prompt and shows the request again when a review is refused", async () => {
     m.confirm.mockRejectedValueOnce(new Error("changed since review"))
     m.reject.mockRejectedValueOnce(new Error("changed since review"))
-    const { confirm, decline } = prompts()
 
+    const { confirm } = open("confirm")
+    expect(confirm.open).toBe(true)
     await confirm.onConfirm(undefined)
+    expect(render().confirm.open).toBe(false)
+
+    const { decline } = open("reject")
+    expect(decline.open).toBe(true)
     await decline.onConfirm(undefined)
+    expect(render().decline.open).toBe(false)
 
     expect(m.toastError).toHaveBeenCalledWith("changed since review")
     expect(m.refetch).toHaveBeenCalledTimes(2)
