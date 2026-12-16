@@ -46,6 +46,7 @@ import { useShippingOptions } from "../../../../../hooks/api/shipping-options"
 import { useStockLocations } from "../../../../../hooks/api/stock-locations"
 import { sdk } from "../../../../../lib/client"
 import { currencies } from "../../../../../lib/data/currencies"
+import { latinDigitInput } from "../../../../../lib/number-helper"
 import { getStylizedAmount } from "../../../../../lib/money-amount-helpers"
 import { ReturnShippingPlaceholder } from "../../../common/placeholders"
 import { AddReturnItemsTable } from "../add-return-items-table"
@@ -687,6 +688,7 @@ export const ReturnCreateForm = ({
                   )}
                   {isShippingPriceEdit ? (
                     <CurrencyInput
+                      {...latinDigitInput}
                       id="js-shipping-input"
                       onBlur={() => {
                         let actionId

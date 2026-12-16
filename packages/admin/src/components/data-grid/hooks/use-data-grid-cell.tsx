@@ -1,6 +1,7 @@
 import { CellContext } from "@tanstack/react-table"
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { toLatinNumber } from "../../../lib/number-helper"
 import { useDataGridContext } from "../context"
 import {
   DataGridCellContext,
@@ -14,7 +15,7 @@ type UseDataGridCellOptions<TData, TValue> = {
 }
 
 const textCharacterRegex = /^.$/u
-const numberCharacterRegex = /^[0-9]$/u
+const numberCharacterRegex = /^[0-9۰-۹٠-٩]$/u
 
 export const useDataGridCell = <TData, TValue>({
   context,
@@ -179,7 +180,12 @@ export const useDataGridCell = <TData, TValue>({
           window.HTMLInputElement.prototype,
           "value"
         )?.set
-        nativeInputValueSetter?.call(inputRef.current, e.key)
+        nativeInputValueSetter?.call(
+          inputRef.current,
+          type === "number" || type === "togglable-number"
+            ? toLatinNumber(e.key)
+            : e.key
+        )
 
         const event = new Event("input", { bubbles: true })
         inputRef.current.dispatchEvent(event)
@@ -201,7 +207,7 @@ export const useDataGridCell = <TData, TValue>({
       e.stopPropagation()
       e.preventDefault()
     },
-    [showOverlay, validateKeyStroke]
+    [showOverlay, validateKeyStroke, type]
   )
 
   const isAnchor = useMemo(() => {

@@ -20,6 +20,7 @@ import {
   currencies,
   getCurrencySymbol,
 } from "../../../../../lib/data/currencies"
+import { latinDigitInput } from "../../../../../lib/number-helper"
 import { Combobox } from "../../../../../components/inputs/combobox"
 
 export const CreateCampaignFormFields = ({ form, fieldScope = "" }) => {
@@ -335,6 +336,7 @@ export const CreateCampaignFormFields = ({ form, fieldScope = "" }) => {
                 <Form.Control data-testid="campaign-create-form-fields-budget-limit-control">
                   {isTypeSpend ? (
                     <CurrencyInput
+                      {...latinDigitInput}
                       min={0}
                       onValueChange={(value) =>
                         onChange(value ? parseInt(value) : "")

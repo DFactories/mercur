@@ -19,6 +19,7 @@ import {
   currencies,
   getCurrencySymbol,
 } from "@lib/data/currencies"
+import { latinDigitInput } from "@lib/number-helper"
 import { CampaignFormFields, WithNestedCampaign } from "@custom-types/campaign"
 import { JalaliDatePicker } from "@components/inputs/jalali-date-picker"
 
@@ -335,6 +336,7 @@ export const CreateCampaignFormFields = <T extends CampaignFormFields | WithNest
                 <Form.Control>
                   {isTypeSpend ? (
                     <CurrencyInput
+                      {...latinDigitInput}
                       min={0}
                       onValueChange={(value) =>
                         onChange(value ? parseInt(value) : "")

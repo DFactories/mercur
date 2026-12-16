@@ -1,6 +1,7 @@
 import { useCallback } from "react"
 import { FieldValues, Path, PathValue, UseFormReturn } from "react-hook-form"
 
+import { toLatinNumber } from "../../../lib/number-helper"
 import { DataGridMatrix } from "../models"
 import {
   DataGridColumnType,
@@ -84,7 +85,7 @@ function convertToNumber(value: string | number): number {
     return value
   }
 
-  const converted = Number(value)
+  const converted = Number(toLatinNumber(value))
 
   if (isNaN(converted)) {
     throw new Error(`String "${value}" cannot be converted to number.`)
