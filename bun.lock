@@ -280,7 +280,7 @@
     },
     "packages/admin": {
       "name": "@mercurjs/admin",
-      "version": "2.3.1-dfactories.29",
+      "version": "2.3.1-dfactories.30",
       "dependencies": {
         "@ariakit/react": "^0.4.15",
         "@babel/runtime": "^8.0.0",
@@ -294,7 +294,7 @@
         "@medusajs/icons": "2.18.0",
         "@medusajs/ui": "4.1.19",
         "@mercurjs/client": "2.3.1-dfactories.0",
-        "@mercurjs/dashboard-shared": "2.3.1-dfactories.3",
+        "@mercurjs/dashboard-shared": "2.3.1-dfactories.4",
         "@radix-ui/react-dialog": "1.1.19",
         "@radix-ui/react-direction": "^1.1.0",
         "@radix-ui/react-dismissable-layer": "1.1.4",
@@ -499,7 +499,7 @@
     },
     "packages/dashboard-shared": {
       "name": "@mercurjs/dashboard-shared",
-      "version": "2.3.1-dfactories.3",
+      "version": "2.3.1-dfactories.4",
       "dependencies": {
         "@ariakit/react": "^0.4.15",
         "@babel/runtime": "^8.0.0",
@@ -587,8 +587,8 @@
         "@mercurjs/client": "2.3.1-dfactories.0",
         "@mercurjs/core": "2.3.1-dfactories.46",
         "@mercurjs/dashboard-sdk": "2.3.1-dfactories.2",
-        "@mercurjs/dashboard-shared": "2.3.1-dfactories.3",
-        "@mercurjs/vendor": "2.3.1-dfactories.33",
+        "@mercurjs/dashboard-shared": "2.3.1-dfactories.4",
+        "@mercurjs/vendor": "2.3.1-dfactories.34",
         "@talkjs/react": "^0.1.11",
         "@tanstack/react-query": "5.64.2",
         "@tanstack/react-table": "8.21.3",
@@ -629,7 +629,7 @@
     },
     "packages/vendor": {
       "name": "@mercurjs/vendor",
-      "version": "2.3.1-dfactories.33",
+      "version": "2.3.1-dfactories.34",
       "dependencies": {
         "@ariakit/react": "^0.4.15",
         "@babel/runtime": "^8.0.0",
@@ -643,7 +643,7 @@
         "@medusajs/icons": "2.18.0",
         "@medusajs/ui": "4.1.19",
         "@mercurjs/client": "2.3.1-dfactories.0",
-        "@mercurjs/dashboard-shared": "2.3.1-dfactories.3",
+        "@mercurjs/dashboard-shared": "2.3.1-dfactories.4",
         "@radix-ui/react-dialog": "1.1.19",
         "@radix-ui/react-direction": "^1.1.0",
         "@radix-ui/react-dismissable-layer": "1.1.4",
