@@ -1,6 +1,7 @@
 import { CellContext } from "@tanstack/react-table"
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 
+import { toLatinNumber } from "../../../lib/number-helper"
 import { useDataGridContext } from "../context"
 import {
   DataGridCellContext,
@@ -15,6 +16,7 @@ type UseDataGridCellOptions<TData, TValue> = {
 
 const textCharacterRegex = /^.$/u
 const numberCharacterRegex = /^[0-9]$/u
+const persianDigitRegex = /^[۰-۹٠-٩]$/u
 
 export const useDataGridCell = <TData, TValue>({
   context,
@@ -126,7 +128,16 @@ export const useDataGridCell = <TData, TValue>({
       switch (type) {
         case "togglable-number":
         case "number":
-          return numberCharacterRegex.test(key)
+          return (
+            numberCharacterRegex.test(key) ||
+            // A native number input refuses the Persian digits typed after
+            // this one, which would save a different number.
+            (persianDigitRegex.test(key) &&
+              !(
+                inputRef.current instanceof HTMLInputElement &&
+                inputRef.current.type === "number"
+              ))
+          )
         case "text":
         case "multiline-text":
           return textCharacterRegex.test(key)
@@ -179,7 +190,12 @@ export const useDataGridCell = <TData, TValue>({
           window.HTMLInputElement.prototype,
           "value"
         )?.set
-        nativeInputValueSetter?.call(inputRef.current, e.key)
+        nativeInputValueSetter?.call(
+          inputRef.current,
+          type === "number" || type === "togglable-number"
+            ? toLatinNumber(e.key)
+            : e.key
+        )
 
         const event = new Event("input", { bubbles: true })
         inputRef.current.dispatchEvent(event)
@@ -201,7 +217,7 @@ export const useDataGridCell = <TData, TValue>({
       e.stopPropagation()
       e.preventDefault()
     },
-    [showOverlay, validateKeyStroke]
+    [showOverlay, validateKeyStroke, type]
   )
 
   const isAnchor = useMemo(() => {

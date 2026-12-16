@@ -24,6 +24,7 @@ import { RouteDrawer, useRouteModal } from '../../../../../components/modals';
 import { KeyboundForm } from '../../../../../components/utilities/keybound-form';
 import { useCreateOrderCreditLine, useRefundPayment } from '../../../../../hooks/api';
 import { currencies } from '../../../../../lib/data/currencies';
+import { latinDigitInput } from '../../../../../lib/number-helper';
 import { formatCurrency } from '../../../../../lib/format-currency';
 import { getLocaleAmount } from '../../../../../lib/money-amount-helpers';
 import { getPaymentsFromOrder } from '../../../../../lib/orders';
@@ -259,11 +260,13 @@ export const OrderBalanceSettlementForm = ({ order }: { order: AdminOrder }) => 
 
                         <Form.Control>
                           <CurrencyInput
+                            {...latinDigitInput}
                             {...field}
                             min={0}
                             placeholder={formatValue({
                               value: '0',
-                              decimalScale: currency.decimal_digits
+                              decimalScale: currency.decimal_digits,
+                              intlConfig: latinDigitInput.intlConfig
                             })}
                             decimalScale={currency.decimal_digits}
                             symbol={currency.symbol_native}
@@ -317,11 +320,13 @@ export const OrderBalanceSettlementForm = ({ order }: { order: AdminOrder }) => 
 
                         <Form.Control>
                           <CurrencyInput
+                            {...latinDigitInput}
                             {...field}
                             min={0}
                             placeholder={formatValue({
                               value: '0',
-                              decimalScale: currency.decimal_digits
+                              decimalScale: currency.decimal_digits,
+                              intlConfig: latinDigitInput.intlConfig
                             })}
                             decimalScale={currency.decimal_digits}
                             symbol={currency.symbol_native}

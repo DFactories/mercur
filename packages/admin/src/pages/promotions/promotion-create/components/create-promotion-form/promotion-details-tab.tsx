@@ -28,6 +28,7 @@ import {
   currencies,
   getCurrencySymbol,
 } from "../../../../../lib/data/currencies";
+import { latinDigitInput } from "../../../../../lib/number-helper";
 import { RulesFormField } from "../../../common/edit-rules/components/rules-form-field";
 import { CreatePromotionSchemaType } from "./form-schema";
 import { SwitchBox } from "@mercurjs/dashboard-shared";
@@ -594,6 +595,7 @@ const Root = ({ currentTemplate }: PromotionDetailsTabProps) => {
                     <Form.Control data-testid="promotion-create-form-value-control">
                       {isFixedValueType ? (
                         <CurrencyInput
+                          {...latinDigitInput}
                           {...field}
                           min={0}
                           code={currencyCode || "USD"}
