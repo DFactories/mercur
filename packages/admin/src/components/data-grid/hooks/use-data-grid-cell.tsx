@@ -15,7 +15,8 @@ type UseDataGridCellOptions<TData, TValue> = {
 }
 
 const textCharacterRegex = /^.$/u
-const numberCharacterRegex = /^[0-9۰-۹٠-٩]$/u
+const numberCharacterRegex = /^[0-9]$/u
+const persianDigitRegex = /^[۰-۹٠-٩]$/u
 
 export const useDataGridCell = <TData, TValue>({
   context,
@@ -127,7 +128,16 @@ export const useDataGridCell = <TData, TValue>({
       switch (type) {
         case "togglable-number":
         case "number":
-          return numberCharacterRegex.test(key)
+          return (
+            numberCharacterRegex.test(key) ||
+            // A native number input refuses the Persian digits typed after
+            // this one, which would save a different number.
+            (persianDigitRegex.test(key) &&
+              !(
+                inputRef.current instanceof HTMLInputElement &&
+                inputRef.current.type === "number"
+              ))
+          )
         case "text":
         case "multiline-text":
           return textCharacterRegex.test(key)
