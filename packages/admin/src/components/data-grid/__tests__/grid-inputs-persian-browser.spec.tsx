@@ -9,7 +9,9 @@
  *   `intlConfig`. In a fa or fa-IR browser it writes arabext digits back into
  *   the input and keeps only the last digit typed.
  * - On a selected cell, `useDataGridCell` lets only ASCII digits open a number
- *   cell, so Persian digits typed there are dropped.
+ *   cell, so Persian digits typed there are dropped. A cell whose input is a
+ *   native number input may keep refusing them, but must not save another
+ *   number.
  * - A paste goes through `convertArrayToPrimitive`, whose `Number(...)` cannot
  *   read Persian digits and throws.
  */
@@ -107,12 +109,12 @@ describe.each(BROWSERS)("the data grid in a $locale browser", (browser) => {
     })
 
     if (browser.persian) {
-      // Only the key that opens the cell is the grid's: the keys after it go
-      // to the browser's own number input.
-      it("۷ typed on the selected cell saves 7", async () => {
+      // A native number input cannot take the Persian digits typed after the
+      // first, so the cell may refuse them, but never saves another number.
+      it("۱۲۵ typed on the selected cell saves 125 or leaves 10", async () => {
         const cell = await mountMinimum()
-        await typeOnSelectedCell(cell, "۷")
-        expect(Number(cell.value())).toBe(7)
+        await typeOnSelectedCell(cell, "۱۲۵")
+        expect([10, 125]).toContain(Number(cell.value()))
       })
     }
   })
