@@ -47,6 +47,34 @@ import {
   promiseAll,
 } from "@medusajs/framework/utils"
 
+const OWN_OFFER_PRICE_PATH =
+  /^(\+?)\*?variants\.offers\.(.+\.)?(prices|price_set|price_sets)(\.|$)/
+
+/**
+ * The handler fills `variants.offers` with the store's own offers
+ * (wrapProductVariantsWithOffers) when any requested field names it. A path
+ * through `prices` would be dropped by the route's `disallowed` before the
+ * handler saw it, so each such path is narrowed to the marker the handler
+ * looks for; the wrapped offers carry their prices either way.
+ */
+const markOwnOfferFields = (
+  req: AuthenticatedMedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  const fields = req.query.fields
+  if (typeof fields === "string") {
+    req.query.fields = fields
+      .split(",")
+      .map((path) => {
+        const match = OWN_OFFER_PRICE_PATH.exec(path.trim())
+        return match ? `${match[1]}variants.offers.id` : path
+      })
+      .join(",")
+  }
+  return next()
+}
+
 const applySellerProductLinkFilter = async (
   req: AuthenticatedMedusaRequest,
   _res: MedusaResponse,
@@ -212,6 +240,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/products",
     middlewares: [
       requirePermission("products", "view"),
+      markOwnOfferFields,
       restrictVendorFields(VENDOR_CATALOG_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetProductsParams,
@@ -243,6 +272,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("products", "view"),
       ensureSellerCanAccess,
+      markOwnOfferFields,
       restrictVendorFields(VENDOR_CATALOG_FIELD_SEGMENTS),
       validateAndTransformQuery(
         VendorGetProductParams,

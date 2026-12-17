@@ -22,7 +22,6 @@ import { adminCommissionRatesMiddlewares } from "./commission-rates/middlewares"
 import { adminNotificationSettingsMiddlewares } from "./notification-settings/middlewares"
 
 import { adminProductsMiddlewares } from "./products/middlewares"
-import { adminProductMedusaRoutesMiddlewares } from "./products/medusa-routes"
 import { adminPromotionsMiddlewares } from "./promotions/middlewares"
 import { adminCampaignsMiddlewares } from "./campaigns/middlewares"
 import { adminPriceListsMiddlewares } from "./price-lists/middlewares"
@@ -105,7 +104,6 @@ export const adminMiddlewares: MiddlewareRoute[] = [
   ...adminProductCategoriesMiddlewares,
   ...adminProductAttributesMiddlewares,
   ...adminProductChangesMiddlewares,
-  ...adminProductMedusaRoutesMiddlewares,
   ...adminStockLocationsMiddlewares,
   ...adminReservationsMiddlewares,
   ...adminInventoryItemsMiddlewares,

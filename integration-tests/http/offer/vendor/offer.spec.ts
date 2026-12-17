@@ -603,23 +603,36 @@ medusaIntegrationTestRunner({
                     )
                     expect(created.status).toEqual(201)
 
-                    const product = await api.get(
-                        `/vendor/products/${deps.product_id}?fields=id,*variants.prices,*variants.price_set`,
+                    // A variant's price set holds every store's prices, so a path
+                    // into it is refused outright rather than stripped.
+                    const product = await api
+                        .get(
+                            `/vendor/products/${deps.product_id}?fields=id,*variants.prices,*variants.price_set`,
+                            seller1Headers
+                        )
+                        .catch((e: any) => e.response)
+                    expect(product.status).toEqual(400)
+                    expect(JSON.stringify(product.data)).not.toContain("1234")
+
+                    const variants = await api
+                        .get(
+                            `/vendor/product-variants?fields=id,*prices&id=${deps.variant_id}`,
+                            seller1Headers
+                        )
+                        .catch((e: any) => e.response)
+                    expect(variants.status).toEqual(400)
+                    expect(JSON.stringify(variants.data)).not.toContain("1234")
+
+                    const plain = await api.get(
+                        `/vendor/products/${deps.product_id}`,
                         seller1Headers
                     )
-                    expect(product.status).toEqual(200)
-                    expect(JSON.stringify(product.data)).not.toContain("1234")
-                    for (const variant of product.data.product.variants ?? []) {
+                    expect(plain.status).toEqual(200)
+                    expect(JSON.stringify(plain.data)).not.toContain("1234")
+                    for (const variant of plain.data.product.variants ?? []) {
                         expect(variant.prices).toBeUndefined()
                         expect(variant.price_set).toBeUndefined()
                     }
-
-                    const variants = await api.get(
-                        `/vendor/product-variants?fields=id,*prices&id=${deps.variant_id}`,
-                        seller1Headers
-                    )
-                    expect(variants.status).toEqual(200)
-                    expect(JSON.stringify(variants.data)).not.toContain("1234")
 
                     const offer = await api.get(
                         `/vendor/offers/${created.data.offer.id}?fields=id,*prices`,

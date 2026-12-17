@@ -42,9 +42,6 @@ type OtpService = {
 }
 
 type SellerService = {
-  listMemberInvites: (
-    filters: Record<string, unknown>
-  ) => Promise<Array<{ id: string; token: string }>>
   listSellerMembers: (filters: Record<string, unknown>) => Promise<
     Array<{ member_id: string; role_id: string | null; is_owner: boolean }>
   >
@@ -130,11 +127,16 @@ medusaIntegrationTestRunner({
           adminHeaders
         )
         const sellerId = created.data.seller.id as string
-        // What every operator with `seller:read` is shown.
+        // The list shows no token; a resend hands the operator a fresh one.
         const { member_invites } = (
           await api.get(`/admin/sellers/${sellerId}/members/invites`, adminHeaders)
         ).data
-        return { sellerId, inviteToken: member_invites[0].token as string }
+        const resent = await api.post(
+          `/admin/sellers/${sellerId}/members/invites/${member_invites[0].id}/resend`,
+          {},
+          adminHeaders
+        )
+        return { sellerId, inviteToken: resent.data.member_invite.token as string }
       }
 
       /**
@@ -265,9 +267,8 @@ medusaIntegrationTestRunner({
             },
             adminHeaders
           )
-          const [invite] = await sellers.listMemberInvites({
-            id: invited.data.member_invite.id,
-          })
+          // The raw token is handed out on creation only; the invite keeps its hash.
+          const invite = invited.data.member_invite as { token: string }
           const attacker = await memberWithPlantedEmail(INVITED_EMAIL)
           const attackerMember = await memberOf(claims(attacker).auth_identity_id)
 
@@ -296,9 +297,8 @@ medusaIntegrationTestRunner({
             { phone: "09121230003", role_id: SellerRole.SUPPORT },
             adminHeaders
           )
-          const [invite] = await sellers.listMemberInvites({
-            id: invited.data.member_invite.id,
-          })
+          // The raw token is handed out on creation only; the invite keeps its hash.
+          const invite = invited.data.member_invite as { token: string }
 
           const response = await accept(invite.token, invitee)
 
@@ -333,9 +333,8 @@ medusaIntegrationTestRunner({
             { phone: "09121230004", role_id: SellerRole.ACCOUNTING },
             adminHeaders
           )
-          const [invite] = await sellers.listMemberInvites({
-            id: invited.data.member_invite.id,
-          })
+          // The raw token is handed out on creation only; the invite keeps its hash.
+          const invite = invited.data.member_invite as { token: string }
 
           const response = await accept(invite.token, member)
 

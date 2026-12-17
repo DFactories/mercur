@@ -159,7 +159,11 @@ medusaIntegrationTestRunner({
         await select(session, b.sellerId)
 
         const detail = await call("get", `/vendor/sellers/${b.sellerId}`, session)
-        expect([detail.status, detail.data.message]).toEqual([403, "Forbidden"])
+        // A seat with no role holds no permission at all.
+        expect([detail.status, detail.data.message]).toEqual([
+          403,
+          "Missing required permission: store:view",
+        ])
 
         const me = await call(
           "get",
@@ -273,7 +277,11 @@ medusaIntegrationTestRunner({
 
         await select(stale, b.sellerId)
         const detail = await call("get", `/vendor/sellers/${b.sellerId}`, stale)
-        expect([detail.status, detail.data.message]).toEqual([403, "Forbidden"])
+        // A seat with no role holds no permission at all.
+        expect([detail.status, detail.data.message]).toEqual([
+          403,
+          "Missing required permission: store:view",
+        ])
 
         const lists: [string, string[]][] = []
         for (const path of ["/vendor/sellers", "/VENDOR/SELLERS", "/vendor/sellers/"]) {
@@ -336,8 +344,8 @@ medusaIntegrationTestRunner({
 
         const owner = bearer(a.ownerId, a.sellerId)
 
-        // Accounting holds no `seller:read`, so the store page's
-        // /vendor/sellers/:id call is refused to it; /members/me answers.
+        // /members/me answers both: the owner and Accounting may read the
+        // store's bank details.
         for (const [who, headers] of [
           ["owner", owner],
           ["accounting", bearer(b.ownerId, a.sellerId)],
@@ -378,9 +386,8 @@ medusaIntegrationTestRunner({
         const ownerRead = await call("get", detail(a.sellerId), owner)
 
         // B's owner keeps A's books: Accounting may change A's bank account but
-        // holds no `seller:read`, and the refusal names that policy, where a
-        // request carrying no role is refused as plain "Forbidden". On their
-        // own store they hold every policy.
+        // not the store itself, and the refusal names the permission it lacks.
+        // On their own store they hold every permission.
         const accounting = await signIn(tokenFor(b.ownerId))
         await select(accounting, a.sellerId)
         const accountingWrite = await call(
@@ -389,19 +396,24 @@ medusaIntegrationTestRunner({
           accounting,
           { holder_name: "Store A", iban: IBAN.A }
         )
-        const accountingRead = await call("get", detail(a.sellerId), accounting)
+        const accountingEdit = await call(
+          "post",
+          `/vendor/sellers/${a.sellerId}`,
+          accounting,
+          { name: "Renamed by the books" }
+        )
         await select(accounting, b.sellerId)
         const ownStoreRead = await call("get", detail(b.sellerId), accounting)
 
         expect([
           [ownerRead.status, ibanIn(ownerRead)],
           [accountingWrite.status],
-          [accountingRead.status, accountingRead.data.message],
+          [accountingEdit.status, accountingEdit.data.message],
           [ownStoreRead.status, ibanIn(ownStoreRead)],
         ]).toEqual([
           [200, IBAN.A],
           [200],
-          [403, "Insufficient permissions. Required policies: seller:read"],
+          [403, "Missing required permission: store:edit"],
           [200, IBAN.B],
         ])
       })

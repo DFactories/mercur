@@ -691,17 +691,23 @@ medusaIntegrationTestRunner({
                         },
                     ])
 
-                    // The subscriber links both lines in one pass.
+                    // A variant line is priced and linked by the store's own offer
+                    // for that variant, whatever its metadata names, so both
+                    // lines end on the store's own offer. The subscriber links
+                    // both in one pass.
                     let lines = await linesOf()
                     for (
                         let attempt = 0;
-                        attempt < 40 && !addedOwnLines(lines).length;
+                        attempt < 40 && addedOwnLines(lines).length < 2;
                         attempt++
                     ) {
                         await new Promise((resolve) => setTimeout(resolve, 250))
                         lines = await linesOf()
                     }
-                    expect(addedOwnLines(lines)).toHaveLength(1)
+                    expect(addedOwnLines(lines)).toHaveLength(2)
+                    expect(
+                        lines.filter((line) => line.offer?.id === owner.offerId)
+                    ).toHaveLength(0)
 
                     await confirmEdit([{ offer_id: intruder.offerId, quantity: 1 }])
 

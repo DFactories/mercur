@@ -41,6 +41,7 @@ import {
   AdminUpdateProductVariant,
 } from "./validators"
 import { withOriginalMiddlewares } from "../../../utils/disable-medusa-middlewares"
+import { adminProductMedusaRoutesMiddlewares } from "./medusa-routes"
 
 // `?seller_id=` scopes the list to one store's products. Runs after
 // applyOfferedProductsFilter, which takes seller_id itself when has_offer=true.
@@ -303,7 +304,9 @@ const overrides: MiddlewareRoute[] = [
   },
 ]
 
+// Medusa's own entries for the routes `medusa-routes.ts` closes must go too:
+// kept, their validators answer before the closing handler does.
 export const adminProductsMiddlewares = withOriginalMiddlewares(
   "dist/api/admin/products/middlewares.js",
-  overrides
+  [...overrides, ...adminProductMedusaRoutesMiddlewares]
 )

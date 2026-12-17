@@ -14,6 +14,19 @@ jest.setTimeout(120000)
 const PRIVATE_FIELDS =
   "id,name,payment_details.*,professional_details.*,member_invites.*,members.*,*payout_account,*payout_account.onboarding"
 
+// A store path naming the bank details is refused outright; the other private
+// relations are dropped from the answer.
+const DROPPED_FIELDS =
+  "id,name,professional_details.*,member_invites.*,members.*,*payout_account,*payout_account.onboarding"
+
+const refusal = (request: Promise<{ status: number; data: unknown }>) =>
+  request.then(
+    () => {
+      throw new Error("expected the request to be refused")
+    },
+    (e: { response: { status: number; data: { message: string } } }) => e.response
+  )
+
 const PRIVATE_KEYS = [
   "payment_details",
   "professional_details",
@@ -68,8 +81,15 @@ medusaIntegrationTestRunner({
       })
 
       it("never resolves private relations on the seller list", async () => {
+        const refused = await refusal(
+          api.get(`/store/sellers?fields=${encodeURIComponent(PRIVATE_FIELDS)}`, storeHeaders)
+        )
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toContain("is not available on this route")
+        expect(JSON.stringify(refused.data)).not.toContain("Secret")
+
         const response = await api.get(
-          `/store/sellers?fields=${encodeURIComponent(PRIVATE_FIELDS)}`,
+          `/store/sellers?fields=${encodeURIComponent(DROPPED_FIELDS)}`,
           storeHeaders
         )
 
@@ -85,8 +105,18 @@ medusaIntegrationTestRunner({
       })
 
       it("never resolves private relations on the seller detail", async () => {
+        const refused = await refusal(
+          api.get(
+            `/store/sellers/${seller.id}?fields=${encodeURIComponent(PRIVATE_FIELDS)}`,
+            storeHeaders
+          )
+        )
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toContain("is not available on this route")
+        expect(JSON.stringify(refused.data)).not.toContain("Secret")
+
         const response = await api.get(
-          `/store/sellers/${seller.id}?fields=${encodeURIComponent(PRIVATE_FIELDS)}`,
+          `/store/sellers/${seller.id}?fields=${encodeURIComponent(DROPPED_FIELDS)}`,
           storeHeaders
         )
 
@@ -98,9 +128,17 @@ medusaIntegrationTestRunner({
       })
 
       it("drops private relations added on top of the defaults", async () => {
+        const refused = await refusal(
+          api.get(
+            `/store/sellers/${seller.id}?fields=${encodeURIComponent("+payment_details.iban")}`,
+            storeHeaders
+          )
+        )
+        expect(refused.status).toEqual(400)
+
         const response = await api.get(
           `/store/sellers/${seller.id}?fields=${encodeURIComponent(
-            "+payment_details.iban,+member_invites.token,+members.email"
+            "+member_invites.token,+members.email"
           )}`,
           storeHeaders
         )
