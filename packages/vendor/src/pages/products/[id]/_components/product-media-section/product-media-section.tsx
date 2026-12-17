@@ -35,11 +35,8 @@ export const ProductMediaSection = ({
 }) => {
   const { t } = useTranslation();
   const prompt = usePrompt();
-<<<<<<< HEAD
   const editGate = usePermissionGate("products:edit");
-=======
   const readOnly = displayOnly || !canChangeProduct(product);
->>>>>>> origin/dfactories/2.3.1
   const [selection, setSelection] = useState<Record<string, boolean>>({});
 
   const media = getMedia(product);

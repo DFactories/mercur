@@ -153,8 +153,7 @@ export const ProductGeneralSection = ({
           <Heading>{product.title}</Heading>
         </DisplayField>
         <div className="flex items-center gap-x-4">
-<<<<<<< HEAD
-          {canSubmitForReview(product.status) && (
+          {!locked && canSubmitForReview(product.status) && (
             <PermissionAction permission="products:edit">
               <Button
                 size="small"
@@ -167,19 +166,6 @@ export const ProductGeneralSection = ({
                 {t("products.submitForReview.action")}
               </Button>
             </PermissionAction>
-=======
-          {!locked && canSubmitForReview(product.status) && (
-            <Button
-              size="small"
-              variant="secondary"
-              onClick={handleSubmitForReview}
-              isLoading={isSubmitting}
-              disabled={isSubmitting}
-              data-testid="product-submit-for-review-button"
-            >
-              {t("products.submitForReview.action")}
-            </Button>
->>>>>>> origin/dfactories/2.3.1
           )}
           <ProductChangeRequestIcon changeRequest={product.change_request} />
           <DisplayField

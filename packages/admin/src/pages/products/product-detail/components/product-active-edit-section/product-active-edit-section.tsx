@@ -172,12 +172,17 @@ export const ProductActiveEditSection = ({
         }
         footer={
           <>
-<<<<<<< HEAD
             <PermissionAction permission="products.review:edit">
               <Button
                 size="small"
                 variant="secondary"
-                onClick={() => setConfirmOpen(true)}
+                onClick={() => {
+                  setShown({
+                    id: product_change.id,
+                    revision: revision ?? undefined,
+                  })
+                  setConfirmOpen(true)
+                }}
                 data-testid="product-active-edit-confirm-button"
               >
                 {t("actions.confirm")}
@@ -187,42 +192,18 @@ export const ProductActiveEditSection = ({
               <Button
                 size="small"
                 variant="secondary"
-                onClick={() => setRejectOpen(true)}
+                onClick={() => {
+                  setShown({
+                    id: product_change.id,
+                    revision: revision ?? undefined,
+                  })
+                  setRejectOpen(true)
+                }}
                 data-testid="product-active-edit-reject-button"
               >
                 {t("products.edits.actions.reject")}
               </Button>
             </PermissionAction>
-=======
-            <Button
-              size="small"
-              variant="secondary"
-              onClick={() => {
-                setShown({
-                  id: product_change.id,
-                  revision: revision ?? undefined,
-                })
-                setConfirmOpen(true)
-              }}
-              data-testid="product-active-edit-confirm-button"
-            >
-              {t("actions.confirm")}
-            </Button>
-            <Button
-              size="small"
-              variant="secondary"
-              onClick={() => {
-                setShown({
-                  id: product_change.id,
-                  revision: revision ?? undefined,
-                })
-                setRejectOpen(true)
-              }}
-              data-testid="product-active-edit-reject-button"
-            >
-              {t("products.edits.actions.reject")}
-            </Button>
->>>>>>> origin/dfactories/2.3.1
           </>
         }
       />

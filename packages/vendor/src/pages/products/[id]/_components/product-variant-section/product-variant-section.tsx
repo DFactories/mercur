@@ -86,24 +86,18 @@ export const ProductVariantSection = ({
     <Container className="divide-y p-0" data-testid="product-variant-section">
       <div className="flex items-center justify-between px-6 py-4">
         <Heading level="h2">{t("products.variants.header")}</Heading>
-<<<<<<< HEAD
-        <PermissionAction permission="products:edit">
-=======
         {canChangeProduct(product) && (
->>>>>>> origin/dfactories/2.3.1
-          <Button
-            size="small"
-            variant="secondary"
-            asChild
-            data-testid="product-variants-create-button"
-          >
-            <Link to="variants/create">{t("actions.create")}</Link>
-          </Button>
-<<<<<<< HEAD
-        </PermissionAction>
-=======
+          <PermissionAction permission="products:edit">
+            <Button
+              size="small"
+              variant="secondary"
+              asChild
+              data-testid="product-variants-create-button"
+            >
+              <Link to="variants/create">{t("actions.create")}</Link>
+            </Button>
+          </PermissionAction>
         )}
->>>>>>> origin/dfactories/2.3.1
       </div>
       <_DataTable
         table={table}

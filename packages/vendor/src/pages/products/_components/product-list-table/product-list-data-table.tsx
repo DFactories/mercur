@@ -13,7 +13,6 @@ import { PencilSquare, Tag, Trash } from "@medusajs/icons";
 import { ExtendedAdminProduct } from "@custom-types/products";
 import type { productListLoader } from "../../list-loader";
 import { ActionMenu } from "@components/common/action-menu";
-import { ProductChangeGate } from "@components/common/product-change-gate";
 import { _DataTable } from "@components/table/data-table";
 import { useDeleteProduct, useProducts } from "@hooks/api/products";
 import { canChangeProduct, isQueuedForReview } from "@lib/product-change";
@@ -168,40 +167,13 @@ const ProductActions = ({ product }: { product: ExtendedAdminProduct }) => {
   };
 
   return (
-<<<<<<< HEAD
-    <ProductChangeGate product={product}>
-      <ActionMenu
-        groups={[
-          {
-            actions: [
-              {
-                icon: <PencilSquare />,
-                permission: "products:edit",
-                label: t("actions.edit"),
-                to: `/products/${product.id}/edit`,
-              },
-            ],
-          },
-          {
-            actions: [
-              {
-                icon: <Trash />,
-                permission: "products:manage",
-                label: t("actions.delete"),
-                onClick: handleDelete,
-              },
-            ],
-          },
-        ]}
-      />
-    </ProductChangeGate>
-=======
     <ActionMenu
       groups={[
         {
           actions: [
             {
               icon: <PencilSquare />,
+              permission: "products:edit",
               label: t("actions.edit"),
               ...lock,
               to: `/products/${product.id}/edit`,
@@ -212,6 +184,7 @@ const ProductActions = ({ product }: { product: ExtendedAdminProduct }) => {
           actions: [
             {
               icon: <Trash />,
+              permission: "products:manage",
               label: t("actions.delete"),
               ...lock,
               onClick: handleDelete,
@@ -220,7 +193,6 @@ const ProductActions = ({ product }: { product: ExtendedAdminProduct }) => {
         },
       ]}
     />
->>>>>>> origin/dfactories/2.3.1
   );
 };
 

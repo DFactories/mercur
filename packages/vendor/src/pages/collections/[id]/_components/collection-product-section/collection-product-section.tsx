@@ -10,7 +10,6 @@ import {
   useExtendableTable,
 } from "@mercurjs/dashboard-shared";
 import { ActionMenu } from "@components/common/action-menu";
-import { ProductChangeGate } from "@components/common/product-change-gate";
 import { _DataTable } from "@components/table/data-table";
 import { useUpdateCollectionProducts } from "@hooks/api/collections";
 import { useProducts } from "@hooks/api/products";
@@ -61,12 +60,7 @@ export const CollectionProductSection = ({
     getRowId: (row) => row.id,
     count,
     enablePagination: true,
-<<<<<<< HEAD
-    // The bulk remove takes only the products this store may change.
-    enableRowSelection: (row) => row.original.is_editable !== false,
-=======
     enableRowSelection: (row) => canLinkProduct(row.original),
->>>>>>> origin/dfactories/2.3.1
     pageSize: PAGE_SIZE,
     meta: {
       collectionId: collection.id,
@@ -226,42 +220,13 @@ const ProductActions = ({
   };
 
   return (
-<<<<<<< HEAD
-    <ProductChangeGate product={product}>
-      <ActionMenu
-        groups={[
-          {
-            actions: [
-              {
-                icon: <PencilSquare />,
-                permission: "products:edit",
-                label: t("actions.edit"),
-                to: `/products/${product.id}/edit`,
-              },
-            ],
-          },
-          {
-            actions: [
-              {
-                icon: <Trash />,
-                // Taking a product out of the collection changes the product.
-                permission: ["product_collections:edit", "products:edit"],
-                requireAll: true,
-                label: t("actions.remove"),
-                onClick: handleRemove,
-              },
-            ],
-          },
-        ]}
-      />
-    </ProductChangeGate>
-=======
     <ActionMenu
       groups={[
         {
           actions: [
             {
               icon: <PencilSquare />,
+              permission: "products:edit",
               label: t("actions.edit"),
               to: `/products/${product.id}/edit`,
               ...lock(canChangeProduct(product), "products.changeLocked"),
@@ -272,6 +237,9 @@ const ProductActions = ({
           actions: [
             {
               icon: <Trash />,
+              // Taking a product out of the collection changes the product.
+              permission: ["product_collections:edit", "products:edit"],
+              requireAll: true,
               label: t("actions.remove"),
               onClick: handleRemove,
               ...lock(canLinkProduct(product), "products.linkLocked"),
@@ -280,7 +248,6 @@ const ProductActions = ({
         },
       ]}
     />
->>>>>>> origin/dfactories/2.3.1
   );
 };
 

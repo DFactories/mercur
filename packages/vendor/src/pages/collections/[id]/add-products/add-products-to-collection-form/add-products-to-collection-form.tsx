@@ -112,14 +112,9 @@ export const AddProductsToCollectionForm = ({
     pageSize: PAGE_SIZE,
     prefix: PREFIX,
     getRowId: (row) => row.id,
-<<<<<<< HEAD
-    // Only a product this store may change joins a collection.
-    enableRowSelection: (row) => row.original.is_editable !== false,
-=======
     enableRowSelection: (row) =>
       row.original.collection_id !== collection.id &&
       canLinkProduct(row.original),
->>>>>>> origin/dfactories/2.3.1
     rowSelection: {
       state: rowSelection,
       updater,
@@ -250,11 +245,7 @@ const useColumns = () => {
           const Component = (
             <Checkbox
               checked={isSelected}
-<<<<<<< HEAD
-              disabled={isAdded || !row.getCanSelect()}
-=======
               disabled={isAdded || isLocked}
->>>>>>> origin/dfactories/2.3.1
               onCheckedChange={(value) => row.toggleSelected(!!value)}
               onClick={(e) => {
                 e.stopPropagation()

@@ -173,11 +173,7 @@ export const VariantMediaSection = ({
                     </Tooltip>
                   </div>
                 )}
-<<<<<<< HEAD
-                {editGate.denied ? (
-=======
-                {locked ? (
->>>>>>> origin/dfactories/2.3.1
+                {locked || editGate.denied ? (
                   <img
                     src={image.url}
                     alt={variant.title ?? ""}
@@ -211,19 +207,13 @@ export const VariantMediaSection = ({
               {t("products.media.emptyState.description")}
             </Text>
           </div>
-<<<<<<< HEAD
-          <PermissionAction permission="products:edit">
-            <Button size="small" variant="secondary" asChild>
-              <Link to="media">{t("products.media.emptyState.action")}</Link>
-            </Button>
-          </PermissionAction>
-=======
           {!locked && (
-            <Button size="small" variant="secondary" asChild>
-              <Link to="media">{t("products.media.emptyState.action")}</Link>
-            </Button>
+            <PermissionAction permission="products:edit">
+              <Button size="small" variant="secondary" asChild>
+                <Link to="media">{t("products.media.emptyState.action")}</Link>
+              </Button>
+            </PermissionAction>
           )}
->>>>>>> origin/dfactories/2.3.1
         </div>
       )}
       <CommandBar open={!!Object.keys(selection).length}>
@@ -238,7 +228,7 @@ export const VariantMediaSection = ({
             action={handleDelete}
             label={t("actions.delete")}
             shortcut="d"
-            disabled={editGate.denied}
+            disabled={locked || editGate.denied}
           />
         </CommandBar.Bar>
       </CommandBar>

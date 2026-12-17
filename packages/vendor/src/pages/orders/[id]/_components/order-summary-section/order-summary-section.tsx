@@ -135,11 +135,8 @@ export const OrderSummarySection = ({
     }) ?? false
   }, [order.items, reservations, reservationList])
 
-<<<<<<< HEAD
   // No «refund the difference» button: refunds are the operator's alone
   // (owner's decision 11, 2026-11-23).
-=======
->>>>>>> origin/dfactories/2.3.1
   return (
     <Container className="divide-y p-0">
       <Header order={order} orderPreview={orderPreview} />
@@ -147,11 +144,6 @@ export const OrderSummarySection = ({
       <CostBreakdown order={order} />
       <Total order={order} />
 
-<<<<<<< HEAD
-=======
-      {/* No refund button: refunds are the operator's (owner's decision,
-          2026-11-23). */}
->>>>>>> origin/dfactories/2.3.1
       {(showReturns || showAllocateButton) && (
         <div className="bg-ui-bg-subtle flex items-center justify-end gap-x-2 rounded-b-xl px-4 py-4">
           {showReturns &&
@@ -203,7 +195,6 @@ export const OrderSummarySection = ({
             ))}
 
           {showAllocateButton && (
-<<<<<<< HEAD
             <PermissionAction permission="reservations:edit">
               <Button
                 asChild
@@ -216,18 +207,6 @@ export const OrderSummarySection = ({
                 </Link>
               </Button>
             </PermissionAction>
-=======
-            <Button
-              asChild
-              variant="secondary"
-              size="small"
-              data-testid="order-summary-allocate-items-cta"
-            >
-              <Link to="allocate-items">
-                {t("orders.allocateItems.action")}
-              </Link>
-            </Button>
->>>>>>> origin/dfactories/2.3.1
           )}
         </div>
       )}
