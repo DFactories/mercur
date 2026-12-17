@@ -2,7 +2,7 @@ import { StepResponse, createStep } from "@medusajs/framework/workflows-sdk"
 import { MercurModules } from "@mercurjs/types"
 
 import SellerModuleService from "../../../modules/seller/service"
-import { assertSellerRoleIds } from "../../../modules/seller/utils/ensure-seller-default-roles"
+import { assertSellerRoleIds } from "../../../modules/seller/utils/seller-roles"
 
 type UpdateSellerMembersStepInput = {
   selector: Record<string, unknown>

@@ -38,7 +38,7 @@ import {
   type MemberIdentity,
 } from "./utils/member-identity"
 import { withoutImplicitHandleChange } from "./utils/seller-handle"
-<<<<<<< HEAD
+import { assertSellerRoleIds } from "./utils/seller-roles"
 import {
   ISellerModuleService,
   MemberDTO,
@@ -55,10 +55,6 @@ type SellerInput = Record<string, unknown> & {
   name?: string
   handle?: string | null
 }
-=======
-import { assertSellerRoleIds } from "./utils/ensure-seller-default-roles"
-import { MemberDTO, MemberInviteDTO, OrderGroupDTO, SellerDTO, SellerModuleOptions } from "@mercurjs/types"
->>>>>>> origin/dfactories/2.3.1
 
 const DEFAULT_INVITE_VALID_DURATION_SECONDS = 60 * 60 * 24 * 7 // 7 days
 

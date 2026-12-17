@@ -10,7 +10,7 @@ import { MedusaError } from "@medusajs/framework/utils"
 import { MercurModules } from "@mercurjs/types"
 
 import SellerModuleService from "../../../modules/seller/service"
-import { assertSellerRoleIds } from "../../../modules/seller/utils/ensure-seller-default-roles"
+import { assertSellerRoleIds } from "../../../modules/seller/utils/seller-roles"
 import {
   createMemberInvitesStep,
   deleteMemberInviteStep,

@@ -1,19 +1,12 @@
-<<<<<<< HEAD
-import { refundPaymentWorkflow } from "@medusajs/core-flows"
-=======
->>>>>>> origin/dfactories/2.3.1
 import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
 import { HttpTypes } from "@medusajs/framework/types"
-<<<<<<< HEAD
-=======
 import {
   ContainerRegistrationKeys,
   MedusaError,
 } from "@medusajs/framework/utils"
->>>>>>> origin/dfactories/2.3.1
 import { refetchPayment } from "@medusajs/medusa/api/admin/payments/helpers"
 
 import { refundOrderPaymentWorkflow } from "../../../../../workflows/payment"
@@ -25,23 +18,6 @@ export const POST = async (
 ) => {
   const { id } = req.params
   const { order_id, ...body } = req.validatedBody
-<<<<<<< HEAD
-  const input = {
-    payment_id: id,
-    created_by: req.auth_context.actor_id,
-    ...body,
-  }
-
-  // The order page names its order: a cart's payment is shared by the cart's
-  // orders, so only that order is refunded, up to what it was paid.
-  if (order_id) {
-    await refundOrderPaymentWorkflow(req.scope).run({
-      input: { ...input, order_id },
-    })
-  } else {
-    await refundPaymentWorkflow(req.scope).run({ input })
-  }
-=======
 
   // The order page names its order: a cart's payment is shared by the cart's
   // orders and linked to none of them. A payment linked to an order refunds
@@ -76,7 +52,6 @@ export const POST = async (
       created_by: req.auth_context.actor_id,
     },
   })
->>>>>>> origin/dfactories/2.3.1
 
   const payment = await refetchPayment(id, req.scope, req.queryConfig.fields)
 

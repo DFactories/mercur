@@ -71,52 +71,5 @@ export async function ensureSellerMiddleware(
     currency_code: sellerMember.seller.currency_code,
   } as SellerContext
 
-<<<<<<< HEAD
-=======
-  /**
-   * The owner is the account, so the owner is never role-restricted.
-   *
-   * `is_owner` was not consulted here at all, while everything else in the
-   * codebase treats it as a bypass: `validate-not-owner` refuses to change an
-   * owner's role, `validate-remove-seller-member` refuses to remove their seat,
-   * and the readiness lib's `memberCanPerform` opens with
-   * `if (member.is_owner) return true`. Only the RBAC policy check disagreed.
-   *
-   * That disagreement locks an owner out of their own store. Ownership and role
-   * are assigned independently — `acceptInvitesByPhone` and
-   * `acceptMemberInviteWorkflow` both write `is_owner: owners.length === 0`
-   * alongside `role_id: invite.role_id` — so the first person invited to a
-   * store that has no owner yet becomes the owner carrying whatever role the
-   * invite named. Invite them as anything but Seller Administration and they
-   * own a store whose settings they cannot open, with no way back: their role
-   * cannot be changed, because they are the owner.
-   *
-   * That is exactly the shape of an admin-created store handed over later, and
-   * it stayed survivable only because `POST /vendor/sellers/me` was unguarded
-   * and the panel calls `/me`. Closing that hole would have turned a latent
-   * inconsistency into a lockout.
-   */
-  const effectiveRole = sellerMember.is_owner
-    ? SellerRole.SELLER_ADMINISTRATION
-    : sellerMember.role_id
-
-  if (effectiveRole) {
-    const rbacService: IRbacModuleService = req.scope.resolve(Modules.RBAC)
-
-    await ensureSellerDefaultRolesOnce(rbacService)
-  }
-
-  // A copy: on a session `req.auth_context` IS `req.session.auth_context`, and
-  // express-session would save this store's role for the next request. `[]`
-  // for a seat with no role, so no role a request arrived with stands in.
-  req.auth_context = {
-    ...req.auth_context,
-    app_metadata: {
-      ...req.auth_context.app_metadata,
-      roles: effectiveRole ? [effectiveRole] : [],
-    },
-  }
-
->>>>>>> origin/dfactories/2.3.1
   next()
 }

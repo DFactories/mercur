@@ -13,47 +13,13 @@ import { ensureSellerMiddleware } from "./ensure-seller-middleware"
  * their own store. That is how the bypass once shipped broken, behind a mock
  * that handed the field back regardless.
  */
-<<<<<<< HEAD
 const invoke = async (sellerMember: { role_id: string | null; is_owner: boolean }) => {
-=======
-
-const stubRbac = () => ({
-  listRbacRoles: vi.fn(async () => []),
-  createRbacRoles: vi.fn(async (r: unknown[]) => r),
-  listRbacPolicies: vi.fn(async () => []),
-  listRbacRolePolicies: vi.fn(async () => []),
-  createRbacRolePolicies: vi.fn(async () => []),
-})
-
-const invoke = async (
-  sellerMember: {
-    role_id: string | null
-    is_owner: boolean
-  },
-  rbac: ReturnType<typeof stubRbac> = stubRbac(),
-  auth_context: {
-    actor_id: string
-    app_metadata: Record<string, unknown>
-  } = { actor_id: "mem_1", app_metadata: {} },
-  session: Record<string, unknown> = {}
-) => {
-  // The selection the middleware asks for, captured so a test cannot pass by
-  // asserting on a field the real query never requests. That is exactly how
-  // the owner bypass shipped broken: the mock handed back `is_owner`, the real
-  // `fields` list did not include it, and `query.graph` returns only what it
-  // is asked for.
->>>>>>> origin/dfactories/2.3.1
   let requestedFields: string[] = []
 
   const req = {
     get: () => "sel_1",
-<<<<<<< HEAD
     session: {},
     auth_context: { actor_id: "mem_1", app_metadata: {} },
-=======
-    session,
-    auth_context,
->>>>>>> origin/dfactories/2.3.1
     scope: {
       resolve: (key: string) => {
         if (key !== "query") throw new Error(`unexpected resolve(${key})`)
@@ -100,67 +66,8 @@ describe("ensureSellerMiddleware", () => {
     })
 
     expect(next).toHaveBeenCalledWith()
-<<<<<<< HEAD
     expect(requestedFields).toEqual(expect.arrayContaining(["role_id", "is_owner"]))
     expect(seat).toMatchObject({
-=======
-    expect(roles).toEqual(["role_seller_administration"])
-    // The field has to be SELECTED, not just present in a fixture.
-    expect(requestedFields).toContain("is_owner")
-  })
-
-  it("gives an owner administration policies even with no role at all", async () => {
-    // A seat with a null role gets an empty role list, which every route
-    // policy refuses: Medusa 2.18's checkPermissions answers Forbidden before
-    // hasPermission is asked. So an owner with no role would be locked out of
-    // their own store, not let through.
-    const { roles } = await invoke({ role_id: null, is_owner: true })
-
-    expect(roles).toEqual(["role_seller_administration"])
-  })
-
-  it("writes [] for a non-owner seat with no role, whatever the request arrived with", async () => {
-    // R2-36: on a panel session the request starts from the roles the
-    // previous request left behind, so a role-less seat that wrote nothing
-    // passed every policy with another store's role.
-    const { roles } = await invoke(
-      { role_id: null, is_owner: false },
-      stubRbac(),
-      {
-        actor_id: "mem_1",
-        app_metadata: { roles: ["role_seller_administration"] },
-      }
-    )
-
-    expect(roles).toEqual([])
-  })
-
-  it("never writes the role onto the session's own auth context", async () => {
-    // On a cookie session `authenticate` hands over `req.session.auth_context`
-    // itself, and express-session saves whatever is written to it.
-    const stored = {
-      actor_id: "mem_1",
-      app_metadata: {} as Record<string, unknown>,
-    }
-    const session = { auth_context: stored }
-
-    const { req, roles } = await invoke(
-      { role_id: "role_seller_inventory_management", is_owner: false },
-      stubRbac(),
-      stored,
-      session
-    )
-
-    expect(roles).toEqual(["role_seller_inventory_management"])
-    expect(stored.app_metadata.roles).toBeUndefined()
-    expect(req.auth_context).not.toBe(stored)
-    expect(req.auth_context.actor_id).toBe("mem_1")
-  })
-
-  it("leaves a non-owner on their own role", async () => {
-    // The whole point of roles. Widening the owner bypass must not widen this.
-    const { roles } = await invoke({
->>>>>>> origin/dfactories/2.3.1
       role_id: "role_seller_inventory_management",
       is_owner: true,
     })

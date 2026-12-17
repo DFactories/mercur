@@ -28,12 +28,9 @@ export const seedSellerOfferWithShipping = async (opts: {
     name: string
     stocked: number
     offerPrice: number
-<<<<<<< HEAD
     currencyCode?: string
-=======
     /** A product with these variants and one offer on each, instead of one. */
     variantTitles?: string[]
->>>>>>> origin/dfactories/2.3.1
 }) => {
     const { container, api, salesChannelId } = opts
     const currencyCode = opts.currencyCode ?? "usd"
@@ -167,9 +164,6 @@ export const seedSellerOfferWithShipping = async (opts: {
         offers.push(data.offer)
     }
 
-<<<<<<< HEAD
-    return { sellerId: result.seller.id, headers, offer, stockLocationId: stockLocation.id }
-=======
     return {
         sellerId: result.seller.id,
         headers,
@@ -177,7 +171,6 @@ export const seedSellerOfferWithShipping = async (opts: {
         offers,
         stockLocationId: stockLocation.id as string,
     }
->>>>>>> origin/dfactories/2.3.1
 }
 
 type SplitOrderCheckoutOptions = {
@@ -193,10 +186,7 @@ type SplitOrderCheckoutOptions = {
      * guest customer — and the resulting orders stop belonging to the buyer.
      */
     email: string
-<<<<<<< HEAD
     currencyCode?: string
-=======
->>>>>>> origin/dfactories/2.3.1
 }
 
 export const completeSplitOrderCheckout = async (
@@ -214,7 +204,6 @@ export const completeSplitOrderCheckout = async (
 export const completeSplitOrderGroupCheckout = async (
     opts: SplitOrderCheckoutOptions & {
         offerIds: string[]
-<<<<<<< HEAD
         creditLines?: {
             amount: number
             reference: string
@@ -222,10 +211,8 @@ export const completeSplitOrderGroupCheckout = async (
         }[]
         /** A cart fully covered by credit lines completes without a payment. */
         skipPayment?: boolean
-=======
         /** Per offer, in `offerIds` order; 1 each when omitted. */
         quantities?: number[]
->>>>>>> origin/dfactories/2.3.1
     }
 ): Promise<{ id: string }[]> => {
     const { container, api, storeHeaders } = opts
@@ -242,17 +229,10 @@ export const completeSplitOrderGroupCheckout = async (
         )
     ).data.cart
 
-<<<<<<< HEAD
-    for (const offerId of opts.offerIds) {
-        await api.post(
-            `/store/carts/${cart.id}/line-items`,
-            { offer_id: offerId, quantity: 1 },
-=======
     for (const [index, offerId] of opts.offerIds.entries()) {
         await api.post(
             `/store/carts/${cart.id}/line-items`,
             { offer_id: offerId, quantity: opts.quantities?.[index] ?? 1 },
->>>>>>> origin/dfactories/2.3.1
             storeHeaders
         )
     }

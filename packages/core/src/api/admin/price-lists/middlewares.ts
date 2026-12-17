@@ -1,10 +1,4 @@
-<<<<<<< HEAD
 import { requirePermission } from "../../utils"
-import { validateAndTransformQuery } from "@medusajs/framework"
-import { MiddlewareRoute } from "@medusajs/framework/http"
-import { listPriceListQueryConfig } from "@medusajs/medusa/api/admin/price-lists/query-config"
-import { AdminGetPriceListsParams } from "@medusajs/medusa/api/admin/price-lists/validators"
-=======
 import {
   validateAndTransformBody,
   validateAndTransformQuery,
@@ -20,7 +14,6 @@ import {
   AdminGetPriceListsParams,
 } from "@medusajs/medusa/api/admin/price-lists/validators"
 import { createBatchBody } from "@medusajs/medusa/api/utils/validators"
->>>>>>> origin/dfactories/2.3.1
 import { z } from "zod"
 
 import { ORIGINAL_MIDDLEWARES } from "../../../utils/disable-medusa-middlewares"

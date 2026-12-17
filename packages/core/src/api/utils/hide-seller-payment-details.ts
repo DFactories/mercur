@@ -106,26 +106,17 @@ export const hideSellerPaymentDetails = async (
   _res: MedusaResponse,
   next: MedusaNextFunction
 ) => {
-<<<<<<< HEAD
-  const fields = req.queryConfig?.fields
-  if (!fields?.length) {
-=======
   if (!req.queryConfig) {
     return next()
   }
 
   // A seat's role answers for its own store only, so no role reads another
-  // store's bank details here, whether RBAC is on or not.
+  // store's bank details here, whatever it holds.
   if (req.seller_context) {
     keepOnly(
       req,
       (path) => !isPaymentDetailField(path) || isOwnStorePaymentDetailField(path)
     )
-  }
-
-  if (!rbacEnabled(req)) {
->>>>>>> origin/dfactories/2.3.1
-    return next()
   }
 
   // Fails closed: a request whose permissions were never resolved (a route

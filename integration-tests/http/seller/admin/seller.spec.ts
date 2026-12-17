@@ -1,15 +1,11 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-<<<<<<< HEAD
 import {
   IEventBusModuleService,
   MedusaContainer,
 } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
-import { eventually } from "../../../helpers/eventually"
-=======
-import { MedusaContainer } from "@medusajs/framework/types"
 import { SellerRole } from "@mercurjs/types"
->>>>>>> origin/dfactories/2.3.1
+import { eventually } from "../../../helpers/eventually"
 import {
   adminHeaders,
   createAdminUser,

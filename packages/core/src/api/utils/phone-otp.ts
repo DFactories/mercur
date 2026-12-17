@@ -20,7 +20,7 @@ import { MercurModules } from "@mercurjs/types"
 import { z } from "zod"
 
 import OtpModuleService, { otpTiming } from "../../modules/otp/service"
-import { isSellerRole } from "../../modules/seller/utils/ensure-seller-default-roles"
+import { isSellerRole } from "../../modules/seller/utils/seller-roles"
 import { createSmsIrClient } from "../../providers/smsir/client"
 import {
   assertIranMobile,

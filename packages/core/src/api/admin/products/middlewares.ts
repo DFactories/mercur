@@ -1,29 +1,22 @@
-<<<<<<< HEAD
-import { requirePermission } from "../../utils"
-import { MiddlewareRoute } from "@medusajs/framework/http"
-=======
 import {
   AuthenticatedMedusaRequest,
   MedusaNextFunction,
   MedusaResponse,
   MiddlewareRoute,
-  wrapWithPoliciesCheck,
 } from "@medusajs/framework/http"
->>>>>>> origin/dfactories/2.3.1
 import {
   validateAndTransformBody,
   validateAndTransformQuery,
 } from "@medusajs/framework"
-import { PolicyOperation } from "@medusajs/framework/utils"
 
 import { createLinkBody } from "@medusajs/medusa/api/utils/validators"
 
 import {
+  requirePermission,
   applyDigitInsensitiveSearch,
   applyOfferedProductsFilter,
   applyPendingChangeFilter,
 } from "../../utils"
-import { rbacEnabled } from "../../utils/hide-seller-payment-details"
 import { resolveOfferedRemovals } from "../../../workflows/product-edit/steps/check-offered-removals"
 import { getSellerProductIds } from "../../vendor/products/helpers"
 import {
@@ -49,9 +42,6 @@ import {
 } from "./validators"
 import { withOriginalMiddlewares } from "../../../utils/disable-medusa-middlewares"
 
-<<<<<<< HEAD
-const overrides: MiddlewareRoute[] = [
-=======
 // `?seller_id=` scopes the list to one store's products. Runs after
 // applyOfferedProductsFilter, which takes seller_id itself when has_offer=true.
 const applySellerProductsFilter = async (
@@ -76,21 +66,18 @@ const applySellerProductsFilter = async (
   return next()
 }
 
-// The guard reads a POST batch as an update; its `delete` list removes products
-// or variants, which needs product:delete.
+// The route's permission reads a POST batch as an edit; its `delete` list
+// removes products or variants, which takes what a DELETE takes.
 const guardBatchDelete = (
   req: AuthenticatedMedusaRequest<{ delete?: string[] }>,
   res: MedusaResponse,
   next: MedusaNextFunction
 ) => {
-  if (!req.validatedBody.delete?.length || !rbacEnabled(req)) {
+  if (!req.validatedBody.delete?.length) {
     return next()
   }
 
-  return wrapWithPoliciesCheck((_req, _res, done) => done(), {
-    resource: "product",
-    operation: PolicyOperation.delete,
-  })(req, res, next)
+  return requirePermission("products", "manage")(req, res, next)
 }
 
 // The single variant delete route refuses a variant another store sells; the
@@ -116,7 +103,6 @@ const guardBatchVariantDelete = async (
 }
 
 export const adminProductsMiddlewares: MiddlewareRoute[] = [
->>>>>>> origin/dfactories/2.3.1
   {
     method: ["GET"],
     matcher: "/admin/products",
@@ -284,6 +270,7 @@ export const adminProductsMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/admin/products/:id/variants/batch",
     middlewares: [
+      requirePermission("products", "edit"),
       validateAndTransformBody(AdminBatchProductVariants),
       guardBatchDelete,
       guardBatchVariantDelete,
