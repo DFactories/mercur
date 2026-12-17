@@ -102,7 +102,7 @@ const guardBatchVariantDelete = async (
   return next()
 }
 
-export const adminProductsMiddlewares: MiddlewareRoute[] = [
+const overrides: MiddlewareRoute[] = [
   {
     method: ["GET"],
     matcher: "/admin/products",

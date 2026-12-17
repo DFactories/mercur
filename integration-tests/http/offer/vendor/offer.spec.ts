@@ -7,7 +7,6 @@ import {
     assignProductsToSeller,
     createVendorProduct,
 } from "../../../helpers/create-product"
-import { Modules } from "@medusajs/framework/utils"
 import { linkSellerCurrencyRegions } from "../../../helpers/link-seller-regions"
 
 jest.setTimeout(50000)

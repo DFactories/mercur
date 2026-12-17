@@ -4,7 +4,6 @@ import {
   validateAndTransformBody,
   validateAndTransformQuery,
 } from "@medusajs/framework"
-import { PolicyOperation } from "@medusajs/framework/utils"
 
 import {
   applyGroupedOfferProductFilter,
@@ -50,9 +49,6 @@ export const adminOffersMiddlewares: MiddlewareRoute[] = [
         adminOfferQueryConfig.list
       ),
     ],
-    // The guard reads a POST below /admin/offers as an update; this one only
-    // creates.
-    policies: [{ resource: "offer", operation: PolicyOperation.create }],
   },
   {
     method: ["GET"],

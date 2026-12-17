@@ -294,6 +294,7 @@ medusaIntegrationTestRunner({
                         .map((r: any) => Number(r.amount))
                         .sort((x: number, y: number) => x - y)
                 ).toEqual([500, 1500, SELLER_A_TOTAL])
+                expect(SELLER_B_TOTAL - 2000).toBeGreaterThan(0)
             })
 
             it("refuses a refund of the cart's payment that names no order, or an order it does not pay", async () => {
