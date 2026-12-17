@@ -47,6 +47,8 @@ export const vendorSellersMiddlewares: MiddlewareRoute[] =
     matcher: "/vendor/sellers/handle-availability",
     middlewares: [
       validateAndTransformQuery(VendorGetSellerHandleAvailabilityParams, {}),
+      // Reached before a store is selected, so no store's role can judge it.
+      dropPaymentDetails,
     ],
   },
   {

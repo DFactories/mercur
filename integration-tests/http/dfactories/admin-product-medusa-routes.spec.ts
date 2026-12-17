@@ -1,10 +1,10 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { IUserModuleService, MedusaContainer } from "@medusajs/framework/types"
+import { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createProductsWorkflow } from "@medusajs/medusa/core-flows"
-import jwt from "jsonwebtoken"
 
 import { adminHeaders, createAdminUser } from "../../helpers/create-admin-user"
+import { createRestrictedAdmin } from "../../helpers/create-restricted-admin"
 
 /**
  * REGRESSION — Medusa's admin product routes the fork never re-declared.
@@ -18,17 +18,6 @@ import { adminHeaders, createAdminUser } from "../../helpers/create-admin-user"
  */
 
 jest.setTimeout(120000)
-
-type RbacService = {
-  createRbacRoles(data: { name: string }): Promise<{ id: string }>
-  listRbacPolicies(
-    filters: Record<string, unknown>
-  ): Promise<{ id: string; resource: string; operation: string }[]>
-  createRbacRolePolicies(data: {
-    role_id: string
-    policy_id: string
-  }): Promise<unknown>
-}
 
 type Answer = { status?: number; data?: { type?: string; message?: string } }
 
@@ -114,32 +103,11 @@ medusaIntegrationTestRunner({
       })
 
       it("lists a product's options to an admin who can read products", async () => {
-        const users = appContainer.resolve<IUserModuleService>(Modules.USER)
-        const rbac = appContainer.resolve<RbacService>("rbac")
-        const user = await users.createUsers({ email: "option-reader@test.com" })
-        const role = await rbac.createRbacRoles({ name: "Option reader" })
-        const read = (await rbac.listRbacPolicies({})).find(
-          (p) => p.resource === "product" && p.operation === "read"
+        const reader = await createRestrictedAdmin(
+          appContainer,
+          "option-reader@test.com",
+          { products: "view" }
         )
-        expect(read).toBeDefined()
-        await rbac.createRbacRolePolicies({ role_id: role.id, policy_id: read!.id })
-        const { jwtSecret, jwtOptions } = appContainer.resolve(
-          ContainerRegistrationKeys.CONFIG_MODULE
-        ).projectConfig.http
-        const reader = {
-          headers: {
-            authorization: `Bearer ${jwt.sign(
-              {
-                actor_id: user.id,
-                actor_type: "user",
-                auth_identity_id: `test_ai_${user.id}`,
-                app_metadata: { roles: [role.id] },
-              },
-              jwtSecret as string,
-              { expiresIn: "1d", ...(jwtOptions ?? {}) }
-            )}`,
-          },
-        }
 
         const response = await api.get(
           `/admin/products/${productId}/options?fields=title,*values`,

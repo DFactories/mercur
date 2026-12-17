@@ -17,9 +17,8 @@ import { createSellerUser } from "../../helpers/create-seller-user"
  * The vendor routes take `role_id` as one of `SellerRole`; the admin's
  * `POST /admin/sellers/:id/members` and `/members/invite` took any string, and
  * `addSellerMemberWorkflow` and a resend wrote whatever they were handed. A
- * seat's role is handed to RBAC as the member's role on every vendor request,
- * so any role id in the system, an operator role included, could be put on a
- * store's team. Who may assign WHICH seller role is the host's guard; this is
+ * seat's role decides the member's rights on every vendor request, so any role
+ * id in the system, an operator role included, could be put on a store's team. Who may assign WHICH seller role is the host's guard; this is
  * only the floor under it.
  */
 jest.setTimeout(120000)

@@ -19,7 +19,7 @@ type Middleware = (
   next: MedusaNextFunction
 ) => unknown
 
-/** RBAC is off in these requests, so no role check drops anything. */
+/** The caller's role may read bank details, so no role check drops anything. */
 const run = async (
   middleware: Middleware,
   fields: string[],
@@ -29,7 +29,8 @@ const run = async (
     queryConfig: { fields: [...fields] },
     auth_context: { actor_id: "mem_1", app_metadata: {} },
     seller_context,
-    scope: { resolve: () => ({ isFeatureEnabled: () => false }) },
+    permissions_enforced: true,
+    permissions: { seller_payment_details: "view" },
   }
   const next = vi.fn() as unknown as MedusaNextFunction
 
@@ -122,12 +123,12 @@ describe("a sort through bank details", () => {
     order: string,
     {
       seller_context,
-      roles,
+      mayRead = true,
       fields = ["id"],
     }: {
       seller_context?: { seller_id: string }
-      /** Set to turn RBAC on with these roles. */
-      roles?: string[]
+      /** Whether the caller's role may read bank details. */
+      mayRead?: boolean
       fields?: string[]
     } = {}
   ) => {
@@ -137,9 +138,10 @@ describe("a sort through bank details", () => {
     const req = {
       queryConfig: { fields, pagination: { skip: 0, take: 50, order: parsed } },
       listConfig: { skip: 0, take: 50, order: parsed },
-      auth_context: { actor_id: "mem_1", app_metadata: roles ? { roles } : {} },
+      auth_context: { actor_id: "mem_1", app_metadata: {} },
       seller_context,
-      scope: { resolve: () => ({ isFeatureEnabled: () => roles !== undefined }) },
+      permissions_enforced: true,
+      permissions: mayRead ? { seller_payment_details: "view" } : {},
     }
 
     await middleware(
@@ -214,13 +216,13 @@ describe("a sort through bank details", () => {
     expect(
       await sortLeft(hideSellerPaymentDetails, "seller.payment_details.iban", {
         seller_context: STORE,
-        roles: [],
+        mayRead: false,
       })
     ).toBe("dropped")
     expect(
       await sortLeft(hideSellerPaymentDetails, "created_at", {
         seller_context: STORE,
-        roles: [],
+        mayRead: false,
       })
     ).toBe("kept")
   })
@@ -228,7 +230,7 @@ describe("a sort through bank details", () => {
   it("judges an operator's sort by the operator's role, as its fields", async () => {
     expect(await sortLeft(hideSellerPaymentDetails, "-payment_details.iban")).toBe("kept")
     expect(
-      await sortLeft(hideSellerPaymentDetails, "-payment_details.iban", { roles: [] })
+      await sortLeft(hideSellerPaymentDetails, "-payment_details.iban", { mayRead: false })
     ).toBe("dropped")
   })
 })

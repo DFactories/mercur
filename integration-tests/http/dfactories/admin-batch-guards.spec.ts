@@ -1,31 +1,24 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { IUserModuleService, MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { MedusaContainer } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { createProductsWorkflow } from "@medusajs/medusa/core-flows"
-import jwt from "jsonwebtoken"
+import { PermissionRight } from "@mercurjs/types"
 
 import { adminHeaders, createAdminUser } from "../../helpers/create-admin-user"
+import { createRestrictedAdmin } from "../../helpers/create-restricted-admin"
 import { createSellerUser } from "../../helpers/create-seller-user"
 
 /**
  * REGRESSION — a batch route is an update by its URL, whatever its body does.
  *
- * The admin guard reads `POST /admin/<resource>/*` as `update`. The product
- * batch's `delete` list removed products for an admin who holds no
- * `product:delete`, and the offer batch, which only creates, was open to an
- * admin without `offer:create` (found in the supply-store pilot, 2026-12-13).
- * The variant batch's `delete` list asks for `product:delete` the same way.
+ * A POST below `/admin/<resource>` asks for `edit`. The product batch's
+ * `delete` list removed products for an admin who may only edit them, and the
+ * offer batch, which only creates, was open to an admin who may only read
+ * offers (found in the supply-store pilot, 2026-12-13). The variant batch's
+ * `delete` list asks for `manage` the same way.
  */
 
 jest.setTimeout(120000)
-
-type RbacService = {
-  createRbacRoles(data: { name: string }): Promise<{ id: string }>
-  listRbacPolicies(
-    filters: Record<string, unknown>
-  ): Promise<{ id: string; resource: string; operation: string }[]>
-  createRbacRolePolicies(data: { role_id: string; policy_id: string }): Promise<unknown>
-}
 
 medusaIntegrationTestRunner({
   testSuite: ({ getContainer, api, dbConnection }) => {
@@ -34,38 +27,10 @@ medusaIntegrationTestRunner({
       let productIds: string[]
       let sellerId: string
 
-      const restrictedAdmin = async (email: string, keys: string[]) => {
-        const users = appContainer.resolve<IUserModuleService>(Modules.USER)
-        const rbac = appContainer.resolve<RbacService>("rbac")
-        const user = await users.createUsers({ email })
-        const role = await rbac.createRbacRoles({ name: `Role ${email}` })
-        const policies = await rbac.listRbacPolicies({})
-        for (const key of keys) {
-          const [resource, operation] = key.split(":")
-          const policy = policies.find(
-            (p) => p.resource === resource && p.operation === operation
-          )
-          expect(policy).toBeDefined()
-          await rbac.createRbacRolePolicies({
-            role_id: role.id,
-            policy_id: policy!.id,
-          })
-        }
-        const { jwtSecret, jwtOptions } = appContainer.resolve(
-          ContainerRegistrationKeys.CONFIG_MODULE
-        ).projectConfig.http
-        const token = jwt.sign(
-          {
-            actor_id: user.id,
-            actor_type: "user",
-            auth_identity_id: `test_ai_${user.id}`,
-            app_metadata: { roles: [role.id] },
-          },
-          jwtSecret as string,
-          { expiresIn: "1d", ...(jwtOptions ?? {}) }
-        )
-        return { headers: { authorization: `Bearer ${token}` } }
-      }
+      const restrictedAdmin = (
+        email: string,
+        grant: Record<string, PermissionRight>
+      ) => createRestrictedAdmin(appContainer, email, grant)
 
       const statusOf = (call: () => Promise<{ status: number }>) =>
         call()
@@ -94,11 +59,10 @@ medusaIntegrationTestRunner({
         productIds = result.map((p) => p.id)
       })
 
-      it("needs product:delete to delete through the product batch", async () => {
-        const editor = await restrictedAdmin("product-editor@test.com", [
-          "product:read",
-          "product:update",
-        ])
+      it("needs the products manage right to delete through the product batch", async () => {
+        const editor = await restrictedAdmin("product-editor@test.com", {
+          products: "edit",
+        })
 
         expect(
           await statusOf(() =>
@@ -119,11 +83,9 @@ medusaIntegrationTestRunner({
           )
         ).toEqual(200)
 
-        const remover = await restrictedAdmin("product-remover@test.com", [
-          "product:read",
-          "product:update",
-          "product:delete",
-        ])
+        const remover = await restrictedAdmin("product-remover@test.com", {
+          products: "manage",
+        })
         expect(
           await statusOf(() =>
             api.post(`/admin/products/batch`, { delete: [productIds[0]] }, remover)
@@ -134,7 +96,7 @@ medusaIntegrationTestRunner({
         ).toEqual(404)
       })
 
-      it("needs product:delete to delete through the variant batch", async () => {
+      it("needs the products manage right to delete through the variant batch", async () => {
         const query = appContainer.resolve(ContainerRegistrationKeys.QUERY)
         const liveVariantIds = async () =>
           (
@@ -156,23 +118,20 @@ medusaIntegrationTestRunner({
             )
           )
 
-        const editor = await restrictedAdmin("variant-editor@test.com", [
-          "product:read",
-          "product:update",
-        ])
+        const editor = await restrictedAdmin("variant-editor@test.com", {
+          products: "edit",
+        })
         expect(await batchDelete(editor)).toEqual(403)
         expect(await liveVariantIds()).toEqual([variantId])
 
-        const remover = await restrictedAdmin("variant-remover@test.com", [
-          "product:read",
-          "product:update",
-          "product:delete",
-        ])
+        const remover = await restrictedAdmin("variant-remover@test.com", {
+          products: "manage",
+        })
         expect(await batchDelete(remover)).toEqual(200)
         expect(await liveVariantIds()).toEqual([])
       })
 
-      it("needs offer:create to create through the offer batch", async () => {
+      it("needs the offers edit right to create through the offer batch", async () => {
         const body = {
           seller_id: sellerId,
           offers: [
@@ -186,19 +145,16 @@ medusaIntegrationTestRunner({
           ],
         }
 
-        const editor = await restrictedAdmin("offer-editor@test.com", [
-          "offer:read",
-          "offer:update",
-        ])
+        const reader = await restrictedAdmin("offer-reader@test.com", {
+          offers: "view",
+        })
         expect(
-          await statusOf(() => api.post(`/admin/offers/batch`, body, editor))
+          await statusOf(() => api.post(`/admin/offers/batch`, body, reader))
         ).toEqual(403)
 
-        const creator = await restrictedAdmin("offer-creator@test.com", [
-          "offer:read",
-          "offer:update",
-          "offer:create",
-        ])
+        const creator = await restrictedAdmin("offer-creator@test.com", {
+          offers: "edit",
+        })
         expect(
           await statusOf(() => api.post(`/admin/offers/batch`, body, creator))
         ).not.toEqual(403)
