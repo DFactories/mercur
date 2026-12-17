@@ -20,10 +20,10 @@ import { createShippingProfile } from "../../helpers/create-shipping-profile"
  * shipping-profile pick, applied at once like a link, follows the same rule.
  *
  * Every other write is a change request that waits for the operator. Any
- * store may file one on a master a store made (owner, 2026-12-15: "همه، مثل
- * امروز"); once the operator assigns a product to stores, only those stores
- * may (owner, 2026-12-15: "نه، مثل امروز"). Run with the product-request flag
- * on, as in production, so no request changes the product by itself.
+ * store may file one on a master a store made; once the operator assigns a
+ * product to stores, only those stores may (owner, 2026-12-15, keeping the
+ * behaviour production had). Run with the product-request flag on, as in
+ * production, so no request changes the product by itself.
  */
 
 jest.setTimeout(180000)

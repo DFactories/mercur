@@ -153,9 +153,8 @@ const VARIANT = new Set(["variant", "variants", "product_variant", "product_vari
 const PRICE_SET = new Set(["price_set", "price_sets"])
 
 /**
- * A product's `offers` are every store's offers on it (the offer–product link
- * is a pivot on this line, readable from the product side). The product reads
- * fill `variants.offers` with the store's own; nothing fills a product's.
+ * A product's `offers` are not the store's to walk: the product reads fill
+ * `variants.offers` with the store's own, and nothing fills a product's.
  */
 const PRODUCT = new Set(["product", "products"])
 const PRODUCT_ROOTED = /^\/vendor\/products(\/[^/]+)?$/
