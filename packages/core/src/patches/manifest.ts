@@ -57,7 +57,7 @@ export const PATCHES: PatchEntry[] = [
   {
     file: "@medusajs+core-flows@2.22.3-line-offer-price.patch",
     package: "@medusajs/core-flows",
-    compatible: { from: "2.22.3", to: "2.23.0" },
+    compatible: { from: "2.22.3", to: "2.24.0" },
     reason:
       "getVariantsAndItemsWithPrices builds every line's pricing context from one " +
       "base, and the cart refresh's setPricingContext hook puts every offer of the " +
@@ -68,7 +68,7 @@ export const PATCHES: PatchEntry[] = [
   {
     file: "@medusajs+index@2.22.3.patch",
     package: "@medusajs/index",
-    compatible: { from: "2.22.0", to: "2.23.0" },
+    compatible: { from: "2.22.0", to: "2.24.0" },
     reason:
       "Migration20250515161913 means to drop the index's own old tables, LIKE " +
       "'cat\\_%', but its JS template literal turns `\\_` into `_`, so Postgres " +
