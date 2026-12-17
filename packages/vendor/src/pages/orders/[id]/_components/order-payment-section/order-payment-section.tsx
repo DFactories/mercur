@@ -177,8 +177,14 @@ const PaymentRow = ({
             {getLocaleAmount(payment.amount as number, order.currency_code)}
           </Text>
         </div>
+<<<<<<< HEAD
         {/* No refund action: refunds are the operator's alone (owner's
             decision 11, 2026-11-23). */}
+=======
+
+        {/* No refund action: refunds are the operator's (owner's decision,
+            2026-11-23), and the store's refund route refuses every seat. */}
+>>>>>>> origin/dfactories/2.3.1
       </div>
 
       {refunds.map((refund) => (

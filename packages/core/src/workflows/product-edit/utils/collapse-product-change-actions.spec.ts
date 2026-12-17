@@ -1,7 +1,10 @@
 import { ProductChangeActionType } from "@mercurjs/types"
 import { describe, expect, it } from "vitest"
 
-import { collapseProductChangeActions } from "./collapse-product-change-actions"
+import {
+  collapseProductChangeActions,
+  sameFieldValue,
+} from "./collapse-product-change-actions"
 
 let ordering = 0
 const action = (
@@ -159,6 +162,105 @@ describe("collapseProductChangeActions", () => {
     ])
   })
 
+  it("drops a field whose latest save set it back to the live value it saw", () => {
+    const update = (field: string, value: unknown, previous: unknown, batch: string) =>
+      action(
+        ProductChangeActionType.UPDATE,
+        { field, value, previous_value: previous },
+        batch,
+      )
+
+    const collapsed = collapseProductChangeActions([
+      update("title", "B", "A", "t1"),
+      update("subtitle", "S", null, "t1"),
+      update("categories", [{ id: "pcat_1" }], [], "t1"),
+      update("title", "A", "A", "t2"),
+      update("subtitle", "", null, "t2"),
+      update("categories", [], [], "t2"),
+    ])
+
+    expect(collapsed).toEqual([])
+  })
+
+  it("keeps a field set to a value that is no longer live, and one changed again after a withdrawal", () => {
+    const update = (field: string, value: unknown, previous: unknown, batch: string) =>
+      action(
+        ProductChangeActionType.UPDATE,
+        { field, value, previous_value: previous },
+        batch,
+      )
+
+    const collapsed = collapseProductChangeActions([
+      update("title", "B", "A", "t1"),
+      // Live moved to C under the open request; A is a change again.
+      update("title", "A", "C", "t2"),
+      update("subtitle", "X", "S", "t1"),
+      update("subtitle", "S", "S", "t2"),
+      update("subtitle", "Y", "S", "t3"),
+    ])
+
+    expect(collapsed.map((a) => a.details)).toEqual([
+      { field: "title", value: "A", previous_value: "A" },
+      { field: "subtitle", value: "Y", previous_value: "S" },
+    ])
+  })
+
+  const variantUpdate = (
+    variant_id: string,
+    fields: Record<string, unknown>,
+    previous_fields: Record<string, unknown>,
+    batch: string,
+  ) =>
+    action(
+      ProductChangeActionType.VARIANT_UPDATE,
+      { variant_id, fields, previous_fields },
+      batch,
+    )
+
+  it("drops a variant edit whose latest save set every field back to live", () => {
+    const live = { title: "A", options: { Size: "M", Color: "Red" } }
+
+    const collapsed = collapseProductChangeActions([
+      variantUpdate(
+        "v1",
+        {
+          title: "B",
+          options: { Size: "L", Color: "Red" },
+          images: { add: ["img1"] },
+        },
+        live,
+        "t1",
+      ),
+      variantUpdate(
+        "v1",
+        {
+          title: "A",
+          options: { Color: "Red", Size: "M" },
+          images: { remove: ["img1"] },
+        },
+        live,
+        "t2",
+      ),
+    ])
+
+    expect(collapsed).toEqual([])
+  })
+
+  it("keeps the rest of a variant edit, judged against the live value its latest save saw", () => {
+    const collapsed = collapseProductChangeActions([
+      variantUpdate("v1", { title: "B", sku: "S1" }, { title: "A", sku: null }, "t1"),
+      variantUpdate("v1", { title: "A" }, { title: "A" }, "t2"),
+      variantUpdate("v2", { weight: 5 }, { weight: 3 }, "t1"),
+      // Live moved to 4 under the open request; 3 is a change again.
+      variantUpdate("v2", { weight: 3 }, { weight: 4 }, "t3"),
+    ])
+
+    expect(collapsed.map((a) => a.details)).toEqual([
+      { variant_id: "v1", fields: { sku: "S1" }, previous_fields: { sku: null } },
+      { variant_id: "v2", fields: { weight: 3 }, previous_fields: { weight: 3 } },
+    ])
+  })
+
   it("keeps added variants and deletions as they are", () => {
     const collapsed = collapseProductChangeActions([
       action(ProductChangeActionType.VARIANT_ADD, { variant: { title: "A" } }, "t1"),
@@ -167,5 +269,34 @@ describe("collapseProductChangeActions", () => {
     ])
 
     expect(collapsed).toHaveLength(3)
+  })
+})
+
+describe("sameFieldValue", () => {
+  it("compares images by url and in order, the way the live product is read", () => {
+    const live = [{ url: "u1" }, { url: "u2" }]
+    expect({
+      mediaForm: sameFieldValue([{ url: "u1", id: "img_1" }, { url: "u2", id: "img_2" }], live),
+      reordered: sameFieldValue([{ url: "u2", id: "img_2" }, { url: "u1", id: "img_1" }], live),
+      newUpload: sameFieldValue([{ url: "u1", id: "img_1" }, { url: "u3", id: "tmp_3" }], live),
+      categories: sameFieldValue(
+        [{ id: "pcat_2" }, { id: "pcat_1" }],
+        [{ id: "pcat_1", name: "Cups" }, { id: "pcat_2" }],
+      ),
+    }).toEqual({ mediaForm: true, reordered: false, newUpload: false, categories: true })
+  })
+
+  it("reads a metadata key the form sends as empty as removed", () => {
+    expect({
+      removedAgain: sameFieldValue({ a: "x", b: "" }, { a: "x" }),
+      removedLive: sameFieldValue({ a: "x", b: "" }, { a: "x", b: "y" }),
+      emptiedToNull: sameFieldValue(null, {}),
+      lastKeyRemoved: sameFieldValue({ b: "" }, {}),
+    }).toEqual({
+      removedAgain: true,
+      removedLive: false,
+      emptiedToNull: true,
+      lastKeyRemoved: true,
+    })
   })
 })

@@ -29,6 +29,7 @@ import { addProductAttributesToProductWorkflow } from "../../product-attribute/w
 import { recordProductAuditChangeWorkflow } from "../../product-edit/workflows/record-product-audit-change"
 import {
   associateSellersWithProductStep,
+  deleteProductOptionsOnCreateRollbackStep,
 } from "../steps"
 import { ProductWorkflowEvents } from "../events"
 
@@ -126,6 +127,12 @@ export const createProductsWorkflow: ReturnWorkflow<
         additional_data: input.additional_data,
       },
     })
+
+    deleteProductOptionsOnCreateRollbackStep(
+      transform({ createdProducts }, ({ createdProducts }) =>
+        (createdProducts as { id: string }[]).map((p) => p.id),
+      ),
+    )
 
     const attributeItems = transform(
       { input, createdProducts },

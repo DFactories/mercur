@@ -36,6 +36,15 @@ const PATTERNS: { test: RegExp; key: string }[] = [
     test: /^Order \S+ has a change in progress\b/i,
     key: "apiErrors.refund.changeOpen",
   },
+<<<<<<< HEAD
+=======
+  // A price-list or offer price of 0 or below, in Medusa's validation wording.
+  // A bare `amount` is a capture or a refund, not a price.
+  {
+    test: /Value for field '(?:[^']*, )?(?:prices|create|update), \d+, amount' too small, expected at least: '0'/i,
+    key: "apiErrors.amountPositive",
+  },
+>>>>>>> origin/dfactories/2.3.1
 ]
 
 /**

@@ -15,7 +15,7 @@ import {
 import { Modules } from "@medusajs/framework/utils"
 import { MercurModules, OfferDTO } from "@mercurjs/types"
 
-import { deleteOffersStep } from "../steps"
+import { deleteOffersStep, softDeleteOfferPricesStep } from "../steps"
 import { OfferWorkflowEvents } from "../../events"
 import { OFFER_PRICE_FIELDS, pickOfferPrices } from "./upsert-offer-prices"
 
@@ -49,6 +49,7 @@ export const deleteOffersWorkflow: ReturnWorkflow<
     })
 
     deleteOffersStep({ ids: input.ids })
+    softDeleteOfferPricesStep(input.ids)
 
     const ownershipLinks = transform({ offers }, ({ offers }) => {
       const links: LinkDefinition[] = []

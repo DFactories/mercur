@@ -45,14 +45,15 @@ The product has three audiences:
 
 ### Master Products & Offers
 - **Master products** form a single shared catalog — products are *not* seller-owned. Creating a product adds it to the shared catalog; the creator only gets attribution on unreviewed submissions.
-- A **product–seller link** acts as an allowlist controlling which sellers may sell which products.
-- Product status lifecycle: `draft` → `proposed` → `published`, or → `rejected`. Vendor-created products default to `proposed`. Visibility: vendors see their own submissions (any status) plus published products not allowlisted to others; admins see everything; the store sees published products of visible sellers.
+- Every seller may offer on every published product. A **product–seller link** names the store an operator made a product for: that store sees it while unpublished and changes it (alone with the operator when it is the only store named); it does not limit who offers.
+- Product status lifecycle: `draft` → `proposed` → `published`, or → `rejected`. Vendor-created products default to `proposed`. Visibility: vendors see their own submissions (any status) plus every published product; admins see everything; the store sees published products of visible sellers.
 - **Offers** are how a seller sells against a master product. An offer carries the seller's own SKU (unique per seller), price (offer-scoped pricing rule), inventory (offer-scoped, not variant-scoped), and shipping profile. Cart/order line items record which offer was purchased.
 
 ### Product Requests & Change Pipeline
 - All product edits flow through a review pipeline of immutable `ProductChange` records — a full audit trail of who changed what and who approved it.
 - `ProductChangeAction` types: `UPDATE`, `VARIANT_ADD` / `VARIANT_UPDATE` / `VARIANT_REMOVE`, `ATTRIBUTE_ADD` / `ATTRIBUTE_UPDATE` / `ATTRIBUTE_REMOVE`, `STATUS_CHANGE`, `PRODUCT_ADD`, `PRODUCT_DELETE`.
 - Status lifecycle: `pending` → `confirmed` / `declined` / `canceled`, or `requires_action` when a revision is requested. Low-risk edits auto-confirm without operator review.
+- A store's further saves join its open request. A field set back to its live value is taken out of the request, and a request left with nothing is canceled.
 - Vendors see their own pending edits and revision requests on product pages.
 
 ### Catalog & Inventory

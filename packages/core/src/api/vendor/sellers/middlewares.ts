@@ -13,7 +13,10 @@ import {
 } from "@medusajs/framework"
 import { MiddlewareRoute } from "@medusajs/medusa"
 
-import { withHiddenPaymentDetails } from "../../utils/hide-seller-payment-details"
+import {
+  dropPaymentDetails,
+  withHiddenPaymentDetails,
+} from "../../utils/hide-seller-payment-details"
 
 import * as QueryConfig from "./query-config"
 import {
@@ -97,6 +100,8 @@ export const vendorSellersMiddlewares: MiddlewareRoute[] =
         VendorGetSellersParams,
         QueryConfig.listVendorSellersQueryConfig
       ),
+      // Every store the member sits on; the panel never asks it for them.
+      dropPaymentDetails,
     ],
   },
   {

@@ -1,10 +1,15 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
+<<<<<<< HEAD
 import {
   IEventBusModuleService,
   MedusaContainer,
 } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import { eventually } from "../../../helpers/eventually"
+=======
+import { MedusaContainer } from "@medusajs/framework/types"
+import { SellerRole } from "@mercurjs/types"
+>>>>>>> origin/dfactories/2.3.1
 import {
   adminHeaders,
   createAdminUser,
@@ -1506,7 +1511,7 @@ medusaIntegrationTestRunner({
             `/admin/sellers/${sellerA.id}/members`,
             {
               member_id: memberB.id,
-              role_id: "role_test",
+              role_id: SellerRole.INVENTORY_MANAGEMENT,
             },
             adminHeaders
           )
@@ -1520,7 +1525,7 @@ medusaIntegrationTestRunner({
             `/admin/sellers/${sellerA.id}/members`,
             {
               member_id: memberC.id,
-              role_id: "role_test",
+              role_id: SellerRole.INVENTORY_MANAGEMENT,
             },
             adminHeaders
           )
@@ -1528,7 +1533,7 @@ medusaIntegrationTestRunner({
           expect(response.status).toEqual(201)
           expect(response.data.seller_member).toEqual(
             expect.objectContaining({
-              role_id: "role_test",
+              role_id: SellerRole.INVENTORY_MANAGEMENT,
             })
           )
         })
@@ -1541,7 +1546,7 @@ medusaIntegrationTestRunner({
             `/admin/sellers/${sellerA.id}/members`,
             {
               member_id: memberB.id,
-              role_id: "role_test",
+              role_id: SellerRole.INVENTORY_MANAGEMENT,
             },
             adminHeaders
           )
@@ -1592,7 +1597,7 @@ medusaIntegrationTestRunner({
             {
               phone: "09120000501",
               email: "newinvite@test.com",
-              role_id: "role_test",
+              role_id: SellerRole.INVENTORY_MANAGEMENT,
             },
             adminHeaders
           )
@@ -1607,7 +1612,7 @@ medusaIntegrationTestRunner({
             {
               phone: "09120000502",
               email: "invitee@test.com",
-              role_id: "role_admin",
+              role_id: SellerRole.SELLER_ADMINISTRATION,
             },
             adminHeaders
           )
@@ -1617,7 +1622,7 @@ medusaIntegrationTestRunner({
             expect.objectContaining({
               phone: "09120000502",
               email: "invitee@test.com",
-              role_id: "role_admin",
+              role_id: SellerRole.SELLER_ADMINISTRATION,
             })
           )
         })
@@ -1629,7 +1634,7 @@ medusaIntegrationTestRunner({
               {
                 phone: "09120000503",
                 email: "not-an-email",
-                role_id: "role_test",
+                role_id: SellerRole.INVENTORY_MANAGEMENT,
               },
               adminHeaders
             )

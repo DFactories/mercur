@@ -91,9 +91,9 @@ medusaIntegrationTestRunner({
                 )
             })
 
-            // Products are master records. The `product_seller` allowlist is
-            // opt-in (empty = open to every seller), so it no longer gates
-            // store visibility; the store lists any published product. The
+            // Products are master records. A `product_seller` row only names
+            // the store a product was made for and does not gate store
+            // visibility; the store lists any published product. The
             // helper still assigns each product to the seller whose headers
             // created it to mirror how vendors submit against a master product.
             const createProduct = async (
@@ -181,9 +181,9 @@ medusaIntegrationTestRunner({
                     expect(ids).not.toContain(draftProduct.id)
                 })
 
-                // The `product_seller` allowlist is opt-in and no longer gates
-                // store visibility, so a published product stays listed even
-                // when its assigned seller is suspended.
+                // A `product_seller` row does not gate store visibility, so a
+                // published product stays listed even when its assigned
+                // seller is suspended.
                 it("should still list published products from suspended sellers", async () => {
                     const product = await createProduct(
                         suspendedSellerHeaders,

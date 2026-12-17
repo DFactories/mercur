@@ -82,6 +82,7 @@ export const acceptMemberInviteWorkflow = createWorkflow(
         phone: invite.phone,
         member_id: input.member_id || undefined,
         auth_identity_id: input.auth_identity_id,
+        from_invite: true,
       }))
     )
 

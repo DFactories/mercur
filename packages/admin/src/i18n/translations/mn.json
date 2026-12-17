@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "Харагдац үүслээ",
-      "createFailed": "Харагдац үүсгэж чадсангүй",
-      "updateActiveFailed": "Идэвхтэй харагдацыг шинэчилж чадсангүй",
-      "updated": "Харагдац шинэчлэгдлээ",
-      "updateFailed": "Харагдацыг шинэчилж чадсангүй",
-      "deleted": "Харагдац амжилттай устгагдлаа",
-      "deleteFailed": "Харагдацыг устгаж чадсангүй"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "Дүрмийн нэр",
-      "attribute": "Атрибут",
-      "fee": "Шимтгэл"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "Тодорхойгүй алдаа гарлаа",
@@ -2836,12 +2818,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "Хаах эхлэх огноо заавал шаардлагатай",
-        "closedFromInPast": "Хаах эхлэх огноо өнгөрсөн хугацаанд байж болохгүй"
-      }
-    },
     "domain": "Дэлгүүр",
     "manageYourStoresDetails": "Таны дэлгүүрийн дэлгэрэнгүй мэдээллийг удирдах",
     "editStore": "Дэлгүүрийг засах",
@@ -2952,6 +2928,10 @@
         "closedFrom": "Хаах эхлэх",
         "closedTo": "Хаах дуустал",
         "closedToHint": "Хоосон бол дэлгүүр хугацаагүйгээр хаалттай хэвээр байна."
+      },
+      "validation": {
+        "closedFromRequired": "Хаах эхлэх огноо заавал шаардлагатай",
+        "closedFromInPast": "Хаах эхлэх огноо өнгөрсөн хугацаанд байж болохгүй"
       }
     }
   },
@@ -3821,6 +3801,15 @@
         "confirmText": "Шинэчлэх",
         "cancelText": "Цуцлах"
       }
+    },
+    "toasts": {
+      "created": "Харагдац үүслээ",
+      "createFailed": "Харагдац үүсгэж чадсангүй",
+      "updateActiveFailed": "Идэвхтэй харагдацыг шинэчилж чадсангүй",
+      "updated": "Харагдац шинэчлэгдлээ",
+      "updateFailed": "Харагдацыг шинэчилж чадсангүй",
+      "deleted": "Харагдац амжилттай устгагдлаа",
+      "deleteFailed": "Харагдацыг устгаж чадсангүй"
     }
   },
   "requests": {
@@ -4091,6 +4080,11 @@
       "storesRequired": "Дор хаяж нэг дэлгүүр сонгоно уу",
       "productTypesRequired": "Дор хаяж нэг бүтээгдэхүүний төрөл сонгоно уу",
       "categoriesRequired": "Дор хаяж нэг ангилал сонгоно уу"
+    },
+    "rulesTable": {
+      "name": "Дүрмийн нэр",
+      "attribute": "Атрибут",
+      "fee": "Шимтгэл"
     }
   },
   "commissionRates": {

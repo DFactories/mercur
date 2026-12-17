@@ -748,8 +748,8 @@
         "label": "Stores"
       },
       "globally_available": {
-        "label": "Globally available",
-        "hint": "When unchecked, only the selected stores will be able to offer this product"
+        "label": "Not assigned to a store",
+        "hint": "When unchecked, a product the operator made belongs to the selected stores: they see it before it is published, and only they and the operator can change it. Once published, every store can offer on it either way."
       },
       "categories": {
         "label": "Categories"
@@ -4782,16 +4782,24 @@
       "optionInUse": "This attribute is still used by the product's variants.",
       "optionValueInUse": "This value is used by variant \"{{detail}}\".",
       "requestJustReviewed": "The previous request on this product was just reviewed. Save your change again.",
+      "requestChangedSinceReview": "The store changed this request after you opened it. Review it again.",
+      "requestLinksMissingImage": "This request links a variant to an image the product will no longer have. Decline it and ask the store to send it again.",
+      "requestEditsMissingVariant": "This request changes a variant the product no longer has. Decline it and ask the store to send it again.",
       "variantOnSale": "Variant \"{{detail}}\" cannot be removed: {{detail2}} sells it.",
       "productOnSale": "This product cannot be deleted: {{detail}} sells it.",
       "variantOptionsTaken": "Variant \"{{detail}}\" already has these attribute values. To add a new variant, first add the new value to the product's variant attribute."
     },
     "shippingProviderNotEnabled": "No shipping provider is enabled for this location. Enable one under the location's fulfillment providers.",
+<<<<<<< HEAD
+=======
+    "amountPositive": "A price must be greater than zero.",
+>>>>>>> origin/dfactories/2.3.1
     "refund": {
       "overOrder": "The refund is more than what is left of this order's payment. Enter a smaller amount.",
       "nothingLeft": "Nothing is left of this order's payment to refund.",
       "changeOpen": "This order has a change in progress (a return, claim, exchange or edit). Complete or cancel it before refunding."
     }
+<<<<<<< HEAD
   },
   "permissions": {
     "noAccess": "You don't have permission to view this.",
@@ -4864,5 +4872,7 @@
     "imageUploadFailed": "Failed to upload image",
     "undo": "Undo",
     "redo": "Redo"
+=======
+>>>>>>> origin/dfactories/2.3.1
   }
 }

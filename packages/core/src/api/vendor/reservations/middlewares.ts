@@ -14,7 +14,10 @@ import {
   MedusaError,
 } from "@medusajs/framework/utils"
 
+<<<<<<< HEAD
 import { validateSellerOrder } from "../orders/helpers"
+=======
+>>>>>>> origin/dfactories/2.3.1
 import { validateSellerStockLocations } from "../stock-locations/helpers"
 import { vendorReservationQueryConfig } from "./query-config"
 import {
@@ -168,6 +171,11 @@ type ReservationBody = {
   line_item_id?: string | null
 }
 
+<<<<<<< HEAD
+=======
+// Reports an order line of another store as missing, like an unknown one, so
+// the refusal does not name that store's order.
+>>>>>>> origin/dfactories/2.3.1
 const assertSellerOwnsLineItem = async (
   req: AuthenticatedMedusaRequest,
   lineItemId: string
@@ -181,18 +189,36 @@ const assertSellerOwnsLineItem = async (
     filters: { item_id: lineItemId },
   })
 
+<<<<<<< HEAD
   if (!orderItem?.order_id) {
+=======
+  const { data: sellerOrders } = orderItem?.order_id
+    ? await query.graph({
+        entity: "order_seller",
+        fields: ["order_id"],
+        filters: {
+          seller_id: req.seller_context!.seller_id,
+          order_id: orderItem.order_id,
+        },
+      })
+    : { data: [] }
+
+  if (!sellerOrders.length) {
+>>>>>>> origin/dfactories/2.3.1
     throw new MedusaError(
       MedusaError.Types.NOT_FOUND,
       `Line item with id: ${lineItemId} was not found`
     )
   }
+<<<<<<< HEAD
 
   await validateSellerOrder(
     req.scope,
     req.seller_context!.seller_id,
     orderItem.order_id
   )
+=======
+>>>>>>> origin/dfactories/2.3.1
 }
 
 const assertReservationBodyOwnership = async (

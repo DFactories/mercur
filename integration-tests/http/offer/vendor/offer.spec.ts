@@ -1,6 +1,6 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createSellerUser } from "../../../helpers/create-seller-user"
 import { createShippingProfile } from "../../../helpers/create-shipping-profile"
 import {
@@ -1303,7 +1303,7 @@ medusaIntegrationTestRunner({
                     expect(priceSetIds[0]).toEqual(priceSetIds[1])
                 })
 
-                it("keeps offer.prices resolvable via Query after soft-delete", async () => {
+                it("soft-deletes offer.prices with the offer and keeps the rows", async () => {
                     const deps = await seedSellerOfferDeps(seller1Headers)
 
                     const created = await api.post(
@@ -1327,32 +1327,27 @@ medusaIntegrationTestRunner({
                         seller1Headers
                     )
 
-                    const query = appContainer.resolve(
-                        ContainerRegistrationKeys.QUERY
+                    // The variant's shared price set outlives the offer: a live
+                    // row left there still showed in every raw variant price
+                    // read. It is soft-deleted, so it can be restored.
+                    const priceIds = created.data.offer.prices.map(
+                        (p: { id: string }) => p.id
                     )
-                    const { data: rows } = await query.graph({
-                        entity: "offer",
-                        fields: [
-                            "id",
-                            "deleted_at",
-                            "prices.amount",
-                            "prices.currency_code",
-                        ],
-                        filters: { id: offerId },
-                        withDeleted: true,
-                    })
+                    const pricing = appContainer.resolve(Modules.PRICING)
 
-                    expect(rows).toHaveLength(1)
-                    const row = rows[0] as any
-                    expect(row.deleted_at).not.toBeNull()
-                    expect(row.prices).toEqual(
-                        expect.arrayContaining([
-                            expect.objectContaining({
-                                amount: 4321,
-                                currency_code: "usd",
-                            }),
-                        ])
-                    )
+                    expect(await pricing.listPrices({ id: priceIds })).toEqual([])
+                    expect(
+                        await pricing.listPrices(
+                            { id: priceIds },
+                            { withDeleted: true }
+                        )
+                    ).toEqual([
+                        expect.objectContaining({
+                            amount: 4321,
+                            currency_code: "usd",
+                            deleted_at: expect.any(Date),
+                        }),
+                    ])
                 })
             })
         })

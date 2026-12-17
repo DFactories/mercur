@@ -22,11 +22,12 @@ import {
 } from "@mercurjs/dashboard-shared"
 
 import { ActionMenu } from "@components/common/action-menu"
-import { useUpdateProduct } from "@hooks/api/products"
+import { useProductChange, useUpdateProduct } from "@hooks/api/products"
+import { canChangeProduct, imagesAfterDelete } from "@lib/product-change"
 
 export const ProductMediaSection = ({
   product,
-  readOnly = false,
+  readOnly: displayOnly = false,
 }: {
   product: Record<string, any>;
   /** Display media only — no edit kebab, selection, or delete (SPEC-009 offer detail). */
@@ -34,7 +35,11 @@ export const ProductMediaSection = ({
 }) => {
   const { t } = useTranslation();
   const prompt = usePrompt();
+<<<<<<< HEAD
   const editGate = usePermissionGate("products:edit");
+=======
+  const readOnly = displayOnly || !canChangeProduct(product);
+>>>>>>> origin/dfactories/2.3.1
   const [selection, setSelection] = useState<Record<string, boolean>>({});
 
   const media = getMedia(product);
@@ -51,6 +56,9 @@ export const ProductMediaSection = ({
   };
 
   const { mutateAsync } = useUpdateProduct(product.id);
+  const { product_change } = useProductChange(product.id, {
+    enabled: !readOnly,
+  });
 
   const handleDelete = async () => {
     const ids = Object.keys(selection);
@@ -73,7 +81,11 @@ export const ProductMediaSection = ({
       return;
     }
 
-    const mediaToKeep = product.images?.filter(i => !ids.includes(i.id)).map(i => ({ url: i.url }));
+    const mediaToKeep = imagesAfterDelete(
+      product,
+      product_change,
+      media.filter(m => ids.includes(m.id)).map(m => m.url)
+    );
 
     await mutateAsync(
       {
@@ -111,7 +123,7 @@ export const ProductMediaSection = ({
       </div>
       {media.length > 0 ? (
         <div className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-4 px-6 py-4">
-          {media.map((i, index) => {
+          {media.map((i) => {
             const isSelected = selection[i.id];
 
             return (
@@ -151,7 +163,7 @@ export const ProductMediaSection = ({
                     className="size-full object-cover"
                   />
                 ) : (
-                  <Link to={`media`} state={{ curr: index }}>
+                  <Link to={`media`} state={{ url: i.url }}>
                     <img
                       src={i.url}
                       alt={product.title}

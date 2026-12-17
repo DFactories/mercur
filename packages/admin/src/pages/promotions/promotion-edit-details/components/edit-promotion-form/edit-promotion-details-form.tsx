@@ -34,6 +34,7 @@ import {
   currencies,
   getCurrencySymbol,
 } from "../../../../../lib/data/currencies"
+import { latinDigitInput } from "../../../../../lib/number-helper"
 import { SwitchBox } from "../../../../../components/common/switch-box"
 import { useDocumentDirection } from "../../../../../hooks/use-document-direction"
 
@@ -524,6 +525,7 @@ return (
                         <Form.Control data-testid="promotion-edit-details-form-value-control">
                           {isFixedValueType ? (
                             <CurrencyInput
+                              {...latinDigitInput}
                               min={0}
                               onValueChange={(val) => onChange(val)}
                               decimalSeparator="."

@@ -14353,6 +14353,15 @@
             "requestJustReviewed": {
               "type": "string"
             },
+            "requestChangedSinceReview": {
+              "type": "string"
+            },
+            "requestLinksMissingImage": {
+              "type": "string"
+            },
+            "requestEditsMissingVariant": {
+              "type": "string"
+            },
             "variantOnSale": {
               "type": "string"
             },
@@ -14368,6 +14377,12 @@
         "shippingProviderNotEnabled": {
           "type": "string"
         },
+<<<<<<< HEAD
+=======
+        "amountPositive": {
+          "type": "string"
+        },
+>>>>>>> origin/dfactories/2.3.1
         "refund": {
           "type": "object",
           "properties": {
@@ -14382,6 +14397,7 @@
             }
           },
           "additionalProperties": false
+<<<<<<< HEAD
         }
       },
       "additionalProperties": false
@@ -14598,6 +14614,8 @@
         },
         "redo": {
           "type": "string"
+=======
+>>>>>>> origin/dfactories/2.3.1
         }
       },
       "additionalProperties": false

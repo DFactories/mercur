@@ -1,6 +1,10 @@
 {
   "name": "@mercurjs/dashboard-shared",
+<<<<<<< HEAD
   "version": "2.4.1-dfactories.0",
+=======
+  "version": "2.3.1-dfactories.4",
+>>>>>>> origin/dfactories/2.3.1
   "repository": {
     "type": "git",
     "url": "https://github.com/mercurjs/mercur",
@@ -70,6 +74,7 @@
     "zod": "4.6.6"
   },
   "devDependencies": {
+<<<<<<< HEAD
     "@medusajs/types": "2.22.3",
     "@mercurjs/core": "2.4.1-dfactories.0",
     "@mercurjs/dashboard-sdk": "2.4.1-dfactories.0",
@@ -80,6 +85,19 @@
     "tsup": "^8.0.2",
     "typescript": "5.9.3",
     "react-router-dom": "7.18.1",
+=======
+    "@mercurjs/types": "2.3.1-dfactories.3",
+    "@mercurjs/core": "2.3.1-dfactories.46",
+    "@mercurjs/dashboard-sdk": "2.3.1-dfactories.2",
+    "tsup": "^8.0.2",
+    "typescript": "5.9.3",
+    "@types/lodash.debounce": "^4.0.8",
+    "@types/react": "^18.3.2",
+    "@types/react-dom": "^18.2.22",
+    "jsdom": "25.0.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+>>>>>>> origin/dfactories/2.3.1
     "vitest": "4.1.10"
   },
   "peerDependencies": {

@@ -1,7 +1,11 @@
 import {
+    MedusaNextFunction,
+    MedusaRequest,
+    MedusaResponse,
     validateAndTransformBody,
     validateAndTransformQuery,
 } from "@medusajs/framework/http"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { MiddlewareRoute } from "@medusajs/medusa"
 import { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
@@ -35,6 +39,7 @@ const baseCartsMiddlewares = capturedBase.filter((route) => {
     )
 })
 
+<<<<<<< HEAD
 // An empty currency_code passes Medusa's validator and is stored as is, which
 // later fails every price calculation; the region's currency has to win.
 const dropEmptyCurrencyCode = (
@@ -59,6 +64,8 @@ const allowLineItemOffers = (
     next()
 }
 
+=======
+>>>>>>> origin/dfactories/2.3.1
 // A refresh prices a line by its metadata.offer_id (the line-offer-price
 // patch), and Medusa's line update replaces the metadata with the client's: a
 // buyer could name a cheaper offer of the same variant. The line's own offer

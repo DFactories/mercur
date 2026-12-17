@@ -24,6 +24,7 @@ import { useProductTableColumns } from "@hooks/table/columns/use-product-table-c
 import { useProductTableFilters } from "@hooks/table/filters/use-product-table-filters.tsx"
 import { useProductTableQuery } from "@hooks/table/query/use-product-table-query.tsx"
 import { useDataTable } from "@hooks/use-data-table.tsx"
+import { canLinkProduct, isQueuedForReview } from "@lib/product-change"
 import { ExtendedAdminProduct } from "@custom-types/products.ts"
 
 type AddProductsToCollectionFormProps = {
@@ -111,8 +112,14 @@ export const AddProductsToCollectionForm = ({
     pageSize: PAGE_SIZE,
     prefix: PREFIX,
     getRowId: (row) => row.id,
+<<<<<<< HEAD
     // Only a product this store may change joins a collection.
     enableRowSelection: (row) => row.original.is_editable !== false,
+=======
+    enableRowSelection: (row) =>
+      row.original.collection_id !== collection.id &&
+      canLinkProduct(row.original),
+>>>>>>> origin/dfactories/2.3.1
     rowSelection: {
       state: rowSelection,
       updater,
@@ -129,11 +136,13 @@ export const AddProductsToCollectionForm = ({
         add: values.add,
       },
       {
-        onSuccess: () => {
+        onSuccess: (response) => {
           toast.success(
-            t("collections.products.add.successToast", {
-              count: values.add.length,
-            })
+            isQueuedForReview(response)
+              ? t("products.edit.requestSuccessToast")
+              : t("collections.products.add.successToast", {
+                  count: values.add.length,
+                })
           )
           handleSuccess()
         },
@@ -234,13 +243,18 @@ const useColumns = () => {
           }
 
           const isAdded = row.original.collection_id === collectionId
+          const isLocked = !isAdded && !row.getCanSelect()
 
           const isSelected = row.getIsSelected() || isAdded
 
           const Component = (
             <Checkbox
               checked={isSelected}
+<<<<<<< HEAD
               disabled={isAdded || !row.getCanSelect()}
+=======
+              disabled={isAdded || isLocked}
+>>>>>>> origin/dfactories/2.3.1
               onCheckedChange={(value) => row.toggleSelected(!!value)}
               onClick={(e) => {
                 e.stopPropagation()
@@ -248,10 +262,14 @@ const useColumns = () => {
             />
           )
 
-          if (isAdded) {
+          if (isAdded || isLocked) {
             return (
               <Tooltip
-                content={t("salesChannels.productAlreadyAdded")}
+                content={t(
+                  isAdded
+                    ? "salesChannels.productAlreadyAdded"
+                    : "products.linkLocked"
+                )}
                 side="right"
               >
                 {Component}

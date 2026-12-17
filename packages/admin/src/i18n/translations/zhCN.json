@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "视图已创建",
-      "createFailed": "创建视图失败",
-      "updateActiveFailed": "更新当前视图失败",
-      "updated": "视图已更新",
-      "updateFailed": "更新视图失败",
-      "deleted": "视图已成功删除",
-      "deleteFailed": "删除视图失败"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "规则名称",
-      "attribute": "属性",
-      "fee": "费用"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "发生未知错误",
@@ -2833,12 +2815,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "必须填写关闭开始日期",
-        "closedFromInPast": "关闭开始日期不能是过去的日期"
-      }
-    },
     "domain": "商店",
     "manageYourStoresDetails": "管理您的商店详细信息",
     "editStore": "编辑商店",
@@ -2949,6 +2925,10 @@
         "closedFrom": "闭店开始",
         "closedTo": "闭店结束",
         "closedToHint": "如果留空，店铺将无限期保持关闭状态。"
+      },
+      "validation": {
+        "closedFromRequired": "必须填写关闭开始日期",
+        "closedFromInPast": "关闭开始日期不能是过去的日期"
       }
     }
   },
@@ -3817,6 +3797,15 @@
         "confirmText": "更新",
         "cancelText": "取消"
       }
+    },
+    "toasts": {
+      "created": "视图已创建",
+      "createFailed": "创建视图失败",
+      "updateActiveFailed": "更新当前视图失败",
+      "updated": "视图已更新",
+      "updateFailed": "更新视图失败",
+      "deleted": "视图已成功删除",
+      "deleteFailed": "删除视图失败"
     }
   },
   "requests": {
@@ -4087,6 +4076,11 @@
       "storesRequired": "请至少选择一个店铺",
       "productTypesRequired": "请至少选择一个商品类型",
       "categoriesRequired": "请至少选择一个分类"
+    },
+    "rulesTable": {
+      "name": "规则名称",
+      "attribute": "属性",
+      "fee": "费用"
     }
   },
   "commissionRates": {

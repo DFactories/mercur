@@ -49,6 +49,7 @@ describe("jest transformer", () => {
         expect(code).toContain("const shouldCleanupOrphanProfiles = false")
     })
 
+<<<<<<< HEAD
     it.each([
         ["dist/payment/workflows/capture-payment.js", "paymentCaptured"],
         ["dist/payment/workflows/refund-payment.js", "paymentRefunded"],
@@ -65,6 +66,9 @@ describe("jest transformer", () => {
     })
 
     it("scopes promotion adjustments to the seller in prepare-adjustments-from-promotion-actions", () => {
+=======
+    it("scopes promotion adjustments to the promotion's seller in prepare-adjustments-from-promotion-actions", () => {
+>>>>>>> origin/dfactories/2.3.1
         const sourcePath = join(
             copy().dir,
             "dist/cart/steps/prepare-adjustments-from-promotion-actions.js"
@@ -72,7 +76,11 @@ describe("jest transformer", () => {
         const { code } = transform(readFileSync(sourcePath, "utf8"), sourcePath)
 
         expect(code).toContain('fields: ["id", "code", "seller.id"]')
+<<<<<<< HEAD
         expect(code).toContain('fields: ["id", "offer.seller_id"]')
+=======
+        expect(code).toContain("inSellerScope(adjustment.promotion_id")
+>>>>>>> origin/dfactories/2.3.1
     })
 
     it("leaves files it does not target untouched", () => {

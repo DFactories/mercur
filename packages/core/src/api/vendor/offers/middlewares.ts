@@ -11,6 +11,7 @@ import {
 } from "@medusajs/framework"
 
 import { ensureSellerCanOfferOnVariants } from "../products/helpers"
+import { validateSellerOrGlobalShippingProfile } from "../shipping-profiles/helpers"
 import { vendorOfferQueryConfig } from "./query-config"
 import {
   VendorBatchOfferInventoryItems,
@@ -26,8 +27,9 @@ import { applySpellingInsensitiveSearch } from "../../utils/digit-insensitive-se
 const VENDOR_OFFERS_BATCH_BODY_LIMIT = "2mb"
 
 /**
- * An offer may only be opened on a product the seller can reach — the same
- * rule `GET /vendor/products` lists by. See {@link ensureSellerCanOfferOnVariants}.
+ * An offer may only be opened on a product the seller can reach — any
+ * published product, or an unpublished one of its own; the same rule
+ * `GET /vendor/products` lists by. See {@link ensureSellerCanOfferOnVariants}.
  * Runs after body validation, so the variant ids it reads are well-formed.
  */
 const ensureSellerCanOffer = async (
@@ -47,6 +49,39 @@ const ensureSellerCanOffer = async (
     req.seller_context!.seller_id,
     variantIds
   )
+
+  return next()
+}
+
+/**
+ * An offer ships under the seller's own shipping profile or a global one, the
+ * rule the shipping-option routes apply. Kept out of the route handlers so a
+ * project that overrides a handler still runs it.
+ */
+const ensureSellerShippingProfiles = async (
+  req: AuthenticatedMedusaRequest<
+    { shipping_profile_id?: string; offers?: { shipping_profile_id: string }[] }
+  >,
+  _res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  const body = req.validatedBody
+  const ids = new Set(
+    body.offers
+      ? body.offers.map((offer) => offer.shipping_profile_id)
+      : [body.shipping_profile_id]
+  )
+
+  // One at a time, so a batch of made-up ids stops at the first.
+  for (const id of ids) {
+    if (id) {
+      await validateSellerOrGlobalShippingProfile(
+        req.scope,
+        req.seller_context!.seller_id,
+        id
+      )
+    }
+  }
 
   return next()
 }
@@ -81,6 +116,7 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
       requirePermission("offers", "edit"),
       validateAndTransformBody(VendorCreateOffer),
       ensureSellerCanOffer,
+      ensureSellerShippingProfiles,
       validateAndTransformQuery(
         VendorGetOfferParams,
         vendorOfferQueryConfig.retrieve
@@ -96,6 +132,7 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
       requirePermission("offers", "edit"),
       validateAndTransformBody(VendorCreateOffersBatch),
       ensureSellerCanOffer,
+      ensureSellerShippingProfiles,
       validateAndTransformQuery(
         VendorGetOfferParams,
         vendorOfferQueryConfig.list
@@ -119,6 +156,7 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("offers", "edit"),
       validateAndTransformBody(VendorUpdateOffer),
+      ensureSellerShippingProfiles,
       validateAndTransformQuery(
         VendorGetOfferParams,
         vendorOfferQueryConfig.retrieve

@@ -16,7 +16,7 @@ import {
 import { sdk } from "../../lib/client";
 import { queryClient } from "../../lib/query-client";
 import { queryKeysFactory } from "../../lib/query-key-factory";
-import { productsQueryKeys } from "./products";
+import { productChangeQueryKeys, productsQueryKeys } from "./products";
 import { useInfiniteList } from "../use-infinite-list";
 import { AdminProductCategoryResponse } from "@mercurjs/types";
 
@@ -207,6 +207,9 @@ export const useUpdateProductCategoryProducts: UseUpdateProductCategoryProducts 
 
         queryClient.invalidateQueries({
           queryKey: productsQueryKeys.details(),
+        });
+        queryClient.invalidateQueries({
+          queryKey: productChangeQueryKeys.details(),
         });
 
         options?.onSuccess?.(data, variables, context);

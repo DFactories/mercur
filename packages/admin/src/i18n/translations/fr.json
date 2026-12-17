@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "Vue créée",
-      "createFailed": "Échec de la création de la vue",
-      "updateActiveFailed": "Échec de la mise à jour de la vue active",
-      "updated": "Vue mise à jour",
-      "updateFailed": "Échec de la mise à jour de la vue",
-      "deleted": "Vue supprimée avec succès",
-      "deleteFailed": "Échec de la suppression de la vue"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "Nom de la règle",
-      "attribute": "Attribut",
-      "fee": "Frais"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "Une erreur inconnue s'est produite",
@@ -2837,12 +2819,6 @@
     "deleteUserSuccess": "L'utilisateur {{name}} a été supprimé avec succès."
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "La date de début de fermeture est obligatoire",
-        "closedFromInPast": "La date de début de fermeture ne peut pas être dans le passé"
-      }
-    },
     "domain": "Boutique",
     "manageYourStoresDetails": "Gérer les détails de votre boutique.",
     "editStore": "Modifier la boutique",
@@ -2953,6 +2929,10 @@
         "closedFrom": "Fermer à partir du",
         "closedTo": "Fermer jusqu'au",
         "closedToHint": "Si vide, la boutique restera fermée indéfiniment."
+      },
+      "validation": {
+        "closedFromRequired": "La date de début de fermeture est obligatoire",
+        "closedFromInPast": "La date de début de fermeture ne peut pas être dans le passé"
       }
     }
   },
@@ -3822,6 +3802,15 @@
         "confirmText": "Mettre à jour",
         "cancelText": "Annuler"
       }
+    },
+    "toasts": {
+      "created": "Vue créée",
+      "createFailed": "Échec de la création de la vue",
+      "updateActiveFailed": "Échec de la mise à jour de la vue active",
+      "updated": "Vue mise à jour",
+      "updateFailed": "Échec de la mise à jour de la vue",
+      "deleted": "Vue supprimée avec succès",
+      "deleteFailed": "Échec de la suppression de la vue"
     }
   },
   "requests": {
@@ -4092,6 +4081,11 @@
       "storesRequired": "Veuillez sélectionner au moins une boutique",
       "productTypesRequired": "Veuillez sélectionner au moins un type de produit",
       "categoriesRequired": "Veuillez sélectionner au moins une catégorie"
+    },
+    "rulesTable": {
+      "name": "Nom de la règle",
+      "attribute": "Attribut",
+      "fee": "Frais"
     }
   },
   "commissionRates": {

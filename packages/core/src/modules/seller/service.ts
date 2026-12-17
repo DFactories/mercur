@@ -38,6 +38,7 @@ import {
   type MemberIdentity,
 } from "./utils/member-identity"
 import { withoutImplicitHandleChange } from "./utils/seller-handle"
+<<<<<<< HEAD
 import {
   ISellerModuleService,
   MemberDTO,
@@ -54,6 +55,10 @@ type SellerInput = Record<string, unknown> & {
   name?: string
   handle?: string | null
 }
+=======
+import { assertSellerRoleIds } from "./utils/ensure-seller-default-roles"
+import { MemberDTO, MemberInviteDTO, OrderGroupDTO, SellerDTO, SellerModuleOptions } from "@mercurjs/types"
+>>>>>>> origin/dfactories/2.3.1
 
 const DEFAULT_INVITE_VALID_DURATION_SECONDS = 60 * 60 * 24 * 7 // 7 days
 
@@ -355,6 +360,7 @@ class SellerModuleService extends MedusaService({
         "An invite requires an email or a phone number."
       )
     }
+    assertSellerRoleIds(inviteList.map((i) => i.role_id))
 
     const index = indexMembersByIdentity(
       await this.listMembersByIdentity_(
@@ -482,6 +488,10 @@ class SellerModuleService extends MedusaService({
         "Invite token has expired"
       )
     }
+
+    // An invite written before roles were checked; refused here, before
+    // accepting it creates a member.
+    assertSellerRoleIds([invite.role_id])
 
     return invite
   }

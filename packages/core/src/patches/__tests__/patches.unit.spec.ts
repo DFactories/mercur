@@ -66,7 +66,11 @@ describe("patches", () => {
 
             for (const file of files) {
                 const source = readFileSync(join(copy.dir, file.path), "utf8")
+<<<<<<< HEAD
                 // Doc-comment lines like " */" repeat throughout a .d.ts, so drift a
+=======
+                // A context line like "    }" repeats throughout a file, so drift a
+>>>>>>> origin/dfactories/2.3.1
                 // line that only occurs once or the replace lands outside the hunk.
                 const contextLine = file.hunks[0].before.find(
                     (line) => line.trim() && source.split(line).length === 2

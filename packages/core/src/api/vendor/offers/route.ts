@@ -9,7 +9,10 @@ import {
 import { createOffersWorkflow } from "../../../workflows/offer"
 import { refetchOffer } from "./helpers"
 import { validateSellerStockLocations } from "../stock-locations/helpers"
+<<<<<<< HEAD
 import { validateSellerRegionPrices } from "../regions/helpers"
+=======
+>>>>>>> origin/dfactories/2.3.1
 import { VendorCreateOfferType, VendorGetOffersParamsType } from "./validators"
 
 export const GET = async (
@@ -50,8 +53,11 @@ export const POST = async (
     )
   )
 
+<<<<<<< HEAD
   await validateSellerRegionPrices(req.scope, sellerId, offerData.prices)
 
+=======
+>>>>>>> origin/dfactories/2.3.1
   const { result } = await createOffersWorkflow(req.scope).run({
     input: {
       offers: [

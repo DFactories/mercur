@@ -9,6 +9,7 @@ import { RouteDrawer, useRouteModal } from "@components/modals"
 import { KeyboundForm } from "@components/utilities/keybound-form"
 import { useUpdateCampaign } from "@hooks/api/campaigns"
 import { getCurrencySymbol } from "@lib/data/currencies"
+import { latinDigitInput } from "@lib/number-helper"
 
 type EditCampaignBudgetFormProps = {
   campaign: AdminCampaign
@@ -75,6 +76,7 @@ export const EditCampaignBudgetForm = ({
                     <Form.Control>
                       {campaign.budget?.type === "spend" ? (
                         <CurrencyInput
+                          {...latinDigitInput}
                           min={0}
                           onValueChange={(value) =>
                             onChange(value ? parseInt(value) : null)

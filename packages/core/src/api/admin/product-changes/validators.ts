@@ -9,6 +9,7 @@ import { AdditionalData } from "@medusajs/framework/types"
 const ConfirmProductChange = z
   .object({
     internal_note: z.string().optional(),
+    revision: z.number().int().min(0).optional(),
   })
   .strict()
 export type AdminConfirmProductChangeType = z.infer<
@@ -31,6 +32,7 @@ export const AdminCancelProductChange = WithAdditionalData(CancelProductChange)
 const RejectProductChange = z
   .object({
     reason: z.string().optional(),
+    revision: z.number().int().min(0).optional(),
   })
   .strict()
 export type AdminRejectProductChangeType = z.infer<

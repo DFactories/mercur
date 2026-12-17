@@ -50,7 +50,11 @@ export const validateSellerInventoryItems = async (
   )
   const missing = ids.find((id) => !owned.has(id))
 
+<<<<<<< HEAD
   if (missing) {
+=======
+  if (missing !== undefined) {
+>>>>>>> origin/dfactories/2.3.1
     throw new MedusaError(
       MedusaError.Types.NOT_FOUND,
       `Inventory item with id: ${missing} was not found`
@@ -85,7 +89,11 @@ export const validateSellerInventoryLevels = async (
   const found = new Set(levels.map((level) => level.id))
   const missing = ids.find((id) => !found.has(id))
 
+<<<<<<< HEAD
   if (missing) {
+=======
+  if (missing !== undefined) {
+>>>>>>> origin/dfactories/2.3.1
     throw new MedusaError(
       MedusaError.Types.NOT_FOUND,
       `Inventory level with id: ${missing} was not found`

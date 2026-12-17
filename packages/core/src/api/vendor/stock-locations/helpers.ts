@@ -32,7 +32,11 @@ export const validateSellerStockLocations = async (
   )
   const missing = ids.find((id) => !owned.has(id))
 
+<<<<<<< HEAD
   if (missing) {
+=======
+  if (missing !== undefined) {
+>>>>>>> origin/dfactories/2.3.1
     throw new MedusaError(
       MedusaError.Types.NOT_FOUND,
       `Stock location with id: ${missing} was not found`

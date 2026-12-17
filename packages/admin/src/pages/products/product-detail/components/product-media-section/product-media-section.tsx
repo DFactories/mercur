@@ -70,7 +70,7 @@ export const ProductMediaSection = ({
 
     const mediaToKeep = product.images
       ?.filter((i) => !ids.includes(i.id))
-      .map((i) => ({ url: i.url}))
+      .map(({ id, url }) => ({ id, url }))
 
     await mutateAsync(
       {

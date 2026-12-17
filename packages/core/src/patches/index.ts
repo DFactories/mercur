@@ -115,7 +115,11 @@ function applyToCopy(
 
 export function applyMercurPatches(options: ApplyPatchesOptions = {}): void {
   const disabled = new Set(options.disabled ?? [])
+<<<<<<< HEAD
   const logger = options.logger ?? medusaLogger
+=======
+  const logger = options.logger ?? console
+>>>>>>> origin/dfactories/2.3.1
   const patchedPackages = new Set<string>()
 
   for (const entry of PATCHES) {
@@ -162,6 +166,7 @@ export function applyMercurPatches(options: ApplyPatchesOptions = {}): void {
 
   // Load the patched packages now rather than leaving it to Medusa: the
   // override only bites on first require, so failing here keeps the failure
+<<<<<<< HEAD
   // next to the patches that caused it. Deferred until every patch is
   // registered, because requiring a package after its first patch loads the
   // files a later patch targets unpatched, and the package index keeps
@@ -175,6 +180,13 @@ export function applyMercurPatches(options: ApplyPatchesOptions = {}): void {
     } catch {
       continue
     }
+=======
+  // next to the patches that caused it. Only once every patch is registered:
+  // requiring the package after its first patch compiled the files a later
+  // patch targets unpatched, and a step compiled unpatched stays in every
+  // workflow composed around it, whatever the reload does afterwards.
+  for (const packageName of patchedPackages) {
+>>>>>>> origin/dfactories/2.3.1
     require(packageName)
   }
 }

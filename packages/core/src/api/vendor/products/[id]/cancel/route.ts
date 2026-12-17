@@ -27,6 +27,7 @@ export const POST = async (
       created_by: sellerId,
       status: ProductChangeStatus.PENDING,
     },
+    pagination: { order: { created_at: "ASC" } },
   })
 
   if (!changes.length) {
@@ -36,13 +37,17 @@ export const POST = async (
     )
   }
 
-  await cancelProductChangeWorkflow(req.scope).run({
-    input: {
-      id: changes[0].id,
-      canceled_by: sellerId,
-      additional_data: req.validatedBody.additional_data,
-    },
-  })
+  // Two first saves at the same moment can each open a request; withdrawing
+  // leaves none of them pending.
+  for (const change of changes) {
+    await cancelProductChangeWorkflow(req.scope).run({
+      input: {
+        id: change.id,
+        canceled_by: sellerId,
+        additional_data: req.validatedBody.additional_data,
+      },
+    })
+  }
 
   const {
     data: [product_change],

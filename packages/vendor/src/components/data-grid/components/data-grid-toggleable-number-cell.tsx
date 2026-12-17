@@ -4,6 +4,7 @@ import CurrencyInput, { CurrencyInputProps } from "react-currency-input-field"
 import { Controller, ControllerRenderProps } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { useCombinedRefs } from "../../../hooks/use-combined-refs"
+import { latinDigitInput } from "../../../lib/number-helper"
 import { ConditionalTooltip } from "../../common/conditional-tooltip"
 import { useDataGridCell, useDataGridCellError } from "../hooks"
 import { DataGridCellProps, InputProps } from "../types"
@@ -208,6 +209,7 @@ const Inner = ({
   return (
     <div className="flex size-full items-center gap-x-2">
       <CurrencyInput
+        {...latinDigitInput}
         {...fieldProps}
         {...attributes}
         {...props}

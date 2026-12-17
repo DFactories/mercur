@@ -14,9 +14,10 @@ jest.setTimeout(60000)
 
 /**
  * SPEC-015 — admin product↔seller eligibility batch endpoint
- * `POST /admin/products/:id/sellers`. Manages the `product_seller` restriction
- * allowlist from the product side via `linkSellersToProductWorkflow`, mirroring
- * the canonical `{ add, remove }` batch-link pattern.
+ * `POST /admin/products/:id/sellers`. Manages the `product_seller` rows (the
+ * stores an operator made a product for) from the product side via
+ * `linkSellersToProductWorkflow`, mirroring the canonical `{ add, remove }`
+ * batch-link pattern.
  */
 medusaIntegrationTestRunner({
   testSuite: ({ getContainer, api, dbConnection }) => {

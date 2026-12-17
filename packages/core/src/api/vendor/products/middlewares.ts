@@ -23,8 +23,11 @@ import {
 import {
   CREATOR_VISIBLE_STATUSES,
   ensureSellerCanAccessProduct,
+<<<<<<< HEAD
   ensureSellerCanChangeProducts,
   getProductIdsRestrictedFromSeller,
+=======
+>>>>>>> origin/dfactories/2.3.1
   getSellerUnpublishedProductIds,
 } from "./helpers"
 import {
@@ -54,12 +57,10 @@ const applySellerProductLinkFilter = async (
   _res: MedusaResponse,
   next: MedusaNextFunction
 ) => {
-  const sellerId = req.seller_context!.seller_id
-
-  const [ownProductIds, restrictedFromSellerIds] = await promiseAll([
-    getSellerUnpublishedProductIds(req.scope, sellerId),
-    getProductIdsRestrictedFromSeller(req.scope, sellerId),
-  ])
+  const ownProductIds = await getSellerUnpublishedProductIds(
+    req.scope,
+    req.seller_context!.seller_id
+  )
 
   req.filterableFields ??= {}
   const existingAnd = (req.filterableFields.$and as object[] | undefined) ?? []
@@ -68,16 +69,13 @@ const applySellerProductLinkFilter = async (
     {
       $or: [
         // Attribution (or an operator's assignment) only covers unpublished
-        // products; a published product is shared and the allowlist alone
-        // decides (upstream #1552).
+        // products; a published product is shared with every store
+        // (upstream #1552).
         {
           id: ownProductIds,
           status: { $in: CREATOR_VISIBLE_STATUSES },
         },
-        {
-          status: ProductStatus.PUBLISHED,
-          id: { $nin: restrictedFromSellerIds },
-        },
+        { status: ProductStatus.PUBLISHED },
       ],
     },
   ]
@@ -164,21 +162,34 @@ const ensureSellerCanAccess = async (
   return next()
 }
 
+<<<<<<< HEAD
 /** Every write to the product itself. See {@link ensureSellerCanChangeProducts}. */
+=======
+/** See {@link ensureSellerCanAccessProduct}. */
+>>>>>>> origin/dfactories/2.3.1
 const ensureSellerCanChange = async (
   req: AuthenticatedMedusaRequest,
   _res: MedusaResponse,
   next: MedusaNextFunction
 ) => {
+<<<<<<< HEAD
   await ensureSellerCanChangeProducts(
     req.scope,
     req.seller_context!.seller_id,
     [req.params.id]
+=======
+  await ensureSellerCanAccessProduct(
+    req.scope,
+    req.seller_context!.seller_id,
+    req.params.id,
+    { toChange: true }
+>>>>>>> origin/dfactories/2.3.1
   )
 
   return next()
 }
 
+<<<<<<< HEAD
 const ensureVariantBelongsToProduct = async (
   req: AuthenticatedMedusaRequest,
   _res: MedusaResponse,
@@ -204,6 +215,8 @@ const ensureVariantBelongsToProduct = async (
   return next()
 }
 
+=======
+>>>>>>> origin/dfactories/2.3.1
 export const vendorProductsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["GET"],
@@ -260,8 +273,11 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/vendor/products/:id",
     middlewares: [
+<<<<<<< HEAD
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
+=======
+>>>>>>> origin/dfactories/2.3.1
       ensureSellerCanChange,
       validateAndTransformBody(VendorUpdateProduct),
       validateAndTransformQuery(
@@ -273,28 +289,41 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["DELETE"],
     matcher: "/vendor/products/:id",
+<<<<<<< HEAD
     middlewares: [
       requirePermission("products", "manage"),
       ensureSellerCanAccess,
       ensureSellerCanChange,
     ],
+=======
+    middlewares: [ensureSellerCanChange],
+>>>>>>> origin/dfactories/2.3.1
   },
 
   {
     method: ["POST"],
     matcher: "/vendor/products/:id/cancel",
+<<<<<<< HEAD
     middlewares: [
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
       validateAndTransformBody(VendorCancelProductChange),
     ],
+=======
+    // The route cancels only the store's own request, which the store may
+    // withdraw even after the operator assigns the product to another store.
+    middlewares: [validateAndTransformBody(VendorCancelProductChange)],
+>>>>>>> origin/dfactories/2.3.1
   },
   {
     method: ["POST"],
     matcher: "/vendor/products/:id/submit",
     middlewares: [
+<<<<<<< HEAD
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
+=======
+>>>>>>> origin/dfactories/2.3.1
       ensureSellerCanChange,
       validateAndTransformQuery(
         VendorGetProductParams,
@@ -320,8 +349,11 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/vendor/products/:id/variants",
     middlewares: [
+<<<<<<< HEAD
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
+=======
+>>>>>>> origin/dfactories/2.3.1
       ensureSellerCanChange,
       validateAndTransformBody(VendorAddProductVariant),
       validateAndTransformQuery(
@@ -348,10 +380,14 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/vendor/products/:id/variants/:variant_id",
     middlewares: [
+<<<<<<< HEAD
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
       ensureSellerCanChange,
       ensureVariantBelongsToProduct,
+=======
+      ensureSellerCanChange,
+>>>>>>> origin/dfactories/2.3.1
       validateAndTransformBody(VendorUpdateProductVariant),
       validateAndTransformQuery(
         VendorGetProductParams,
@@ -362,20 +398,27 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["DELETE"],
     matcher: "/vendor/products/:id/variants/:variant_id",
+<<<<<<< HEAD
     middlewares: [
       requirePermission("products", "manage"),
       ensureSellerCanAccess,
       ensureSellerCanChange,
       ensureVariantBelongsToProduct,
     ],
+=======
+    middlewares: [ensureSellerCanChange],
+>>>>>>> origin/dfactories/2.3.1
   },
 
   {
     method: ["POST"],
     matcher: "/vendor/products/:id/attributes/batch",
     middlewares: [
+<<<<<<< HEAD
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
+=======
+>>>>>>> origin/dfactories/2.3.1
       ensureSellerCanChange,
       validateAndTransformBody(VendorBatchProductAttributes),
       validateAndTransformQuery(

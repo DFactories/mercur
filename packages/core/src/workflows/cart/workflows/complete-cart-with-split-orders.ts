@@ -257,10 +257,24 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                 }
             )
 
+<<<<<<< HEAD
             const orderStatusResult = setOrderStatus.getResult()
 
             const { ordersToCreate, sellerOrdersMap, offerIdsByOrderId } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, orderStatusResult, promotionSellerIds }, ({ cart, shippingOptionsData, orderStatusResult, promotionSellerIds }) => {
                 const statusResult = orderStatusResult as SetOrderStatusHookResult
+=======
+            const cartPromotionIds = transform({ cart: cartData.data }, ({ cart }) => {
+                const adjustments = [
+                    ...(cart.items ?? []).flatMap((item) => item.adjustments ?? []),
+                    ...(cart.shipping_methods ?? []).flatMap((sm) => sm.adjustments ?? []),
+                ]
+                return { promotion_ids: adjustments.map((adjustment) => adjustment.promotion_id) }
+            })
+
+            const promotionSellerIds = getPromotionSellerIdsStep(cartPromotionIds)
+
+            const { ordersToCreate, sellerOrdersMap, orderLineOfferPairs } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, promotionSellerIds }, ({ cart, shippingOptionsData, promotionSellerIds }) => {
+>>>>>>> origin/dfactories/2.3.1
                 const sellerIdOfPromotion = (promotionId?: string | null) =>
                     promotionId ? ((promotionSellerIds as PromotionSellerIds)[promotionId] ?? null) : null
                 const sellerAdjustments = <T extends { promotion_id?: string | null }>(
@@ -284,7 +298,10 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
 
                 const sellerOrdersMap: Record<string, string> = {}
                 const ordersToCreate: (CreateOrderDTO & { id: string })[] = []
-                const offerIdsByOrderId: Record<string, (string | null)[]> = {}
+                const orderLineOfferPairs: Array<{
+                    order_line_item_id: string
+                    offer_id: string
+                }> = []
 
                 const sellerIds = Array.from(cartSellerIds)
                 const itemsOfSeller = (sellerId: string) =>
@@ -341,7 +358,17 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                             taxLines: item.tax_lines ?? [],
                             adjustments: sellerAdjustments(item.adjustments ?? [], sellerId),
                         }
-                        return prepareLineItemData(input)
+                        const lineItem = prepareLineItemData(input)
+                        // createOrders returns order.items in no defined order, so pair by
+                        // the line id generated here, not by position.
+                        const offerId = (item as { offer?: { id: string } | null }).offer?.id
+                        if (offerId) {
+                            orderLineOfferPairs.push({
+                                order_line_item_id: lineItem.id,
+                                offer_id: offerId,
+                            })
+                        }
+                        return lineItem
                     })
 
                     const shippingMethods = sellerCartShippingMethods.map((sm) => {
@@ -415,16 +442,12 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                     })
 
                     sellerOrdersMap[sellerId] = orderId
-                    offerIdsByOrderId[orderId] = sellerCartItems.map(
-                        (item: any) =>
-                            (item.offer?.id as string | undefined) ?? null,
-                    )
                 })
 
                 return {
                     sellerOrdersMap,
                     ordersToCreate,
-                    offerIdsByOrderId,
+                    orderLineOfferPairs,
                 }
             })
 
@@ -446,6 +469,7 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
 
             const createdOrders = createOrdersStep(ordersToCreate)
 
+<<<<<<< HEAD
             const orderLineOfferPairs = transform(
                 { createdOrders, offerIdsByOrderId },
                 ({ createdOrders, offerIdsByOrderId }) => {
@@ -469,6 +493,11 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                     return pairs
                 }
             )
+=======
+            mirrorLineItemOfferLinksToOrderStep({
+                pairs: orderLineOfferPairs,
+            })
+>>>>>>> origin/dfactories/2.3.1
 
             const offerReservationItems = transform(
                 { createdOrders, orderLineOfferPairs },

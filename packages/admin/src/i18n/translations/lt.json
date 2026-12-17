@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "Rodinys sukurtas",
-      "createFailed": "Nepavyko sukurti rodinio",
-      "updateActiveFailed": "Nepavyko atnaujinti aktyvaus rodinio",
-      "updated": "Rodinys atnaujintas",
-      "updateFailed": "Nepavyko atnaujinti rodinio",
-      "deleted": "Rodinys sėkmingai ištrintas",
-      "deleteFailed": "Nepavyko ištrinti rodinio"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "Taisyklės pavadinimas",
-      "attribute": "Atributas",
-      "fee": "Mokestis"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "Įvyko nežinoma klaida",
@@ -2836,12 +2818,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "Uždarymo pradžios data yra privaloma",
-        "closedFromInPast": "Uždarymo pradžios data negali būti praeityje"
-      }
-    },
     "domain": "Parduotuvė",
     "manageYourStoresDetails": "Tvarkykite savo parduotuvės nustatymus",
     "editStore": "Keisti parduotuvę",
@@ -2952,6 +2928,10 @@
         "closedFrom": "Uždaryti nuo",
         "closedTo": "Uždaryti iki",
         "closedToHint": "Jei tuščia, parduotuvė liks uždaryta neribotą laiką."
+      },
+      "validation": {
+        "closedFromRequired": "Uždarymo pradžios data yra privaloma",
+        "closedFromInPast": "Uždarymo pradžios data negali būti praeityje"
       }
     }
   },
@@ -3821,6 +3801,15 @@
         "confirmText": "Atnaujinti",
         "cancelText": "Atšaukti"
       }
+    },
+    "toasts": {
+      "created": "Rodinys sukurtas",
+      "createFailed": "Nepavyko sukurti rodinio",
+      "updateActiveFailed": "Nepavyko atnaujinti aktyvaus rodinio",
+      "updated": "Rodinys atnaujintas",
+      "updateFailed": "Nepavyko atnaujinti rodinio",
+      "deleted": "Rodinys sėkmingai ištrintas",
+      "deleteFailed": "Nepavyko ištrinti rodinio"
     }
   },
   "requests": {
@@ -4091,6 +4080,11 @@
       "storesRequired": "Pasirinkite bent vieną parduotuvę",
       "productTypesRequired": "Pasirinkite bent vieną produkto tipą",
       "categoriesRequired": "Pasirinkite bent vieną kategoriją"
+    },
+    "rulesTable": {
+      "name": "Taisyklės pavadinimas",
+      "attribute": "Atributas",
+      "fee": "Mokestis"
     }
   },
   "commissionRates": {

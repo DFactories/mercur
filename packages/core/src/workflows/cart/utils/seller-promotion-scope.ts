@@ -20,6 +20,7 @@ export const loadPromotionSellerIds = async (
         return {}
     }
 
+<<<<<<< HEAD
     const { data: promotions } = await query.graph(
         {
             entity: "promotion",
@@ -35,6 +36,13 @@ export const loadPromotionSellerIds = async (
             },
         }
     )
+=======
+    const { data: promotions } = await query.graph({
+        entity: "promotion",
+        fields: ["id", "seller.id"],
+        filters: { id: ids },
+    })
+>>>>>>> origin/dfactories/2.3.1
 
     const result: PromotionSellerIds = {}
     for (const promotion of promotions as Array<{

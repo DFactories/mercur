@@ -3076,6 +3076,12 @@
             }
           },
           "additionalProperties": false
+        },
+        "changeLocked": {
+          "type": "string"
+        },
+        "linkLocked": {
+          "type": "string"
         }
       },
       "additionalProperties": false
@@ -9490,6 +9496,15 @@
           },
           "additionalProperties": false
         },
+        "validation": {
+          "type": "object",
+          "properties": {
+            "amountPositive": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
         "fields": {
           "type": "object",
           "properties": {
@@ -14195,6 +14210,15 @@
           "type": "object",
           "properties": {
             "unpricedType": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "refund": {
+          "type": "object",
+          "properties": {
+            "operatorOnly": {
               "type": "string"
             }
           },

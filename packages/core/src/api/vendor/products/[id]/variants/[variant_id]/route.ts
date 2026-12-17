@@ -9,7 +9,11 @@ import {
 import { HttpTypes, ProductChangeDTO } from "@mercurjs/types"
 
 import { productEditUpdateVariantsWorkflow } from "../../../../../../workflows/product-edit/workflows/product-edit-update-variants"
+<<<<<<< HEAD
 import { getProductIdsChangeableBySeller } from "../../../helpers"
+=======
+import { getProductIdsAccessibleToSeller } from "../../../helpers"
+>>>>>>> origin/dfactories/2.3.1
 import { VendorUpdateProductVariantType } from "../../../validators"
 
 export const GET = async (
@@ -33,6 +37,7 @@ export const GET = async (
     )
   }
 
+<<<<<<< HEAD
   // The variant page has no product to read the flag from.
   const changeable = await getProductIdsChangeableBySeller(
     req.scope,
@@ -41,6 +46,20 @@ export const GET = async (
   )
 
   res.json({ variant: { ...variant, is_editable: changeable.has(req.params.id) } })
+=======
+  const changeable = await getProductIdsAccessibleToSeller(
+    req.scope,
+    req.seller_context!.seller_id,
+    [req.params.id],
+    { toChange: true }
+  )
+
+  res.json({
+    variant: Object.assign(variant, {
+      is_editable: changeable.has(req.params.id),
+    }),
+  })
+>>>>>>> origin/dfactories/2.3.1
 }
 
 export const POST = async (

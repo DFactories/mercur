@@ -6,15 +6,23 @@ import {
   ContainerRegistrationKeys,
   MedusaError,
 } from "@medusajs/framework/utils"
-import { HttpTypes } from "@mercurjs/types"
+import { HttpTypes, ProductChangeDTO } from "@mercurjs/types"
 
+<<<<<<< HEAD
 import { ensureSellerCanChangeProducts } from "../../../products/helpers"
+=======
+import { changeProductLinks } from "../../../products/link-changes"
+>>>>>>> origin/dfactories/2.3.1
 import { VendorBatchLinkProductsToCategoryType } from "../../validators"
 import { assignProductsToCategoryWorkflow } from "../../../../../workflows/product/workflows/assign-products-to-category"
 
 export const POST = async (
   req: AuthenticatedMedusaRequest<VendorBatchLinkProductsToCategoryType>,
-  res: MedusaResponse<HttpTypes.VendorProductCategoryResponse>
+  res: MedusaResponse<
+    HttpTypes.VendorProductCategoryResponse & {
+      product_changes: ProductChangeDTO[]
+    }
+  >
 ) => {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const sellerId = req.seller_context!.seller_id
@@ -35,6 +43,7 @@ export const POST = async (
     )
   }
 
+<<<<<<< HEAD
   const productIds = [...(add ?? []), ...(remove ?? [])]
   await ensureSellerCanChangeProducts(req.scope, sellerId, productIds)
 
@@ -45,6 +54,19 @@ export const POST = async (
       remove,
     },
   })
+=======
+  const product_changes = await changeProductLinks(
+    req.scope,
+    sellerId,
+    "categories",
+    req.params.id,
+    { add, remove },
+    (direct) =>
+      assignProductsToCategoryWorkflow(req.scope).run({
+        input: { id: req.params.id, ...direct },
+      })
+  )
+>>>>>>> origin/dfactories/2.3.1
 
   const {
     data: [product_category],
@@ -54,5 +76,5 @@ export const POST = async (
     filters: { id: req.params.id },
   })
 
-  res.status(200).json({ product_category })
+  res.status(200).json({ product_category, product_changes })
 }
