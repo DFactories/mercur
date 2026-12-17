@@ -4,6 +4,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { MercurModules } from "@mercurjs/types"
 import { createSellerUser } from "../../helpers/create-seller-user"
 import { createVendorProduct } from "../../helpers/create-product"
+import { createShippingProfile } from "../../helpers/create-shipping-profile"
 
 /**
  * A store writes stock only on its own inventory items, at its own
@@ -143,13 +144,7 @@ medusaIntegrationTestRunner({
                     sku: `VAR-${tag}`,
                 })
 
-                const profile = (
-                    await api.post(
-                        `/vendor/shipping-profiles`,
-                        { name: `Profile ${tag}`, type: "default" },
-                        headers
-                    )
-                ).data.shipping_profile
+                const profile = await createShippingProfile(appContainer, { name: `Profile ${tag}` })
 
                 const offer = (
                     await api.post(

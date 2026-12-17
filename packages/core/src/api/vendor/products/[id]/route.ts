@@ -21,6 +21,7 @@ import { validateSellerOrGlobalShippingProfile } from "../../shipping-profiles/h
 import {
   annotateEditableProducts,
   enrichProductChangeRequests,
+  ensureSellerOwnsProduct,
 } from "../helpers"
 import { VendorUpdateProductType } from "../validators"
 
@@ -86,11 +87,13 @@ export const POST = async (
   const { additional_data, shipping_profile_id, ...update } = req.validatedBody
   const picksProfile = shipping_profile_id !== undefined
 
-  // AUD-U05: a store picks one of the operator's profiles for a product it may
-  // change (the route's middleware). Checked before anything is written,
-  // applied at once (never queued for review) by Medusa's product update,
-  // which dismisses the old link.
+  // AUD-U05: a store picks one of the operator's profiles. The pick is applied
+  // at once (never queued for review) by Medusa's product update, which
+  // dismisses the old link, so it takes the link rule rather than the change
+  // rule: the product's maker, or the one store an operator product is
+  // assigned to. Checked before anything is written.
   if (picksProfile) {
+    await ensureSellerOwnsProduct(req.scope, sellerId, [req.params.id])
     await validateSellerOrGlobalShippingProfile(
       req.scope,
       sellerId,

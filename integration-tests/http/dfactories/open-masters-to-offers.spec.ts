@@ -14,6 +14,7 @@ import {
 } from "../../helpers/create-admin-user"
 import { createVendorProduct } from "../../helpers/create-product"
 import { createSellerUser } from "../../helpers/create-seller-user"
+import { createShippingProfile } from "../../helpers/create-shipping-profile"
 
 /**
  * Owner's rule, 2026-12-14: any store may offer on any master product, and no
@@ -60,13 +61,7 @@ medusaIntegrationTestRunner({
         const location = (
           await api.post(`/vendor/stock-locations`, { name: `${name} WH` }, created.headers)
         ).data.stock_location
-        const profile = (
-          await api.post(
-            `/vendor/shipping-profiles`,
-            { name: `${name} Profile`, type: "default" },
-            created.headers
-          )
-        ).data.shipping_profile
+        const profile = await createShippingProfile(container, { name: `${name} Profile` })
 
         return {
           id: (created.seller as { id: string }).id,

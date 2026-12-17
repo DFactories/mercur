@@ -440,8 +440,8 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
     })
 
     const renames = transform(
-      { attributesQuery, resolvedUpdate },
-      ({ attributesQuery, resolvedUpdate }) => {
+      { input, attributesQuery, resolvedUpdate },
+      ({ input, attributesQuery, resolvedUpdate }) => {
         const attrsById = new Map(
           ((attributesQuery.data ?? []) as ProductAttributeDTO[]).map((a) => [
             a.id,

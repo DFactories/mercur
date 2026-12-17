@@ -1,5 +1,6 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
+import { Modules } from "@medusajs/framework/utils"
 import { createSellerUser } from "../../../helpers/create-seller-user"
 import { createVendorProduct } from "../../../helpers/create-product"
 import { createShippingProfile } from "../../../helpers/create-shipping-profile"
@@ -8,13 +9,13 @@ jest.setTimeout(50000)
 
 medusaIntegrationTestRunner({
     testSuite: ({ getContainer, api }) => {
-        describe("Vendor offers: the shipping profile is the store's own or a global one", () => {
+        describe("Vendor offers: the shipping profile is one the operator keeps", () => {
             let appContainer: MedusaContainer
             let headers: any
             let variantId: string
-            let ownProfileId: string
-            let foreignProfileId: string
-            let globalProfileId: string
+            let firstProfileId: string
+            let removedProfileId: string
+            let secondProfileId: string
 
             const post = (url: string, body: any) =>
                 api.post(url, body, headers).catch((e: any) => e.response)
@@ -82,75 +83,63 @@ medusaIntegrationTestRunner({
                         name: "Scope A",
                     })
                 ).headers
-                const otherHeaders = (
-                    await createSellerUser(appContainer, {
-                        email: "scope-b@test.com",
-                        name: "Scope B",
-                    })
-                ).headers
-
                 const product = await createVendorProduct(api, headers, {
                     title: "Scope product",
                 })
                 variantId = product.variants[0].id
 
-                ownProfileId = (
-                    await api.post(
-                        `/vendor/shipping-profiles`,
-                        { name: "Scope own", type: "default" },
-                        headers
-                    )
-                ).data.shipping_profile.id
-                foreignProfileId = (
-                    await api.post(
-                        `/vendor/shipping-profiles`,
-                        { name: "Scope foreign", type: "default" },
-                        otherHeaders
-                    )
-                ).data.shipping_profile.id
-                globalProfileId = (
-                    await createShippingProfile(appContainer, { name: "Scope global" })
+                firstProfileId = (
+                    await createShippingProfile(appContainer, { name: "Scope first" })
                 ).id
+                secondProfileId = (
+                    await createShippingProfile(appContainer, { name: "Scope second" })
+                ).id
+                removedProfileId = (
+                    await createShippingProfile(appContainer, { name: "Scope removed" })
+                ).id
+                await appContainer
+                    .resolve(Modules.FULFILLMENT)
+                    .softDeleteShippingProfiles([removedProfileId])
             })
 
-            it("refuses another store's profile on create with the shipping-option route's answer", async () => {
-                const shippingOption = await createShippingOption(foreignProfileId)
+            it("refuses a profile the operator removed on create with the shipping-option route's answer", async () => {
+                const shippingOption = await createShippingOption(removedProfileId)
                 expect(shippingOption.status).toEqual(404)
-                expect(shippingOption.data).toEqual(notFound(foreignProfileId))
+                expect(shippingOption.data).toEqual(notFound(removedProfileId))
 
-                const create = await post(`/vendor/offers`, offer("SCOPE-FOREIGN", foreignProfileId))
+                const create = await post(`/vendor/offers`, offer("SCOPE-REMOVED", removedProfileId))
 
                 expect(create.status).toEqual(404)
                 expect(create.data).toEqual(shippingOption.data)
                 expect(await offerSkus()).toEqual([])
             })
 
-            it("refuses a batch with one row on another store's profile and creates none of it", async () => {
+            it("refuses a batch with one row on a removed profile and creates none of it", async () => {
                 const batch = await post(`/vendor/offers/batch`, {
                     offers: [
-                        offer("SCOPE-BATCH-OWN", ownProfileId),
-                        offer("SCOPE-BATCH-FOREIGN", foreignProfileId),
+                        offer("SCOPE-BATCH-FIRST", firstProfileId),
+                        offer("SCOPE-BATCH-REMOVED", removedProfileId),
                     ],
                 })
 
                 expect(batch.status).toEqual(404)
-                expect(batch.data).toEqual(notFound(foreignProfileId))
+                expect(batch.data).toEqual(notFound(removedProfileId))
                 expect(await offerSkus()).toEqual([])
             })
 
-            it("refuses an update to another store's profile and keeps the stored one", async () => {
-                const created = await post(`/vendor/offers`, offer("SCOPE-KEPT", ownProfileId))
+            it("refuses an update to a removed profile and keeps the stored one", async () => {
+                const created = await post(`/vendor/offers`, offer("SCOPE-KEPT", firstProfileId))
                 expect(created.status).toEqual(201)
                 const offerId = created.data.offer.id
 
                 const update = await post(`/vendor/offers/${offerId}`, {
-                    shipping_profile_id: foreignProfileId,
+                    shipping_profile_id: removedProfileId,
                 })
 
                 expect(update.status).toEqual(404)
-                expect(update.data).toEqual(notFound(foreignProfileId))
+                expect(update.data).toEqual(notFound(removedProfileId))
                 const stored = await api.get(`/vendor/offers/${offerId}`, headers)
-                expect(stored.data.offer.shipping_profile_id).toEqual(ownProfileId)
+                expect(stored.data.offer.shipping_profile_id).toEqual(firstProfileId)
             })
 
             it("refuses a profile id that does not exist", async () => {
@@ -161,19 +150,19 @@ medusaIntegrationTestRunner({
                 expect(await offerSkus()).toEqual([])
             })
 
-            it("accepts the store's own profile and a global one on create, batch create and update", async () => {
-                const own = await post(`/vendor/offers`, offer("SCOPE-OWN", ownProfileId))
-                expect(own.status).toEqual(201)
-                expect(own.data.offer.shipping_profile_id).toEqual(ownProfileId)
+            it("accepts any profile the operator keeps on create, batch create and update", async () => {
+                const first = await post(`/vendor/offers`, offer("SCOPE-FIRST", firstProfileId))
+                expect(first.status).toEqual(201)
+                expect(first.data.offer.shipping_profile_id).toEqual(firstProfileId)
 
-                const global = await post(`/vendor/offers`, offer("SCOPE-GLOBAL", globalProfileId))
-                expect(global.status).toEqual(201)
-                expect(global.data.offer.shipping_profile_id).toEqual(globalProfileId)
+                const second = await post(`/vendor/offers`, offer("SCOPE-SECOND", secondProfileId))
+                expect(second.status).toEqual(201)
+                expect(second.data.offer.shipping_profile_id).toEqual(secondProfileId)
 
                 const batch = await post(`/vendor/offers/batch`, {
                     offers: [
-                        offer("SCOPE-BATCH-OWN", ownProfileId),
-                        offer("SCOPE-BATCH-GLOBAL", globalProfileId),
+                        offer("SCOPE-BATCH-FIRST", firstProfileId),
+                        offer("SCOPE-BATCH-SECOND", secondProfileId),
                     ],
                 })
                 expect(batch.status).toEqual(201)
@@ -181,19 +170,19 @@ medusaIntegrationTestRunner({
                     batch.data.offers
                         .map((o: { shipping_profile_id: string }) => o.shipping_profile_id)
                         .sort()
-                ).toEqual([ownProfileId, globalProfileId].sort())
+                ).toEqual([firstProfileId, secondProfileId].sort())
 
-                const toGlobal = await post(`/vendor/offers/${own.data.offer.id}`, {
-                    shipping_profile_id: globalProfileId,
+                const toSecond = await post(`/vendor/offers/${first.data.offer.id}`, {
+                    shipping_profile_id: secondProfileId,
                 })
-                expect(toGlobal.status).toEqual(200)
-                expect(toGlobal.data.offer.shipping_profile_id).toEqual(globalProfileId)
+                expect(toSecond.status).toEqual(200)
+                expect(toSecond.data.offer.shipping_profile_id).toEqual(secondProfileId)
 
-                const toOwn = await post(`/vendor/offers/${global.data.offer.id}`, {
-                    shipping_profile_id: ownProfileId,
+                const toFirst = await post(`/vendor/offers/${second.data.offer.id}`, {
+                    shipping_profile_id: firstProfileId,
                 })
-                expect(toOwn.status).toEqual(200)
-                expect(toOwn.data.offer.shipping_profile_id).toEqual(ownProfileId)
+                expect(toFirst.status).toEqual(200)
+                expect(toFirst.data.offer.shipping_profile_id).toEqual(firstProfileId)
             })
         })
     },

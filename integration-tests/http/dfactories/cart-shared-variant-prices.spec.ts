@@ -12,6 +12,7 @@ import {
     generateStoreHeaders,
 } from "../../helpers/create-admin-user"
 import { createVendorProduct } from "../../helpers/create-product"
+import { createShippingProfile } from "../../helpers/create-shipping-profile"
 
 jest.setTimeout(120000)
 
@@ -61,13 +62,7 @@ medusaIntegrationTestRunner({
                 sku: string,
                 amount: number
             ) => {
-                const profile = (
-                    await api.post(
-                        `/vendor/shipping-profiles`,
-                        { name: `${sku} Profile`, type: "default" },
-                        seller.headers
-                    )
-                ).data.shipping_profile
+                const profile = await createShippingProfile(appContainer, { name: `${sku} Profile` })
 
                 return (
                     await api.post(
