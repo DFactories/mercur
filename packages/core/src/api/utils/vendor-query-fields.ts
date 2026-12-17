@@ -122,12 +122,17 @@ export const validateAndTransformVendorQuery = (
   )
   const validate = validateAndTransformQuery(schema, queryConfig)
 
-  return (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction) =>
-    validate(req, res, (error?: unknown) => {
+  return function validateVendorQuery(
+    req: MedusaRequest,
+    res: MedusaResponse,
+    next: MedusaNextFunction
+  ) {
+    return validate(req, res, (error?: unknown) => {
       if (error) {
         return next(error)
       }
       restrictResolvedFields(req, relations)
       next()
     })
+  }
 }

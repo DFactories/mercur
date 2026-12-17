@@ -21,9 +21,17 @@ const createProject = () => {
   fs.mkdirSync(path.join(root, "src"))
 
   const nodeModules = path.join(root, "node_modules")
-  for (const name of ["@mercurjs/dashboard-shared", "@tanstack/react-table", "@hookform/resolvers"]) {
+  for (const name of ["@mercurjs/dashboard-shared", "@tanstack/react-table"]) {
     writePackage(path.join(nodeModules, name), { name, exports: { ".": { import: "./index.js" } } })
   }
+  // The entry imports the `zod` subpath, which the real package exports.
+  writePackage(path.join(nodeModules, "@hookform/resolvers"), {
+    name: "@hookform/resolvers",
+    exports: {
+      ".": { import: "./index.js" },
+      "./zod": { import: "./zod/index.js" },
+    },
+  })
 
   const pluginRoot = path.join(nodeModules, "stripe-like-plugin")
   writePackage(pluginRoot, {

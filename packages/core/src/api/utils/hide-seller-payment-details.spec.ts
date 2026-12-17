@@ -264,9 +264,12 @@ describe("the vendor routes whose bank details the guard judges by position", ()
       .filter(({ middlewares = [] }) => {
         const guard = middlewares.indexOf(hideSellerPaymentDetails)
         const drop = middlewares.indexOf(dropPaymentDetails)
-        // `validateQuery` is what `validateAndTransformQuery` returns; with no
-        // query config the guard has nothing to judge.
-        const query = middlewares.findIndex((mw) => mw.name === "validateQuery")
+        // `validateQuery` is what `validateAndTransformQuery` returns, and
+        // `validateVendorQuery` what `validateAndTransformVendorQuery` does;
+        // with no query config the guard has nothing to judge.
+        const query = middlewares.findIndex(
+          (mw) => mw.name === "validateQuery" || mw.name === "validateVendorQuery"
+        )
         return guard >= 0 && query >= 0 && !(drop >= 0 && drop < guard)
       })
       .map(({ method, matcher }) => `${[method].flat().join(",")} ${matcher}`)
