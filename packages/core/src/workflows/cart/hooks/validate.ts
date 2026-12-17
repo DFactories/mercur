@@ -175,38 +175,6 @@ const hasCartOfferInventoryCoverage = async ({
   return coverage.every(Boolean)
 }
 
-<<<<<<< HEAD
-=======
-// Medusa calculates prices per variant, so two offers on one variant would
-// both resolve to the cheaper offer's price. A variant is sold by one offer
-// per cart; switching offers means removing the line first.
-const validateOneOfferPerVariant = (
-  existing: CartOfferLine[],
-  incoming: Array<{ variant_id?: string; offer_id: string }>,
-): void => {
-  const offerByVariant = new Map<string, string>()
-  for (const item of existing) {
-    if (item.variant_id) {
-      offerByVariant.set(item.variant_id, item.offer_id)
-    }
-  }
-
-  for (const item of incoming) {
-    if (!item.variant_id) {
-      continue
-    }
-    const existingOfferId = offerByVariant.get(item.variant_id)
-    if (existingOfferId && existingOfferId !== item.offer_id) {
-      throw new MedusaError(
-        MedusaError.Types.INVALID_DATA,
-        `Variant ${item.variant_id} is already in the cart through offer ${existingOfferId}. Remove that line before adding offer ${item.offer_id}.`,
-      )
-    }
-    offerByVariant.set(item.variant_id, item.offer_id)
-  }
-}
-
->>>>>>> origin/upstream/2.5.0-pin
 const validateOrderableSellers = async (
   container: MedusaContainer,
   offerIds: string[],
@@ -262,21 +230,12 @@ const validateAddToCart = async (
     return
   }
 
-<<<<<<< HEAD
-  // Upstream refuses a second offer of a variant already in the cart, because
-  // it prices a cart per variant. This fork prices each line from its own
-  // offer (two producers selling one variant in one basket is the ordinary
-  // case here, pinned by vendor-price-list-offer-scope.spec.ts and
-  // cart-multi-seller-shipping.spec.ts), so that guard is not registered.
-  await validateOrderableSellers(
-=======
   const incomingOfferIds = [...new Set(incoming.map((i) => i.offer_id))]
   const [existingLines, channelLocationIds] = await promiseAll([
     resolveCartOfferLines(container, cart.id),
     resolveSalesChannelLocationIds(container, cart.sales_channel_id),
   ])
   const offers = await readOffers(
->>>>>>> origin/upstream/2.5.0-pin
     container,
     [
       ...new Set([
@@ -287,7 +246,11 @@ const validateAddToCart = async (
     offerFieldsForAddToCart,
   )
 
-  validateOneOfferPerVariant(existingLines, incoming)
+  // Upstream refuses a second offer of a variant already in the cart, because
+  // it prices a cart per variant. This fork prices each line from its own
+  // offer (two producers selling one variant in one basket is the ordinary
+  // case here, pinned by vendor-price-list-offer-scope.spec.ts and
+  // cart-multi-seller-shipping.spec.ts), so that guard is not registered.
   await validateOrderableSellers(container, incomingOfferIds, offers)
 
   const incomingLines = incoming.map((i, index) => ({

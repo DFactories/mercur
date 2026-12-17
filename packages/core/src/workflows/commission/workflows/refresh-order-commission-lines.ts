@@ -14,11 +14,7 @@ import {
 
 import {
   getCommissionLinesStep,
-<<<<<<< HEAD
-  resolvePromotionCostSharesStep,
-=======
   resolveCommissionContextsStep,
->>>>>>> origin/upstream/2.5.0-pin
   upsertCommissionLinesStep,
 } from "../steps"
 
@@ -101,75 +97,6 @@ export const refreshOrderCommissionLinesWorkflow: ReturnWorkflow<
       order_ids: input.order_ids,
       contexts: input.contexts,
       fields: orderFields,
-<<<<<<< HEAD
-      filters: { id: input.order_ids },
-      options: {
-        throwIfKeyNotFound: true,
-      },
-    }).config({ name: "fetch-orders" })
-
-    // Every promotion touching these orders, so their cost bearers resolve in
-    // one pass before the contexts are built.
-    const promotionIds = transform({ orders }, ({ orders }) =>
-      orders.flatMap((order: any) => [
-        ...(order.items ?? []).flatMap((item: any) =>
-          (item.adjustments ?? []).map((adj: any) => adj.promotion_id)
-        ),
-        ...(order.shipping_methods ?? []).flatMap((method: any) =>
-          (method.adjustments ?? []).map((adj: any) => adj.promotion_id)
-        ),
-      ])
-    )
-
-    const promotionShares = resolvePromotionCostSharesStep(promotionIds)
-
-    const commissionContexts = transform(
-      { orders, promotionShares },
-      ({ orders, promotionShares }) => {
-      // The slice of a line's discount the marketplace absorbs. An unresolved
-      // promotion counts as marketplace-borne, matching the step's own default.
-      const marketplaceBorne = (adjustments: any[]) =>
-        (adjustments ?? []).reduce((sum: number, adj: any) => {
-          const share = adj.promotion_id
-            ? (promotionShares as Record<string, number>)[adj.promotion_id] ?? 1
-            : 1
-          return sum + Number(adj.amount ?? 0) * share
-        }, 0)
-
-      return orders.map((order: any): CommissionCalculationContext => ({
-        currency_code: order.currency_code,
-        order_id: order.id,
-        seller_id: order.items?.[0]?.offer?.seller_id,
-        items: (order.items ?? []).map((item: any) => ({
-          id: item.id,
-          subtotal: item.subtotal,
-          tax_total: item.tax_total,
-          marketplace_borne_discount: marketplaceBorne(item.adjustments),
-          total: item.total,
-          product: item.product
-            ? {
-              id: item.product.id,
-              collection_id: item.product.collection_id,
-              categories: item.product.categories,
-              tags: item.product.tags,
-              type_id: item.product.type_id,
-              seller: item.offer?.seller_id
-                ? { id: item.offer.seller_id }
-                : undefined,
-              attribute_value_ids: (item.product.attribute_values ?? [])
-                .map((value: { id: string }) => value.id),
-            }
-            : undefined,
-        })),
-        shipping_methods: (order.shipping_methods ?? []).map((method: any) => ({
-          id: method.id,
-          subtotal: method.subtotal,
-          tax_total: method.tax_total,
-          marketplace_borne_discount: marketplaceBorne(method.adjustments),
-        })),
-      }))
-=======
->>>>>>> origin/upstream/2.5.0-pin
     })
 
     const setCommissionContext = createHook("setCommissionContext", {

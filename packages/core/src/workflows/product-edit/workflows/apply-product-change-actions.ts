@@ -450,23 +450,18 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
       })),
     })
 
-<<<<<<< HEAD
-    // The product's offers are already closed above (`close-removed-offers-when`),
-    // after `checkOfferedRemovalsStep` has refused a seller's delete of a product
-    // another store sells. Upstream's cascade (#1583) would close them here,
-    // after the delete and without that refusal.
-    when(
-      "delete-products-when",
-=======
     applyVariantAttributeChangeActionsWorkflow.runAsStep({
       input: transform({ buckets }, ({ buckets }) => ({
         batches: buckets.variantAttributeBatches,
       })),
     })
 
-    const deletedProductOffers = when(
-      "delete-products-and-load-offers",
->>>>>>> origin/upstream/2.5.0-pin
+    // The product's offers are already closed above (`close-removed-offers-when`),
+    // after `checkOfferedRemovalsStep` has refused a seller's delete of a product
+    // another store sells. Upstream's cascade (#1583) would close them here,
+    // after the delete and without that refusal.
+    when(
+      "delete-products-when",
       { buckets },
       ({ buckets }) => buckets.productsToDelete.length > 0,
     ).then(() => {

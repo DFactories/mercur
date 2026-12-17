@@ -2,6 +2,8 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { StepResponse, createStep } from "@medusajs/framework/workflows-sdk"
 import { CommissionCalculationContext } from "@mercurjs/types"
 
+import { resolvePromotionCostShares } from "./resolve-promotion-cost-shares"
+
 export type ResolveCommissionContextsStepInput = {
   order_ids: string[]
   contexts?: CommissionCalculationContext[]
@@ -38,6 +40,30 @@ export const resolveCommissionContextsStep = createStep(
       )
     }
 
+    // Every promotion touching these orders, so their cost bearers resolve in
+    // one pass before the contexts are built.
+    const promotionShares = await resolvePromotionCostShares(
+      container,
+      orders.flatMap((order: any) => [
+        ...(order.items ?? []).flatMap((item: any) =>
+          (item.adjustments ?? []).map((adj: any) => adj.promotion_id)
+        ),
+        ...(order.shipping_methods ?? []).flatMap((method: any) =>
+          (method.adjustments ?? []).map((adj: any) => adj.promotion_id)
+        ),
+      ])
+    )
+
+    // The slice of a line's discount the marketplace absorbs. An unresolved
+    // promotion counts as marketplace-borne, matching the shares' own default.
+    const marketplaceBorne = (adjustments: any[]) =>
+      (adjustments ?? []).reduce((sum: number, adj: any) => {
+        const share = adj.promotion_id
+          ? promotionShares[adj.promotion_id] ?? 1
+          : 1
+        return sum + Number(adj.amount ?? 0) * share
+      }, 0)
+
     const contexts = orders.map((order: any): CommissionCalculationContext => ({
       currency_code: order.currency_code,
       order_id: order.id,
@@ -46,6 +72,7 @@ export const resolveCommissionContextsStep = createStep(
         id: item.id,
         subtotal: item.subtotal,
         tax_total: item.tax_total,
+        marketplace_borne_discount: marketplaceBorne(item.adjustments),
         total: item.total,
         product: item.product
           ? {
@@ -67,6 +94,7 @@ export const resolveCommissionContextsStep = createStep(
         id: method.id,
         subtotal: method.subtotal,
         tax_total: method.tax_total,
+        marketplace_borne_discount: marketplaceBorne(method.adjustments),
       })),
     }))
 

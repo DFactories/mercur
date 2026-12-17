@@ -85,18 +85,10 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
 > = createWorkflow(
   productEditUpdateVariantsWorkflowId,
   function (input: ProductEditUpdateVariantsWorkflowInput) {
-<<<<<<< HEAD
-    const productLockKey = transform({ input }, ({ input }) =>
-      productEditLockKey(input.product_id),
-=======
     const validate = createHook("validate", { input })
 
-    validateNoPendingProductChangeStep(
-      transform({ input }, ({ input }) => ({
-        product_ids: [input.product_id],
-        created_by: input.created_by,
-      })),
->>>>>>> origin/upstream/2.5.0-pin
+    const productLockKey = transform({ input }, ({ input }) =>
+      productEditLockKey(input.product_id),
     )
 
     acquireLockStep({ key: productLockKey, timeout: 10, ttl: 60 }).config({

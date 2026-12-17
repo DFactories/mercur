@@ -8,15 +8,10 @@ import {
     WorkflowData,
     WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-<<<<<<< HEAD
-import { acquireLockStep, addShippingMethodToCartStep, AddShippingMethodToCartWorkflowInput, emitEventStep, listShippingOptionsForCartWithPricingWorkflow, refreshCartItemsWorkflow, releaseLockStep, removeShippingMethodFromCartStep, useQueryGraphStep, useRemoteQueryStep, validateAndReturnShippingMethodsDataStep, validateCartShippingOptionsPriceStep, validateCartShippingOptionsStep, validateCartStep } from "@medusajs/medusa/core-flows"
-import { AdditionalData } from "@medusajs/types"
-import { cartFieldsForRefreshSteps } from "../utils"
-import { validateCartShippingProfileParityStep } from "../steps"
-=======
 import { acquireLockStep, addShippingMethodToCartStep, AddShippingMethodToCartWorkflowInput, emitEventStep, refreshPaymentCollectionForCartWorkflow, releaseLockStep, removeShippingMethodFromCartStep, updateCartPromotionsWorkflow, upsertTaxLinesWorkflow, useQueryGraphStep, useRemoteQueryStep, validateAndReturnShippingMethodsDataStep, validateCartShippingOptionsPriceStep, validateCartShippingOptionsStep, validateCartStep } from "@medusajs/medusa/core-flows"
 import { AdditionalData, ShippingOptionDTO } from "@medusajs/types"
 import { cartFieldsForRefreshAfterWrite, cartFieldsForRefreshSteps } from "../utils"
+import { validateCartShippingProfileParityStep } from "../steps"
 import { listSellerShippingOptionsForCartWorkflow } from "./list-seller-shipping-options-for-cart"
 
 type PricedSellerShippingOption = ShippingOptionDTO & {
@@ -28,7 +23,6 @@ type PricedSellerShippingOption = ShippingOptionDTO & {
         fulfillment_set?: { location?: Record<string, unknown> | null } | null
     } | null
 }
->>>>>>> origin/upstream/2.5.0-pin
 
 export const addSellerShippingMethodToCartWorkflow = createWorkflow(
     {

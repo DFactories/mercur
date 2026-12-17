@@ -24,20 +24,16 @@ import {
   ProductChangeDTO,
 } from "@mercurjs/types"
 
-<<<<<<< HEAD
-import { validateVariantAxesDetachableStep } from "../../product-attribute/steps"
-import { validateProductAttributeBatchRefsWorkflow } from "../../product-attribute/workflows/validate-product-attribute-batch-refs"
-import { productEditLockKey } from "../utils/product-change-lock"
-import { prepareProductEditWorkflow } from "./prepare-product-edit"
-=======
 import {
   SCALAR_VALUE_TYPES,
   validateProductAttributesCategoryStep,
   validateProductAttributesNotInternalStep,
   validateProductAttributeValuesStep,
+  validateVariantAxesDetachableStep,
 } from "../../product-attribute/steps"
-import { validateNoPendingProductChangeStep } from "../steps"
->>>>>>> origin/upstream/2.5.0-pin
+import { validateProductAttributeBatchRefsWorkflow } from "../../product-attribute/workflows/validate-product-attribute-batch-refs"
+import { productEditLockKey } from "../utils/product-change-lock"
+import { prepareProductEditWorkflow } from "./prepare-product-edit"
 import { stageProductChangeWorkflow } from "./stage-product-change"
 
 export type ProductEditUpdateAttributesWorkflowInput = {

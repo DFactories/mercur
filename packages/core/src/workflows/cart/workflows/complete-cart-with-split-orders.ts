@@ -46,9 +46,6 @@ import {
 } from "../steps"
 import {
     allocateCreditLines,
-    buildOrderCommissionContexts,
-    CommissionCartItem,
-    CommissionCartShippingMethod,
     completeCartFields,
     isAdjustmentInSellerScope,
     prepareAdjustmentsData,
@@ -289,11 +286,7 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
 
             const orderStatusResult = setOrderStatus.getResult()
 
-<<<<<<< HEAD
             const { ordersToCreate, sellerOrdersMap, orderLineOfferPairs } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, orderStatusResult, promotionSellerIds }, ({ cart, shippingOptionsData, orderStatusResult, promotionSellerIds }) => {
-=======
-            const { ordersToCreate, sellerOrdersMap, orderLineOfferPairs, orderLineIdByCartItemId } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, orderStatusResult, promotionSellerIds }, ({ cart, shippingOptionsData, orderStatusResult, promotionSellerIds }) => {
->>>>>>> origin/upstream/2.5.0-pin
                 const statusResult = orderStatusResult as SetOrderStatusHookResult
                 const sellerIdOfPromotion = (promotionId?: string | null) =>
                     promotionId ? ((promotionSellerIds as PromotionSellerIds)[promotionId] ?? null) : null
@@ -322,10 +315,6 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                     order_line_item_id: string
                     offer_id: string
                 }> = []
-<<<<<<< HEAD
-=======
-                const orderLineIdByCartItemId: Record<string, string> = {}
->>>>>>> origin/upstream/2.5.0-pin
 
                 const sellerIds = Array.from(cartSellerIds)
                 const itemsOfSeller = (sellerId: string) =>
@@ -383,10 +372,6 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                             adjustments: sellerAdjustments(item.adjustments ?? [], sellerId),
                         }
                         const lineItem = prepareLineItemData(input)
-<<<<<<< HEAD
-=======
-                        orderLineIdByCartItemId[item.id] = lineItem.id
->>>>>>> origin/upstream/2.5.0-pin
                         // createOrders returns order.items in no defined order, so pair by
                         // the line id generated here, not by position.
                         const offerId = (item as { offer?: { id: string } | null }).offer?.id
@@ -476,10 +461,6 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                     sellerOrdersMap,
                     ordersToCreate,
                     orderLineOfferPairs,
-<<<<<<< HEAD
-=======
-                    orderLineIdByCartItemId,
->>>>>>> origin/upstream/2.5.0-pin
                 }
             })
 
@@ -502,23 +483,11 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
 
             const createdOrders = createOrdersStep(ordersToCreate)
 
-<<<<<<< HEAD
-=======
-            const commissionInput = transform(
-                { cart: cartData.data, createdOrders, sellerOrdersMap, orderLineIdByCartItemId },
-                ({ cart, createdOrders, sellerOrdersMap, orderLineIdByCartItemId }) => ({
-                    order_ids: createdOrders.map((order) => order.id),
-                    contexts: buildOrderCommissionContexts({
-                        currency_code: cart.currency_code,
-                        items: (cart.items ?? []) as CommissionCartItem[],
-                        shipping_methods: (cart.shipping_methods ?? []) as CommissionCartShippingMethod[],
-                        orders: createdOrders,
-                        seller_orders: sellerOrdersMap,
-                        order_line_id_by_cart_item_id: orderLineIdByCartItemId,
-                    }),
-                })
-            )
->>>>>>> origin/upstream/2.5.0-pin
+            // Built from the orders, not the cart: the marketplace-borne share of
+            // each discount (promotion_cost) is read off the order adjustments.
+            const commissionInput = transform({ createdOrders }, ({ createdOrders }) => ({
+                order_ids: createdOrders.map((order) => order.id),
+            }))
 
             // Written before order.placed is emitted and before the payment is
             // authorized, so subscribers and payouts never see an order without
