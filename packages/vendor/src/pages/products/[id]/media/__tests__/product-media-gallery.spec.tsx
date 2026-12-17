@@ -27,7 +27,12 @@ vi.mock("@medusajs/ui", async (importOriginal) => ({
     return <button>{children}</button>
   },
 }))
-vi.mock("@mercurjs/dashboard-shared", () => ({ DisplayExtensionZone: () => null }))
+vi.mock("@mercurjs/dashboard-shared", () => ({
+  DisplayExtensionZone: () => null,
+  // A seat whose role may change products.
+  usePermissionGate: () => ({ denied: false }),
+  PermissionAction: ({ children }: { children?: ReactNode }) => <>{children}</>,
+}))
 vi.mock("@components/common/action-menu", () => ({ ActionMenu: () => null }))
 vi.mock("@components/modals", () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>

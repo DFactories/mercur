@@ -51,6 +51,9 @@ vi.mock("@medusajs/ui", () => ({
 
 vi.mock("@mercurjs/dashboard-shared", () => ({
   ProductChangePanel: ({ footer }: { footer: ReactNode }) => <>{footer}</>,
+  // An operator whose role reviews products: the review buttons are offered.
+  usePermissions: () => ({ can: () => true }),
+  PermissionAction: ({ children }: { children: ReactNode }) => <>{children}</>,
 }))
 
 vi.mock("@components/common/confirm-prompt", () => ({

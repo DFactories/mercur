@@ -133,7 +133,7 @@ const OFFER_FORMS: OfferForm[] = [
     // `Number(price) || 0`.
     amount: (values) => {
       const row = values.variants[0]
-      return variantRowHasPrice(row, "irr")
+      return variantRowHasPrice(row, ["irr"])
         ? Number(row.prices.irr)
         : "refused: no price"
     },

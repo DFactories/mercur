@@ -62,7 +62,12 @@ vi.mock("@medusajs/ui", async (importOriginal) => {
     }),
   }
 })
-vi.mock("@mercurjs/dashboard-shared", () => ({ DisplayExtensionZone: () => null }))
+vi.mock("@mercurjs/dashboard-shared", () => ({
+  DisplayExtensionZone: () => null,
+  // An operator who may edit products.
+  usePermissionGate: () => ({ denied: false }),
+  PermissionAction: ({ children }: { children?: ReactNode }) => <>{children}</>,
+}))
 vi.mock("../../../../../../components/common/action-menu", () => ({ ActionMenu: () => null }))
 vi.mock("../../../../../../components/modals", () => {
   const Pass = ({ children }: { children?: ReactNode }) => <>{children}</>

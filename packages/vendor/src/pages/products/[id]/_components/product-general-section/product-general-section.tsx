@@ -153,14 +153,14 @@ export const ProductGeneralSection = ({
           <Heading>{product.title}</Heading>
         </DisplayField>
         <div className="flex items-center gap-x-4">
-          {!locked && canSubmitForReview(product.status) && (
+          {canSubmitForReview(product.status) && (
             <PermissionAction permission="products:edit">
               <Button
                 size="small"
                 variant="secondary"
                 onClick={handleSubmitForReview}
                 isLoading={isSubmitting}
-                disabled={isSubmitting}
+                disabled={isSubmitting || locked}
                 data-testid="product-submit-for-review-button"
               >
                 {t("products.submitForReview.action")}

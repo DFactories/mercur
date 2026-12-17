@@ -47,6 +47,8 @@ vi.mock("react-router-dom", () => ({
   useSearchParams: () => [new URLSearchParams({ paymentId: PAYMENT_ID })],
 }))
 vi.mock("@mercurjs/dashboard-shared", () => ({
+  // An operator whose role may refund.
+  usePermissionGate: () => ({ denied: false }),
   isTomanCurrency: () => false,
   formatTomanAmount: String,
   getTomanLabel: () => "",

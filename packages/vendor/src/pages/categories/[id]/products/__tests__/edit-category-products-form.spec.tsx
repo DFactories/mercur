@@ -8,6 +8,10 @@ const form = vi.hoisted(() => ({
 }))
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock("@mercurjs/dashboard-shared", () => ({
+  isForbidden: () => false,
+  SectionNoAccess: () => null,
+}))
 vi.mock("react-hook-form", () => ({
   useForm: () => ({
     control: {},

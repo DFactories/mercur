@@ -30,6 +30,13 @@ vi.mock("@mercurjs/dashboard-shared", () => ({
     columns,
     filters: [],
   }),
+  mergeListFilters: <T,>(base: T[]) => base,
+  // A seat whose role may change products: only the store lock is in play.
+  PermissionAction: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  usePermissionGate: () => ({ denied: false }),
+  useCan: () => true,
+  usePermissions: () => ({ permissions: null, isLoading: false, can: () => true }),
+  PermissionsProvider: ({ children }: { children?: ReactNode }) => <>{children}</>,
 }))
 vi.mock("@components/common/action-menu", () => ({
   ActionMenu: ({
@@ -199,7 +206,9 @@ const controls = (node: ReactNode) => {
     ...[...html.matchAll(/<button[^>]*role="checkbox"[^>]*>/g)].map(
       (match) => `select ${/ disabled=""/.test(match[0]) ? "off" : "on"}`
     ),
-    ...(html.includes("product-submit-for-review-button") ? ["submit for review"] : []),
+    ...[...html.matchAll(/<button[^>]*data-testid="product-submit-for-review-button"[^>]*>/g)].map(
+      (match) => `submit for review ${/ disabled=""/.test(match[0]) ? "off" : "on"}`
+    ),
   ]
 }
 

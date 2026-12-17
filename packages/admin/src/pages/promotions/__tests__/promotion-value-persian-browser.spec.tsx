@@ -35,6 +35,8 @@ vi.mock("../../../components/tabbed-form/tabbed-form", async () => {
 })
 vi.mock("@mercurjs/dashboard-shared", () => ({
   SwitchBox: () => null,
+  // An operator whose role may edit promotions.
+  usePermissionGate: () => ({ denied: false }),
 }))
 vi.mock("../../../components/inputs/combobox", () => ({
   Combobox: () => null,

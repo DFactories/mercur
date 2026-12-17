@@ -62,6 +62,8 @@ vi.mock("@mercurjs/dashboard-shared", () => {
       return null
     },
     useLinkQuery: (_model: string, fields: string) => ({ fields }),
+    isForbidden: () => false,
+    SectionNoAccess: () => null,
   }
 })
 
