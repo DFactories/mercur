@@ -1,25 +1,11 @@
-import {
-  DropCap,
-  InformationCircleSolid,
-  PencilSquare,
-  Plus,
-  Swatch,
-  Trash,
-} from "@medusajs/icons";
-import {
-  Badge,
-  Container,
-  Heading,
-  Text,
-  Tooltip,
-  usePrompt,
-} from "@medusajs/ui";
+import { DropCap, PencilSquare, Plus, Swatch } from "@medusajs/icons";
+import { Container, Heading } from "@medusajs/ui";
 import { ProductAttributeDTO } from "@mercurjs/types";
 import { useTranslation } from "react-i18next";
 
 import { ActionMenu } from "../../common/action-menu";
-import { IconAvatar } from "../../common/icon-avatar";
 import { DisplayExtensionZone } from "../../../extensions";
+import { AttributeGroup } from "../attribute-group";
 
 type ProductWithAttributes = {
   id: string;
@@ -37,6 +23,7 @@ export type ProductAttributeSectionProps = {
   readOnly?: boolean;
 };
 
+<<<<<<< HEAD
 type AttributeActionsProps = {
   attribute: ProductAttributeDTO;
   editHref: string;
@@ -246,6 +233,8 @@ const AttributeGroup = ({
   );
 };
 
+=======
+>>>>>>> origin/upstream/2.5.0-pin
 const defaultEditHref = (attribute: ProductAttributeDTO) =>
   `attributes/${attribute.id}/edit`;
 

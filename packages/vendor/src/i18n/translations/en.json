@@ -916,6 +916,7 @@
       "tableItemAvailable": "{{availableCount}} available",
       "tableItem_one": "{{availableCount}} available at {{locationCount}} location",
       "tableItem_other": "{{availableCount}} available at {{locationCount}} locations",
+<<<<<<< HEAD
       "inventory": {
         "notManaged": "Not managed",
         "manageItems": "Manage inventory items",
@@ -946,6 +947,17 @@
         }
       },
       "pricesPagination": "1 - {{current}} of {{total}} prices"
+=======
+      "inventory": {},
+      "attributes": {
+        "header": "Variant attributes",
+        "description": "Attributes that describe this variant only",
+        "editHint": "Update the value of this attribute on the variant.",
+        "addSuccessToast": "Variant attributes added successfully.",
+        "updateSuccessToast": "Variant attribute updated successfully.",
+        "deleteSuccessToast": "Variant attribute removed successfully."
+      }
+>>>>>>> origin/upstream/2.5.0-pin
     },
     "options": {
       "header": "Options",
@@ -1424,7 +1436,11 @@
     "validation": {
       "skuRequired": "SKU is required to publish this row.",
       "shippingProfileRequired": "Select a shipping profile to publish this row.",
+<<<<<<< HEAD
       "priceRequired": "A price is required to publish this row.",
+=======
+      "defaultShippingProfileMissing": "No default shipping profile is available for this store. Contact the marketplace operator.",
+>>>>>>> origin/upstream/2.5.0-pin
       "duplicateSku": "Another row in this submission already uses this SKU.",
       "duplicatePriceRule": "Another price row already has this combination of currency, region, customer group, and quantity bounds.",
       "duplicateInventoryItem": "This inventory item is already attached.",
@@ -1731,6 +1747,8 @@
       "currentItemsDescription": "Adjust item quantity or remove.",
       "addItemsDescription": "You can add new items to the order.",
       "addItems": "Add items",
+      "offerNoPriceTooltip": "This offer has no {{currency}} price",
+      "offerOutOfStockTooltip": "This offer is out of stock",
       "amountPaid": "Amount paid",
       "newTotal": "New total",
       "differenceDue": "Estimated difference",
@@ -1908,6 +1926,13 @@
       "panel": {
         "title": "Claim initiated",
         "description": "There is an open claim request to be completed"
+      },
+      "confirmTitle": "Confirm claim",
+      "emptyItemsError": "Please add at least one item from the order",
+      "emptyState": {
+        "title": "No records yet",
+        "inboundDescription": "Add at least one item from the order to create the claim",
+        "outboundDescription": "You can optionally add items you want to send as replacements"
       }
     },
     "exchanges": {
@@ -1950,6 +1975,11 @@
       "carryOverPromotionHint": "Apply the order's promotions to the exchange items",
       "carryOverPromotionTooltip": "Only fixed type promotions with EACH allocation and percentage type promotions with EACH or ACROSS allocation can be carried over to outbound exchange items.",
       "activeChangeError": "There is an active order change on this order. Please finish or discard the previous change.",
+      "emptyOutboundItemsError": "Please add at least one item to send in the exchange",
+      "emptyState": {
+        "inboundDescription": "Add at least one item from the order to create the exchange",
+        "outboundDescription": "Add at least one item you want to send in the exchange"
+      },
       "actions": {
         "cancelExchange": {
           "successToast": "Exchange was successfully canceled."
@@ -2034,7 +2064,8 @@
         "noItems": "There are no items to fulfill.",
         "exceedsReservedQuantity": "The quantity you want to fulfill exceeds the reserved quantity for items. Please review your fulfillment.",
         "noShippingOption": "Shipping option is required",
-        "noLocation": "Location is required"
+        "noLocation": "Location is required",
+        "noInventoryLevelAtLocation": "Some items have no inventory level at the selected location. Choose a location that stocks them or add an inventory level first."
       },
       "status": {
         "notFulfilled": "Not fulfilled",
@@ -3374,6 +3405,7 @@
     "inviteUser": "Invite User",
     "inviteUserHint": "Invite a new user to your store.",
     "sendInvite": "Send invite",
+    "inviteSentToast": "Invite sent to {{email}}",
     "selectRole": "Select a role",
     "pendingInvites": "Pending Invites",
     "deleteInviteWarning": "You are about to delete the invite for {{email}}. This action cannot be undone.",
@@ -4572,6 +4604,8 @@
     "location": "Location",
     "quantity": "Quantity",
     "variant": "Variant",
+    "offer": "Offer",
+    "variantTitle": "Variant Title",
     "id": "ID",
     "parent": "Parent",
     "minSubtotal": "Min. Subtotal",
@@ -4674,14 +4708,25 @@
       "type": "Type",
       "values": "Values",
       "variantAxis": "Use for Variants",
-      "filterable": "Filterable"
+      "filterable": "Filterable",
+      "scope": "Level",
+      "scopeHint": "Product-level attributes describe the whole product. Variant-level attributes hold one value per variant."
     },
     "type": {
       "select": "Single Select",
       "multivalue": "Multi Select",
       "unit": "Unit",
       "toggle": "Toggle",
-      "text_area": "Text Area"
+      "text_area": "Text Area",
+      "date": "Date"
+    },
+    "scope": {
+      "product": "Product",
+      "variant": "Variant"
+    },
+    "scopeDescription": {
+      "product": "One value for the whole product. Variant axes always live here.",
+      "variant": "A separate value on each variant, like battery capacity or finish."
     }
   },
   "apiErrors": {

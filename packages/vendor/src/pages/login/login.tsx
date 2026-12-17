@@ -189,11 +189,29 @@ const LoginForm = () => {
 const LoginFooter = () => {
   const { t } = useTranslation();
   return (
+<<<<<<< HEAD
     // DFACTORIES: phone-OTP login has no password, so no forgot-password link.
     // Registration stays config-driven (upstream's seller_registration feature
     // flag defaults to false, which would hide the public register link).
     <div className="mt-auto flex flex-col gap-y-2 md:mt-8">
       {config.enableSellerRegistration !== false && (
+=======
+    <div className="mt-auto flex flex-col gap-y-2">
+      <span className="text-ui-fg-muted txt-small">
+        <Trans
+          t={t}
+          i18nKey="login.forgotPassword"
+          components={[
+            <Link
+              key="reset-password-link"
+              to="/reset-password"
+              className="text-ui-fg-interactive transition-fg hover:text-ui-fg-interactive-hover focus-visible:text-ui-fg-interactive-hover font-medium outline-hidden"
+            />,
+          ]}
+        />
+      </span>
+      {feature_flags?.[MercurFeatureFlags.SELLER_REGISTRATION] && (
+>>>>>>> origin/upstream/2.5.0-pin
         <span className="text-ui-fg-muted txt-small">
           <Trans
             t={t}
@@ -202,7 +220,7 @@ const LoginFooter = () => {
               <Link
                 key="register-link"
                 to="/register"
-                className="text-ui-fg-interactive transition-fg hover:text-ui-fg-interactive-hover focus-visible:text-ui-fg-interactive-hover font-medium outline-none"
+                className="text-ui-fg-interactive transition-fg hover:text-ui-fg-interactive-hover focus-visible:text-ui-fg-interactive-hover font-medium outline-hidden"
               />,
             ]}
           />

@@ -369,7 +369,7 @@ const Header = () => {
         <DropdownMenu.Trigger
           disabled={!isLoaded}
           className={clx(
-            "grid w-full grid-cols-[24px_1fr_15px] items-center gap-x-3 rounded-md bg-ui-bg-subtle p-0.5 pe-2 outline-none transition-fg",
+            "grid w-full grid-cols-[24px_1fr_15px] items-center gap-x-3 rounded-md bg-ui-bg-subtle p-0.5 pe-2 outline-hidden transition-fg",
             "hover:bg-ui-bg-subtle-hover",
             "data-[state=open]:bg-ui-bg-subtle-hover",
             "focus-visible:shadow-borders-focus",
@@ -464,6 +464,116 @@ const Header = () => {
   );
 };
 
+<<<<<<< HEAD
+=======
+const useCoreRoutes = (): Omit<INavItem, "pathname">[] => {
+  const { t } = useTranslation();
+  const requestsEnabled = useFeatureFlag("product_request");
+
+  return [
+    {
+      icon: <ShoppingCart />,
+      label: t("orders.domain"),
+      to: "/orders",
+      items: [
+        // TODO: Enable when domin is introduced
+        // {
+        //   label: t("draftOrders.domain"),
+        //   to: "/draft-orders",
+        // },
+      ],
+    },
+    {
+      icon: <Tag />,
+      label: t("products.domain"),
+      to: "/products",
+      items: [
+        ...(requestsEnabled
+          ? [{ label: t("products.requests.domain"), to: "/products/requests" }]
+          : []),
+        {
+          label: t("offers.domain"),
+          to: "/offers",
+        },
+        {
+          label: t("collections.domain"),
+          to: "/collections",
+        },
+        {
+          label: t("categories.domain"),
+          to: "/categories",
+        },
+        // TODO: Enable when domin is introduced
+        // {
+        //   label: t("giftCards.domain"),
+        //   to: "/gift-cards",
+        // },
+      ],
+    },
+    {
+      icon: <Buildings />,
+      label: t("inventory.domain"),
+      to: "/inventory",
+      items: [
+        {
+          label: t("reservations.domain"),
+          to: "/reservations",
+        },
+      ],
+    },
+    {
+      icon: <Users />,
+      label: t("customers.domain"),
+      to: "/customers",
+      items: [
+        {
+          label: t("customerGroups.domain"),
+          to: "/customer-groups",
+        },
+      ],
+    },
+    {
+      icon: <ReceiptPercent />,
+      label: t("promotions.domain"),
+      to: "/promotions",
+      items: [
+        {
+          label: t("campaigns.domain"),
+          to: "/campaigns",
+        },
+      ],
+    },
+    {
+      icon: <CurrencyDollar />,
+      label: t("priceLists.domain"),
+      to: "/price-lists",
+    },
+    {
+      icon: <BuildingStorefront />,
+      label: t("stores.domain"),
+      to: "/stores",
+      items: [
+        {
+          label: t("reviews.domain"),
+          to: "/reviews",
+        },
+      ],
+    },
+    {
+      icon: <CreditCardRefresh />,
+      label: t("payouts.domain"),
+      to: "/payouts",
+      items: [
+        {
+          label: t("payoutAccounts.domain"),
+          to: "/payout-accounts",
+        },
+      ],
+    },
+  ];
+};
+
+>>>>>>> origin/upstream/2.5.0-pin
 const Searchbar = () => {
   const { t } = useTranslation();
   const { toggleSearch } = useSearch();
@@ -473,7 +583,7 @@ const Searchbar = () => {
       <button
         onClick={toggleSearch}
         className={clx(
-          "flex w-full items-center gap-x-2.5 rounded-md bg-ui-bg-subtle px-2 py-1 text-ui-fg-subtle outline-none transition-[padding] duration-200 ease-sidebar motion-reduce:transition-none group-data-[state=collapsed]/sidebar:px-1",
+          "flex w-full items-center gap-x-2.5 rounded-md bg-ui-bg-subtle px-2 py-1 text-ui-fg-subtle outline-hidden transition-[padding] duration-200 ease-sidebar motion-reduce:transition-none group-data-[state=collapsed]/sidebar:px-1",
           "hover:bg-ui-bg-subtle-hover",
           "focus-visible:shadow-borders-focus",
         )}

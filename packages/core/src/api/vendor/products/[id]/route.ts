@@ -14,7 +14,11 @@ import { productEditDeleteProductWorkflow } from "../../../../workflows/product-
 import { productEditUpdateProductWorkflow } from "../../../../workflows/product-edit/workflows/product-edit-update-product"
 import {
   enrichProductAttributes,
+<<<<<<< HEAD
   withoutLinkedAttributeValues,
+=======
+  enrichProductVariantAttributes,
+>>>>>>> origin/upstream/2.5.0-pin
   wrapProductVariantsWithOffers,
 } from "../../../utils"
 import { validateSellerOrGlobalShippingProfile } from "../../shipping-profiles/helpers"
@@ -55,7 +59,12 @@ export const GET = async (
     )
   }
 
-  await enrichProductAttributes(req.scope, [product])
+  await enrichProductAttributes(req.scope, [product], {
+    hideInternal: true,
+  })
+  await enrichProductVariantAttributes(req.scope, [product], {
+    hideInternal: true,
+  })
   await enrichProductChangeRequests(
     req.scope,
     [product] as Parameters<typeof enrichProductChangeRequests>[1]

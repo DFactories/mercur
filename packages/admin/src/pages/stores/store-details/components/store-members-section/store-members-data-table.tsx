@@ -219,7 +219,7 @@ const useColumns = (sellerId: string) => {
               <Badge
                 size="2xsmall"
                 color="grey"
-                className="flex-shrink-0"
+                className="shrink-0"
               >
                 {t("stores.members.mainAdmin")}
               </Badge>

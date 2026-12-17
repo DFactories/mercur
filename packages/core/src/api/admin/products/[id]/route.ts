@@ -15,11 +15,16 @@ import { HttpTypes } from "@mercurjs/types"
 import { updateProductsWorkflow } from "@medusajs/medusa/core-flows"
 import {
   enrichProductAttributes,
+<<<<<<< HEAD
   withoutLinkedAttributeValues,
+=======
+  enrichProductVariantAttributes,
+>>>>>>> origin/upstream/2.5.0-pin
   wrapProductVariantsWithOffers,
 } from "../../../utils"
 import { productEditDeleteProductWorkflow } from "../../../../workflows/product-edit/workflows/product-edit-delete-product"
 import { ProductWorkflowEvents } from "../../../../workflows/product/events"
+import { assertProductsHaveRequiredAttributes } from "../../../../workflows/product/steps/validate-products-required-attributes"
 import { AdminUpdateProductType } from "../validators"
 
 export const GET = async (
@@ -53,6 +58,7 @@ export const GET = async (
   }
 
   await enrichProductAttributes(req.scope, [product])
+  await enrichProductVariantAttributes(req.scope, [product])
 
   if (withOffers) {
     await wrapProductVariantsWithOffers(
@@ -81,6 +87,15 @@ export const POST = async (
         filters: { id: req.params.id },
       })).data[0]?.status === ProductStatus.PUBLISHED
     : false
+
+  if (publishing && !wasPublished) {
+    await assertProductsHaveRequiredAttributes(req.scope, {
+      product_ids: [req.params.id],
+      category_ids_by_product: update.categories
+        ? { [req.params.id]: update.categories.map((c) => c.id) }
+        : undefined,
+    })
+  }
 
   await updateProductsWorkflow(req.scope).run({
     input: {

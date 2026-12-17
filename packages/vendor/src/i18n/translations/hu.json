@@ -1549,7 +1549,14 @@
         "production_failure": "Gyártási hiba",
         "other": "Egyéb"
       },
-      "noteHint": "Adjon hozzá belső megjegyzést ehhez a reklamációhoz (csak a csapata számára látható)."
+      "noteHint": "Adjon hozzá belső megjegyzést ehhez a reklamációhoz (csak a csapata számára látható).",
+      "confirmTitle": "Reklamáció megerősítése",
+      "emptyItemsError": "Adjon hozzá legalább egy tételt a rendelésből",
+      "emptyState": {
+        "title": "Még nincsenek rekordok",
+        "inboundDescription": "Adjon hozzá legalább egy tételt a rendelésből a reklamáció létrehozásához",
+        "outboundDescription": "Opcionálisan hozzáadhat tételeket, amelyeket cserként szeretne küldeni"
+      }
     },
     "exchanges": {
       "create": "Csere létrehozása",
@@ -1563,6 +1570,11 @@
       "outboundShippingHint": "Válassza ki, melyik módszert szeretné használni.",
       "refundAmount": "Becsült különbség",
       "activeChangeError": "A rendelésen már van aktív rendelésmódosítás. Kérjük, fejezze be vagy törölje az előző módosítást.",
+      "emptyOutboundItemsError": "Adjon hozzá legalább egy tételt, amelyet a cserében elküld",
+      "emptyState": {
+        "inboundDescription": "Adjon hozzá legalább egy tételt a rendelésből a csere létrehozásához",
+        "outboundDescription": "Adjon hozzá legalább egy tételt, amelyet a cserében el szeretne küldeni"
+      },
       "actions": {
         "cancelExchange": {
           "successToast": "A csere sikeresen megszakítva."

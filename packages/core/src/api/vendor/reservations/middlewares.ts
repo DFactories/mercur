@@ -1,3 +1,4 @@
+import { validateAndTransformVendorQuery } from "../../utils/vendor-query-fields"
 import { requirePermission } from "../../utils"
 import {
   AuthenticatedMedusaRequest,
@@ -7,7 +8,6 @@ import {
 } from "@medusajs/framework/http"
 import {
   validateAndTransformBody,
-  validateAndTransformQuery,
 } from "@medusajs/framework"
 import {
   ContainerRegistrationKeys,
@@ -260,7 +260,7 @@ export const vendorReservationsMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/reservations",
     middlewares: [
       requirePermission("reservations", "view"),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetReservationsParams,
         vendorReservationQueryConfig.list
       ),
@@ -273,7 +273,7 @@ export const vendorReservationsMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/reservations/:id",
     middlewares: [
       requirePermission("reservations", "view"),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetReservationParams,
         vendorReservationQueryConfig.retrieve
       ),
@@ -287,7 +287,7 @@ export const vendorReservationsMiddlewares: MiddlewareRoute[] = [
       requirePermission("reservations", "edit"),
       validateAndTransformBody(VendorCreateReservation),
       assertCreateReservationOwnership,
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetReservationParams,
         vendorReservationQueryConfig.retrieve
       ),
@@ -301,7 +301,7 @@ export const vendorReservationsMiddlewares: MiddlewareRoute[] = [
       validateAndTransformBody(VendorUpdateReservation),
       assertReservationOwnership,
       assertUpdateReservationOwnership,
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetReservationParams,
         vendorReservationQueryConfig.retrieve
       ),

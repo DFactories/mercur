@@ -45,6 +45,7 @@ export const getSellerProductIds = async (
     }),
   ])
 
+<<<<<<< HEAD
   const allowlisted = (links as { product_id?: string | null }[]).map(
     (link) => link.product_id
   )
@@ -178,6 +179,123 @@ const productNotFound = (productId: string) =>
  * none, is changed by its maker and the operator only (owner's decision,
  * 2026-11-23).
  */
+=======
+  const ownSubmissions = ownProductIds.length
+    ? [
+        {
+          id: ownProductIds,
+          status: {
+            $in: [
+              ProductStatus.DRAFT,
+              ProductStatus.PROPOSED,
+              ProductStatus.REJECTED,
+            ],
+          },
+        },
+      ]
+    : []
+  const allowlistedIds = (allowlistLinks as { product_id: string | null }[])
+    .map((link) => link.product_id)
+    .filter((id): id is string => !!id)
+
+  return {
+    // A bare `null` compiles to `= NULL` in the index query builder, hence `$eq`.
+    index: {
+      $or: [
+        ...ownSubmissions,
+        {
+          status: ProductStatus.PUBLISHED,
+          product_seller: { id: { $eq: null } },
+        },
+        ...(allowlistedIds.length
+          ? [{ status: ProductStatus.PUBLISHED, id: allowlistedIds }]
+          : []),
+      ],
+    },
+    graph: async () => {
+      const restrictedFromSellerIds = await getProductIdsRestrictedFromSeller(
+        scope,
+        sellerId
+      )
+      return {
+        $or: [
+          ...ownSubmissions,
+          {
+            status: ProductStatus.PUBLISHED,
+            id: { $nin: restrictedFromSellerIds },
+          },
+        ],
+      }
+    },
+  }
+}
+
+export const isProductVisibleToSeller = async (
+  scope: MedusaContainer,
+  sellerId: string,
+  productId: string
+): Promise<boolean> => {
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+
+  const [ownProductIds, restrictedFromSellerIds, { data: [product] }] =
+    await promiseAll([
+      getSellerOwnedProductIds(scope, sellerId, [productId]),
+      getProductIdsRestrictedFromSeller(scope, sellerId, [productId]),
+      query.graph({
+        entity: "product",
+        fields: ["id", "status"],
+        filters: { id: productId },
+      }),
+    ])
+
+  if (!product) {
+    return false
+  }
+
+  return (
+    ownProductIds.includes(productId) ||
+    (product.status === ProductStatus.PUBLISHED &&
+      !restrictedFromSellerIds.includes(productId))
+  )
+}
+
+const getSellerManagedProductIds = async (
+  scope: MedusaContainer,
+  sellerId: string,
+  productIds: string[]
+): Promise<Set<string | null>> => {
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+
+  // A seller may manage a product it is assigned to (product_seller eligibility)
+  // OR a product it created (master-product authoring).
+  const [{ data }, createdIds] = await promiseAll([
+    query.graph({
+      entity: "product_seller",
+      fields: ["product_id"],
+      filters: {
+        seller_id: sellerId,
+        product_id: productIds,
+      },
+    }),
+    getSellerOwnedProductIds(scope, sellerId, productIds),
+  ])
+
+  return new Set<string | null>([
+    ...data.map(({ product_id }) => product_id),
+    ...createdIds,
+  ])
+}
+
+export const sellerOwnsProduct = async (
+  scope: MedusaContainer,
+  sellerId: string,
+  productId: string
+): Promise<boolean> =>
+  (await getSellerManagedProductIds(scope, sellerId, [productId])).has(
+    productId
+  )
+
+>>>>>>> origin/upstream/2.5.0-pin
 export const ensureSellerOwnsProduct = async (
   scope: MedusaContainer,
   sellerId: string,
@@ -203,6 +321,7 @@ export const getProductIdsSellerMayLink = async (
     return new Set()
   }
 
+<<<<<<< HEAD
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
 
   const [{ data: links }, { data: authored }, storeMade] = await promiseAll([
@@ -459,6 +578,14 @@ export const ensureSellerCanOfferOnVariants = async (
       v.product_id ?? null,
     ])
   )
+=======
+  const ownedProductIds = await getSellerManagedProductIds(
+    scope,
+    sellerId,
+    productIds
+  )
+  const missingProductId = productIds.find((id) => !ownedProductIds.has(id))
+>>>>>>> origin/upstream/2.5.0-pin
 
   const accessible = await getProductIdsAccessibleToSeller(
     scope,

@@ -2,8 +2,11 @@ import type * as Vite from "vite";
 import path from "path";
 import fs from "fs";
 import { createRequire } from "module";
+import type { Node } from "@babel/types";
+import { isStringLiteral, parse, traverse } from "./babel";
 import { getFileExports } from "./utils";
 import {
+    DEFAULT_IMAGE_FORMATS,
     LAYOUT_PREFERENCES_FILE,
     NAVIGATION_FILE,
     RESOLVED_ROUTES_MODULE,
@@ -85,6 +88,17 @@ function normalizeSep(file: string): string {
 
 const UI_MODULE_KEYS = ["admin_ui", "vendor_ui"];
 
+// Plugins Medusa's `defineConfig` loads by default whose admin extensions are
+// written for Medusa's own dashboard: they read its build-time globals
+// (`__AUTH_TYPE__`, `__JWT_TOKEN_STORAGE_KEY__`) and its `PermissionsProvider`
+// (`usePermissions` from `@medusajs/dashboard/hooks`), neither of which a Mercur
+// panel provides. `@medusajs/cloud` renders topbar and settings-sidebar widgets,
+// so including it breaks every page of the panel.
+const MEDUSA_DASHBOARD_ONLY_PLUGINS = new Set([
+    "@medusajs/draft-order",
+    "@medusajs/cloud",
+]);
+
 // `@medusajs/dashboard` declares `virtual:medusa/*` imports that are resolved
 // upstream by `@medusajs/admin-vite-plugin`. Mercur replaces those modules at
 // bundle time, so the runtime never actually loads them — but esbuild's
@@ -107,20 +121,214 @@ function isMedusaVirtualModule(id: string): boolean {
     return MEDUSA_VIRTUAL_MODULES.includes(id);
 }
 
+function packageName(specifier: string): string {
+    const parts = specifier.split("/");
+    return specifier.startsWith("@") ? `${parts[0]}/${parts[1]}` : parts[0];
+}
+
+// Walks node_modules the way Node does, without going through `exports`:
+// packages such as `@mercurjs/dashboard-shared` only export an `import`
+// condition, so `require.resolve` rejects them even though Vite resolves them.
+function findPackageDir(specifier: string, fromDir: string): string | null {
+    const name = packageName(specifier);
+    let dir = fromDir;
+    while (true) {
+        const candidate = path.join(dir, "node_modules", name, "package.json");
+        if (fs.existsSync(candidate)) return fs.realpathSync(path.dirname(candidate));
+        if (dir === path.dirname(dir)) return null;
+        dir = path.dirname(dir);
+    }
+}
+
+type ExportsTarget = string | null | ExportsTarget[] | { [key: string]: ExportsTarget };
+
+const EXPORT_CONDITIONS = ["browser", "import", "module", "development", "default"];
+
+function hasImportTarget(target: ExportsTarget | undefined): boolean {
+    if (typeof target === "string") return true;
+    if (!target) return false;
+    if (Array.isArray(target)) return target.some(hasImportTarget);
+    return EXPORT_CONDITIONS.some((condition) => hasImportTarget(target[condition]));
+}
+
+function findExportsTarget(
+    exportsField: ExportsTarget,
+    subpath: string,
+): ExportsTarget | undefined {
+    const isSubpathMap =
+        typeof exportsField === "object" &&
+        exportsField !== null &&
+        !Array.isArray(exportsField) &&
+        Object.keys(exportsField).some((key) => key.startsWith("."));
+
+    if (!isSubpathMap) return subpath === "." ? exportsField : undefined;
+
+    const map = exportsField as { [key: string]: ExportsTarget };
+    if (subpath in map) return map[subpath];
+
+    for (const [key, target] of Object.entries(map)) {
+        const star = key.indexOf("*");
+        if (star === -1) continue;
+        const prefix = key.slice(0, star);
+        const suffix = key.slice(star + 1);
+        if (
+            subpath.length > key.length - 1 &&
+            subpath.startsWith(prefix) &&
+            subpath.endsWith(suffix)
+        ) {
+            return target;
+        }
+    }
+    return undefined;
+}
+
+function isFile(file: string): boolean {
+    try {
+        return fs.statSync(file).isFile();
+    } catch {
+        return false;
+    }
+}
+
+function hasLegacySubpath(pkgDir: string, subpath: string): boolean {
+    const base = path.join(pkgDir, subpath);
+    return ["", ".js", ".mjs", ".cjs", ".json", "/index.js", "/index.mjs"].some((ext) =>
+        isFile(base + ext),
+    ) || isFile(path.join(base, "package.json"));
+}
+
+function isExportedFrom(pkgDir: string, specifier: string): boolean {
+    const name = packageName(specifier);
+    const subpath = specifier === name ? "." : `.${specifier.slice(name.length)}`;
+
+    let exportsField: ExportsTarget | undefined;
+    try {
+        exportsField = JSON.parse(fs.readFileSync(path.join(pkgDir, "package.json"), "utf-8")).exports;
+    } catch {
+        return false;
+    }
+
+    if (exportsField === undefined) {
+        return subpath === "." || hasLegacySubpath(pkgDir, subpath);
+    }
+    return hasImportTarget(findExportsTarget(exportsField, subpath));
+}
+
+function isResolvableFrom(specifier: string, fromDir: string): boolean {
+    try {
+        createRequire(path.join(fromDir, "noop.js")).resolve(specifier);
+        return true;
+    } catch {
+        const pkgDir = findPackageDir(specifier, fromDir);
+        return pkgDir !== null && isExportedFrom(pkgDir, specifier);
+    }
+}
+
 // Only force-prebundle deps that actually resolve from the app. Consuming apps
 // (e.g. templates) may not declare optional deps like `i18next` or
 // `@medusajs/dashboard` directly, and Vite warns for every unresolved entry in
 // `optimizeDeps.include`.
 function filterResolvableDeps(specifiers: string[], fromDir: string): string[] {
-    const require = createRequire(path.join(fromDir, "noop.js"));
-    return specifiers.filter((specifier) => {
-        try {
-            require.resolve(specifier);
-            return true;
-        } catch {
-            return false;
-        }
+    return specifiers.filter((specifier) => isResolvableFrom(specifier, fromDir));
+}
+
+function readImportSpecifiers(file: string): string[] {
+    let ast: ReturnType<typeof parse>;
+    try {
+        ast = parse(fs.readFileSync(file, "utf-8"), { sourceType: "module", plugins: ["jsx"] });
+    } catch {
+        return [];
+    }
+
+    const specifiers: string[] = [];
+    const addSource = (source: Node | null | undefined) => {
+        if (source && isStringLiteral(source)) specifiers.push(source.value);
+    };
+
+    traverse(ast, {
+        ImportDeclaration: (p) => addSource(p.node.source),
+        ExportNamedDeclaration: (p) => addSource(p.node.source),
+        ExportAllDeclaration: (p) => addSource(p.node.source),
+        ImportExpression: (p) => addSource(p.node.source),
+        CallExpression: (p) => {
+            if (p.node.callee.type === "Import") addSource(p.node.arguments[0]);
+        },
     });
+
+    return specifiers;
+}
+
+function collectBareImports(entryFile: string): string[] {
+    const bare = new Set<string>();
+    const visited = new Set<string>();
+    const queue = [entryFile];
+
+    while (queue.length) {
+        const file = queue.pop()!;
+        if (visited.has(file) || !isFile(file)) continue;
+        visited.add(file);
+
+        for (const specifier of readImportSpecifiers(file)) {
+            if (specifier.startsWith(".")) {
+                queue.push(path.resolve(path.dirname(file), specifier));
+            } else if (!specifier.startsWith("/") && !specifier.includes(":")) {
+                bare.add(specifier);
+            }
+        }
+    }
+
+    return [...bare];
+}
+
+type ExtensionDeps = {
+    optimizeDeps: string[];
+    aliases: Map<string, string>;
+};
+
+function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Vite only pre-bundles bare imports whose importer sits outside node_modules,
+// so a prebuilt plugin entry loaded from node_modules would ship its imports
+// (and their CommonJS dependencies) to the browser untransformed. Prefer the
+// app's copy so singletons stay shared with the panel; otherwise point Vite at
+// the plugin's own copy with the nested `plugin > dep` syntax. When the plugin
+// is only installed next to the Medusa config (e.g. `packages/api` beside
+// `apps/admin`), the nested syntax can't reach it from the app root, so alias
+// the dependency to the plugin's copy: Vite's pre-alias step pre-bundles an
+// aliased bare import whatever its importer.
+function resolveExtensionDeps(
+    extFile: string,
+    pluginName: string | null,
+    pluginRoot: string,
+    root: string,
+): ExtensionDeps {
+    const pluginReachable =
+        pluginName !== null && findPackageDir(pluginName, root) === pluginRoot;
+
+    const optimizeDeps: string[] = [];
+    const aliases = new Map<string, string>();
+
+    for (const specifier of collectBareImports(extFile)) {
+        if (isResolvableFrom(specifier, root)) {
+            optimizeDeps.push(specifier);
+            continue;
+        }
+        if (!isResolvableFrom(specifier, pluginRoot)) continue;
+
+        if (pluginReachable) {
+            optimizeDeps.push(`${pluginName} > ${specifier}`);
+            continue;
+        }
+
+        const pkgDir = findPackageDir(specifier, pluginRoot);
+        if (!pkgDir) continue;
+        aliases.set(packageName(specifier), pkgDir);
+        optimizeDeps.push(specifier);
+    }
+
+    return { optimizeDeps, aliases };
 }
 
 function resolveMedusaVirtualModule(id: string): string {
@@ -193,9 +401,16 @@ function resolvePluginRoot(
     }
 }
 
-function resolvePluginExtensions(plugins: any[], configDir: string, appType: "admin" | "vendor"): string[] {
+function resolvePluginExtensions(
+    plugins: Array<string | { resolve?: unknown } | null | undefined>,
+    configDir: string,
+    appType: "admin" | "vendor",
+    root: string,
+): { extensions: string[]; optimizeDeps: string[]; aliases: Map<string, string> } {
     const nodeModulesRoot = findNodeModulesRoot(configDir);
     const extensions: string[] = [];
+    const optimizeDeps: string[] = [];
+    const aliases = new Map<string, string>();
 
     for (const plugin of plugins) {
         const resolve = typeof plugin === "string" ? plugin : plugin?.resolve;
@@ -221,10 +436,20 @@ function resolvePluginExtensions(plugins: any[], configDir: string, appType: "ad
         );
         if (fs.existsSync(extFile)) {
             extensions.push(extFile);
+            const deps = resolveExtensionDeps(
+                extFile,
+                resolve.startsWith(".") ? null : resolve,
+                pluginRoot,
+                root,
+            );
+            optimizeDeps.push(...deps.optimizeDeps);
+            for (const [name, dir] of deps.aliases) {
+                if (!aliases.has(name)) aliases.set(name, dir);
+            }
         }
     }
 
-    return extensions;
+    return { extensions, optimizeDeps, aliases };
 }
 
 function trimTrailingSlashes(value: string): string {
@@ -237,12 +462,19 @@ function trimTrailingSlashes(value: string): string {
     return end === value.length ? value : value.slice(0, end);
 }
 
+<<<<<<< HEAD
 /**
  * Exported for testing. The rule worth pinning is that a caller-supplied
  * `vendorUrl` survives a Medusa config that cannot be read — which is the
  * normal case in a panel image, built without the backend's secrets.
  */
 export async function loadMedusaConfig(
+=======
+const isTruthy = (value: string | undefined) =>
+    value !== undefined && ["1", "true", "yes"].includes(value.toLowerCase());
+
+async function loadMedusaConfig(
+>>>>>>> origin/upstream/2.5.0-pin
     medusaConfigPath: string,
     root: string,
     options: {
@@ -252,8 +484,11 @@ export async function loadMedusaConfig(
 ): Promise<{
     base?: string;
     pluginExtensions: string[];
+    pluginOptimizeDeps: string[];
+    pluginAliases: Map<string, string>;
     projectDir?: string;
     vendorAppUrl?: string;
+    telemetryEnabled: boolean;
 }> {
     const configDir = path.dirname(medusaConfigPath);
 
@@ -328,9 +563,13 @@ export async function loadMedusaConfig(
         const plugins =
             medusaConfig?.plugins?.filter(
                 (plugin: { resolve: string }) =>
-                    plugin.resolve !== "@medusajs/draft-order",
+                    !MEDUSA_DASHBOARD_ONLY_PLUGINS.has(plugin.resolve),
             ) ?? [];
-        const pluginExtensions = resolvePluginExtensions(plugins, configDir, appType);
+        const {
+            extensions: pluginExtensions,
+            optimizeDeps: pluginOptimizeDeps,
+            aliases: pluginAliases,
+        } = resolvePluginExtensions(plugins, configDir, appType, root);
 
         // The Medusa project's own panel extensions live beside its backend code,
         // as `src/admin` does for Medusa's admin.
@@ -340,7 +579,18 @@ export async function loadMedusaConfig(
                 ? projectCandidate
                 : undefined;
 
-        return { base, pluginExtensions, projectDir, vendorAppUrl };
+        const telemetryEnabled =
+            medusaConfig?.projectConfig?.mercur?.telemetry !== false;
+
+        return {
+            base,
+            pluginExtensions,
+            pluginOptimizeDeps,
+            pluginAliases,
+            projectDir,
+            vendorAppUrl,
+            telemetryEnabled,
+        };
     } catch (error) {
         // Don't fail the build — but never fail silently either: without the Medusa config
         // the panel is built with base "/" and no plugin extensions, and a panel served
@@ -351,8 +601,17 @@ export async function loadMedusaConfig(
                 `Building with base "/" and no plugin extensions — if this panel is served ` +
                 `under a sub-path (e.g. /dashboard), its assets will not resolve.`,
         );
+<<<<<<< HEAD
         // Whatever else is lost here, a caller-supplied vendor URL survives.
         return { pluginExtensions: [], vendorAppUrl: configuredVendorUrl };
+=======
+        return {
+            pluginExtensions: [],
+            pluginOptimizeDeps: [],
+            pluginAliases: new Map(),
+            telemetryEnabled: true,
+        };
+>>>>>>> origin/upstream/2.5.0-pin
     }
 }
 
@@ -372,7 +631,15 @@ export function mercurDashboardPlugin(pluginConfig: MercurConfig): Vite.Plugin {
                 root,
                 pluginConfig.medusaConfigPath,
             );
-            const { base, pluginExtensions, projectDir, vendorAppUrl } = await loadMedusaConfig(
+            const {
+                base,
+                pluginExtensions,
+                pluginOptimizeDeps,
+                pluginAliases,
+                projectDir,
+                vendorAppUrl,
+                telemetryEnabled,
+            } = await loadMedusaConfig(
                 medusaConfigPath,
                 root,
                 {
@@ -384,6 +651,15 @@ export function mercurDashboardPlugin(pluginConfig: MercurConfig): Vite.Plugin {
             const srcDir = path.join(root, "src");
             const backendUrl = pluginConfig.backendUrl ?? "http://localhost:9000";
             const imageLimit = pluginConfig.imageLimit ?? 2 * 1024 * 1024;
+            const envTelemetryDisabled =
+                isTruthy(process.env.MERCUR_DISABLE_TELEMETRY) ||
+                isTruthy(process.env.DO_NOT_TRACK);
+            const topbar = {
+                feedback:
+                    pluginConfig.topbar?.feedback ??
+                    (telemetryEnabled && !envTelemetryDisabled),
+                version: pluginConfig.topbar?.version ?? true,
+            };
 
             config = {
                 ...pluginConfig,
@@ -394,6 +670,8 @@ export function mercurDashboardPlugin(pluginConfig: MercurConfig): Vite.Plugin {
                 projectDir,
                 pluginExtensions,
                 imageLimit,
+                imageFormats: pluginConfig.imageFormats ?? DEFAULT_IMAGE_FORMATS,
+                topbar,
             };
 
             return {
@@ -402,27 +680,45 @@ export function mercurDashboardPlugin(pluginConfig: MercurConfig): Vite.Plugin {
                     __BACKEND_URL__: JSON.stringify(config.backendUrl),
                     __BASE__: JSON.stringify(config.base || "/"),
                     __VENDOR_URL__: JSON.stringify(vendorAppUrl || ""),
+                    __AUTH_TYPE__: JSON.stringify(process.env.ADMIN_AUTH_TYPE || "session"),
+                    __JWT_TOKEN_STORAGE_KEY__: JSON.stringify(
+                        process.env.ADMIN_JWT_TOKEN_STORAGE_KEY || "",
+                    ),
                 },
                 resolve: {
                     dedupe: ["i18next", "react-i18next", "react", "react-dom"],
+                    alias: [...pluginAliases].map(([name, dir]) => ({
+                        find: new RegExp(`^${escapeRegExp(name)}(?=/|$)`),
+                        replacement: dir,
+                    })),
                 },
                 optimizeDeps: {
                     exclude: [...VIRTUAL_MODULES, ...MEDUSA_VIRTUAL_MODULES],
-                    include: filterResolvableDeps(
-                        [
-                            "react",
-                            "react/jsx-runtime",
-                            "react-dom/client",
-                            "react-router-dom",
-                            "react-i18next",
-                            "i18next",
-                            "@medusajs/ui",
-                            "@medusajs/dashboard",
-                            "@mercurjs/client",
-                            "@tanstack/react-query",
-                        ],
-                        root,
-                    ),
+                    include: [
+                        ...new Set([
+                            ...filterResolvableDeps(
+                                [
+                                    "react",
+                                    "react/jsx-runtime",
+                                    "react-dom/client",
+                                    "react-router-dom",
+                                    "react-i18next",
+                                    "i18next",
+                                    "@medusajs/ui",
+                                    "@medusajs/icons",
+                                    "@medusajs/dashboard",
+                                    "@mercurjs/client",
+                                    "@mercurjs/dashboard-shared",
+                                    "@mercurjs/dashboard-sdk",
+                                    "@tanstack/react-query",
+                                    "@tanstack/react-table",
+                                    "react-hook-form",
+                                ],
+                                root,
+                            ),
+                            ...pluginOptimizeDeps,
+                        ]),
+                    ],
                 },
             };
         },

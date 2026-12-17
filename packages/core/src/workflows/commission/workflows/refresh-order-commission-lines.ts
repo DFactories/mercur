@@ -7,7 +7,6 @@ import {
   type Hook,
   type ReturnWorkflow,
 } from "@medusajs/framework/workflows-sdk"
-import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
 import {
   CommissionCalculationContext,
   CommissionLineDTO,
@@ -15,7 +14,11 @@ import {
 
 import {
   getCommissionLinesStep,
+<<<<<<< HEAD
   resolvePromotionCostSharesStep,
+=======
+  resolveCommissionContextsStep,
+>>>>>>> origin/upstream/2.5.0-pin
   upsertCommissionLinesStep,
 } from "../steps"
 
@@ -46,6 +49,12 @@ const orderFields = [
 
 export type RefreshOrderCommissionLinesWorkflowInput = {
   order_ids: string[]
+  /**
+   * Calculation contexts the caller already holds (checkout builds them from
+   * the cart it just split). When given, the orders are not read again and the
+   * lines are created rather than upserted.
+   */
+  contexts?: CommissionCalculationContext[]
 }
 
 export const refreshOrderCommissionLinesWorkflowId = "refresh-order-commission-lines"
@@ -88,9 +97,11 @@ export const refreshOrderCommissionLinesWorkflow: ReturnWorkflow<
   function (
     input: WorkflowData<RefreshOrderCommissionLinesWorkflowInput>
   ) {
-    const { data: orders } = useQueryGraphStep({
-      entity: "order",
+    const commissionContexts = resolveCommissionContextsStep({
+      order_ids: input.order_ids,
+      contexts: input.contexts,
       fields: orderFields,
+<<<<<<< HEAD
       filters: { id: input.order_ids },
       options: {
         throwIfKeyNotFound: true,
@@ -157,6 +168,8 @@ export const refreshOrderCommissionLinesWorkflow: ReturnWorkflow<
           marketplace_borne_discount: marketplaceBorne(method.adjustments),
         })),
       }))
+=======
+>>>>>>> origin/upstream/2.5.0-pin
     })
 
     const setCommissionContext = createHook("setCommissionContext", {
@@ -172,8 +185,11 @@ export const refreshOrderCommissionLinesWorkflow: ReturnWorkflow<
 
     const commissionLines = getCommissionLinesStep(contexts)
 
+    const createOnly = transform({ input }, ({ input }) => !!input.contexts)
+
     const upsertedCommissionLines = upsertCommissionLinesStep({
       commission_lines: commissionLines,
+      create_only: createOnly,
     })
 
     const commissionLinesUpserted = createHook("commissionLinesUpserted", {

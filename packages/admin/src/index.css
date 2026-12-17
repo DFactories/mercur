@@ -1,5 +1,7 @@
-@import "@medusajs/dashboard/css";
+@import "tailwindcss";
+@import "@medusajs/ui-preset/theme.css";
 
+<<<<<<< HEAD
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -45,4 +47,13 @@ span.txt-compact-xsmall-plus.rounded-md.border.pl-0.pr-1 {
  */
 [dir="rtl"] [class*="space-x-"] > :not([hidden]) ~ :not([hidden]) {
   --tw-space-x-reverse: 1;
+=======
+@source "../../dashboard-shared/src";
+@source "../node_modules/@medusajs/ui/dist";
+
+@theme {
+  /* Strong ease-out; the built-in curves are too weak to read as
+     intentional on the sidebar collapse. */
+  --ease-sidebar: cubic-bezier(0.2, 0, 0, 1);
+>>>>>>> origin/upstream/2.5.0-pin
 }

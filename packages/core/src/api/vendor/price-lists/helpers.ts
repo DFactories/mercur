@@ -290,3 +290,100 @@ export const fetchPriceListPriceIdsForProduct = async (
 
   return productPrices.map((price: any) => price.id)
 }
+<<<<<<< HEAD
+=======
+
+export const validatePriceListPrices = async (
+  scope: MedusaContainer,
+  priceListId: string,
+  priceIds: string[]
+) => {
+  const ids = Array.from(new Set(priceIds))
+  if (!ids.length) {
+    return
+  }
+
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+
+  const { data: prices } = await query.graph({
+    entity: "price",
+    filters: { id: ids, price_list_id: priceListId },
+    fields: ["id"],
+  })
+
+  const owned = new Set(prices.map((price) => price.id))
+  const missing = ids.find((id) => !owned.has(id))
+
+  if (missing) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      `Price with id: ${missing} was not found`
+    )
+  }
+}
+
+type PriceWithOfferRule = {
+  variant_id: string
+  rules?: Record<string, string>
+}
+
+// Offer prices live on the variant's price set, which every seller's offer of
+// that variant shares; only the offer_id rule keeps a price from applying to
+// other sellers' offers.
+const ALLOWED_PRICE_RULES = new Set(["offer_id", "region_id"])
+
+export const validateSellerPriceListPriceOffers = async (
+  scope: MedusaContainer,
+  sellerId: string,
+  prices: PriceWithOfferRule[]
+) => {
+  if (!prices.length) {
+    return
+  }
+
+  for (const price of prices) {
+    if (!price.rules?.offer_id) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        "Price list prices must be scoped to an offer with an offer_id rule"
+      )
+    }
+
+    const unsupported = Object.keys(price.rules).find(
+      (attribute) => !ALLOWED_PRICE_RULES.has(attribute)
+    )
+    if (unsupported) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `Price rule ${unsupported} is not allowed`
+      )
+    }
+  }
+
+  const offerIds = Array.from(
+    new Set(prices.map((price) => price.rules!.offer_id))
+  )
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+
+  const { data: offers } = await query.graph({
+    entity: "offer",
+    filters: { id: offerIds, seller_id: sellerId },
+    fields: ["id", "variant_id"],
+  })
+
+  const variantByOffer = new Map(
+    offers.map((offer) => [offer.id, offer.variant_id])
+  )
+
+  for (const price of prices) {
+    const offerId = price.rules!.offer_id
+
+    if (variantByOffer.get(offerId) !== price.variant_id) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        `Offer with id: ${offerId} was not found`
+      )
+    }
+  }
+}
+>>>>>>> origin/upstream/2.5.0-pin

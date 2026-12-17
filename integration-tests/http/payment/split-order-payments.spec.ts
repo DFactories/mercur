@@ -1,11 +1,17 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import {
+    IEventBusModuleService,
     IRegionModuleService,
     ISalesChannelModuleService,
     MedusaContainer,
 } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import {
+    ContainerRegistrationKeys,
+    Modules,
+    PaymentEvents,
+} from "@medusajs/framework/utils"
 import { createCustomerUser } from "../../helpers/create-customer-user"
+import { createSellerUser } from "../../helpers/create-seller-user"
 import {
     adminHeaders,
     createAdminUser,
@@ -297,6 +303,204 @@ medusaIntegrationTestRunner({
                 })
             })
 
+            describe("vendor payment access", () => {
+                it("does not let a seller read the shared payment of a multi-seller cart", async () => {
+                    const { orderA } = await checkoutBothSellers()
+                    const payment = await cartPayment(orderA)
+
+                    const response = await api
+                        .get(`/vendor/payments/${payment.id}`, sellerA.headers)
+                        .catch((e) => e.response)
+
+                    expect(response.status).toEqual(400)
+                    expect(response.data.payment).toBeUndefined()
+                })
+
+                it("does not let a seller refund the shared payment of a multi-seller cart", async () => {
+                    const { orderA, orderB } = await checkoutBothSellers()
+                    const payment = await cartPayment(orderA)
+                    await capture(payment.id)
+
+                    const response = await api
+                        .post(
+                            `/vendor/payments/${payment.id}/refund`,
+                            { amount: 500 },
+                            sellerA.headers
+                        )
+                        .catch((e) => e.response)
+
+                    expect(response.status).toEqual(400)
+                    expect(
+                        transactionsOf(await getOrder(orderA), "refund")
+                    ).toEqual([])
+                    expect(
+                        transactionsOf(await getOrder(orderB), "refund")
+                    ).toEqual([])
+                })
+
+                it("never returns the provider data of a seller's own payment", async () => {
+                    const { orderA } = await checkout([sellerA.offer.id])
+                    const payment = await cartPayment(orderA)
+
+                    const response = await api.get(
+                        `/vendor/payments/${payment.id}?fields=id,amount,data,payment_session.data,payment_session.context`,
+                        sellerA.headers
+                    )
+
+                    expect(response.status).toEqual(200)
+                    expect(response.data.payment.id).toEqual(payment.id)
+                    expect(response.data.payment.data).toBeUndefined()
+                    expect(
+                        response.data.payment.payment_session?.data
+                    ).toBeUndefined()
+                    expect(
+                        response.data.payment.payment_session?.context
+                    ).toBeUndefined()
+                })
+            })
+
+            describe("vendor access to the buyer's cart", () => {
+                it("does not expose the cart through an offer's line items", async () => {
+                    const { orderA } = await checkoutBothSellers()
+                    expect(orderA).toBeDefined()
+
+                    const response = await api.get(
+                        `/vendor/offers/${sellerA.offer.id}?fields=id,line_items.id,line_items.cart_id,line_items.cart.payment_collection.amount,line_items.cart.payment_collection_link.payment_collection.amount`,
+                        sellerA.headers
+                    )
+
+                    expect(response.status).toEqual(200)
+                    expect(response.data.offer.id).toEqual(sellerA.offer.id)
+                    expect(response.data.offer.line_items).toBeUndefined()
+                    expect(JSON.stringify(response.data)).not.toMatch(/"cart(_id)?":/)
+                })
+
+                it("does not expose the cart or its id on the seller's order", async () => {
+                    const { orderA } = await checkoutBothSellers()
+
+                    const response = await api.get(
+                        `/vendor/orders/${orderA}?fields=+cart.id,+cart.email,+cart.payment_collection.amount`,
+                        sellerA.headers
+                    )
+
+                    expect(response.status).toEqual(200)
+                    expect(response.data.order.cart).toBeUndefined()
+                    expect(JSON.stringify(response.data)).not.toMatch(/"cart(_id)?":/)
+                })
+
+                it("strips provider data from the payment sessions on the seller's order", async () => {
+                    const { orderA } = await checkout([sellerA.offer.id])
+
+                    const response = await api.get(
+                        `/vendor/orders/${orderA}`,
+                        sellerA.headers
+                    )
+
+                    expect(response.status).toEqual(200)
+                    const [collection] = response.data.order.payment_collections
+                    expect(collection.payments.length).toBeGreaterThan(0)
+                    collection.payments.forEach((p: any) =>
+                        expect(p.data).toBeUndefined()
+                    )
+                    collection.payment_sessions.forEach((s: any) => {
+                        expect(s.data).toBeUndefined()
+                        expect(s.context).toBeUndefined()
+                    })
+                })
+
+                it("scopes the cart's shared payment collection to the seller's own order", async () => {
+                    const { orderA } = await checkoutBothSellers()
+
+                    const response = await api.get(
+                        `/vendor/orders/${orderA}?fields=id,payment_collections.amount,payment_collections.authorized_amount,payment_collections.payments.amount`,
+                        sellerA.headers
+                    )
+
+                    expect(response.status).toEqual(200)
+                    const { order } = response.data
+                    const [collection] = order.payment_collections
+                    expect(Number(order.total)).toEqual(SELLER_A_TOTAL)
+                    expect(Number(collection.amount)).toEqual(SELLER_A_TOTAL)
+                    expect(collection.raw_amount).toBeUndefined()
+                    collection.payments.forEach((p: any) =>
+                        expect(Number(p.amount)).toEqual(SELLER_A_TOTAL)
+                    )
+                })
+            })
+
+            describe("vendor access to other sellers' orders", () => {
+                const expectNoOrderOf = (data: unknown, orderId: string) =>
+                    expect(JSON.stringify(data)).not.toContain(orderId)
+
+                it("does not reach a sibling order through the order group", async () => {
+                    const { orderA, orderB } = await checkoutBothSellers()
+
+                    const response = await api.get(
+                        `/vendor/orders/${orderA}?fields=id,order_group.total,order_group.orders.id,order_group.orders.email,order_group.orders.shipping_address.address_1`,
+                        sellerA.headers
+                    )
+
+                    expect(response.status).toEqual(200)
+                    expect(response.data.order.id).toEqual(orderA)
+                    expect(response.data.order.order_group).toBeUndefined()
+                    expectNoOrderOf(response.data, orderB)
+                })
+
+                it("does not reach other orders through the shared region, sales channel or buyer", async () => {
+                    const { orderA, orderB } = await checkoutBothSellers()
+
+                    const response = await api.get(
+                        `/vendor/orders/${orderA}?fields=id,region.orders.id,sales_channel.orders.id,customer.orders.id,items.offer.order_line_items.order.id`,
+                        sellerA.headers
+                    )
+
+                    expect(response.status).toEqual(200)
+                    expect(response.data.order.id).toEqual(orderA)
+                    expectNoOrderOf(response.data, orderB)
+                })
+
+                it("does not let a seller without orders list the marketplace's orders", async () => {
+                    const { orderA, orderB } = await checkoutBothSellers()
+                    const pending = await createSellerUser(appContainer, {
+                        email: "split-payment-pending@test.com",
+                        name: "SplitPayPending",
+                    })
+
+                    const routes = [
+                        `/vendor/sales-channels?fields=id,orders.id,orders.email`,
+                        `/vendor/regions?fields=id,orders.id,orders.email`,
+                        `/vendor/customers?fields=id,orders.id,orders.email`,
+                        `/vendor/stock-locations?fields=id,sales_channels.orders.id`,
+                        `/vendor/sellers/me?fields=id,orders.id,orders.region.orders.id`,
+                    ]
+
+                    for (const route of routes) {
+                        const response = await api
+                            .get(route, pending.headers)
+                            .catch((e) => e.response)
+
+                        expect(response.status).toEqual(200)
+                        expectNoOrderOf(response.data, orderA)
+                        expectNoOrderOf(response.data, orderB)
+                        expect(JSON.stringify(response.data)).not.toContain(
+                            customerEmail
+                        )
+                    }
+                })
+
+                it("answers a shipping option query that walks from the shipping profile onto the offer's seller", async () => {
+                    const response = await api.get(
+                        `/vendor/shipping-options?fields=id,shipping_profile.offers.seller.id`,
+                        { ...sellerA.headers, timeout: 15000 }
+                    )
+
+                    expect(response.status).toEqual(200)
+                    expect(JSON.stringify(response.data)).not.toContain(
+                        sellerB.sellerId
+                    )
+                })
+            })
+
             describe("before capture", () => {
                 it("keeps the orders on the cart's shared payment collection", async () => {
                     const { orderA, orderB } = await checkoutBothSellers()
@@ -530,6 +734,82 @@ medusaIntegrationTestRunner({
                             "canceled"
                         )
                     })
+                })
+            })
+
+            describe("payment.captured event", () => {
+                const listenToPaymentCaptured = () => {
+                    const eventBus = appContainer.resolve<IEventBusModuleService>(
+                        Modules.EVENT_BUS
+                    )
+                    const paymentIds: string[] = []
+                    const subscriber = async ({
+                        data,
+                    }: {
+                        data: { id: string }
+                    }) => {
+                        paymentIds.push(data.id)
+                    }
+                    const context = {
+                        subscriberId: `count-payment-captured-${Date.now()}`,
+                    }
+                    eventBus.subscribe(PaymentEvents.CAPTURED, subscriber, context)
+
+                    return {
+                        paymentIds,
+                        stop: () =>
+                            eventBus.unsubscribe(
+                                PaymentEvents.CAPTURED,
+                                subscriber,
+                                context
+                            ),
+                    }
+                }
+
+                it("is emitted once for every payment that gained a capture", async () => {
+                    const { orderA, orderB } = await checkoutBothSellers()
+                    const cartPaymentId = (await cartPayment(orderA)).id
+
+                    const listener = listenToPaymentCaptured()
+                    await captureEverything(orderA, orderB)
+                    await new Promise((r) => setTimeout(r, 1500))
+                    listener.stop()
+
+                    expect([...listener.paymentIds].sort()).toEqual(
+                        [
+                            cartPaymentId,
+                            (await orderPayment(orderA)).id,
+                            (await orderPayment(orderB)).id,
+                        ].sort()
+                    )
+                })
+
+                it("is not emitted again when an order total exceeds its payment", async () => {
+                    const { orderA, orderB } = await checkoutBothSellers()
+                    await captureEverything(orderA, orderB)
+
+                    await api.post(
+                        `/admin/payments/${(await orderPayment(orderA)).id}/refund`,
+                        { amount: 1000 },
+                        adminHeaders
+                    )
+
+                    const listener = listenToPaymentCaptured()
+                    await capture((await cartPayment(orderA)).id).catch(
+                        (e) => e.response
+                    )
+                    await new Promise((r) => setTimeout(r, 3000))
+                    listener.stop()
+
+                    expect(listener.paymentIds.length).toBeLessThanOrEqual(1)
+
+                    const b = await getOrder(orderB)
+                    expect(transactionsOf(b, "capture")).toEqual([
+                        SELLER_B_TOTAL,
+                    ])
+                    expect(amounts((await orderPayment(orderB)).captures)).toEqual([
+                        SELLER_B_TOTAL,
+                    ])
                 })
             })
         })

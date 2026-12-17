@@ -3,7 +3,11 @@ import fs from "fs/promises";
 import os from "os";
 import path from "path";
 
+<<<<<<< HEAD
 import shipped from "../../routes-manifest.json";
+=======
+import bundledManifest from "../../routes-manifest.json";
+>>>>>>> origin/upstream/2.5.0-pin
 
 const FETCH_TIMEOUT_MS = 5000;
 
@@ -15,6 +19,7 @@ function cacheFilePath(url: string): string {
 }
 
 /**
+<<<<<<< HEAD
  * The baseline Medusa + Mercur core route map: the manifest this CLI was built
  * with (`routes-manifest` runs before every build).
  *
@@ -26,12 +31,25 @@ function cacheFilePath(url: string): string {
  *
  * `MERCUR_ROUTES_MANIFEST_URL` still fetches a hosted manifest; each successful
  * fetch is cached to a temp file and used when a later fetch fails.
+=======
+ * Resolve the baseline Medusa + Mercur core route map. By default this is the
+ * manifest bundled with the installed CLI, so the generated types match the
+ * installed versions. `MERCUR_ROUTES_MANIFEST_URL` points it at a hosted
+ * manifest instead; each successful fetch is cached to a temp file and the last
+ * cached copy is used if a later fetch fails (e.g. no network).
+>>>>>>> origin/upstream/2.5.0-pin
  */
 export async function loadBaselineRoutes(): Promise<RouteManifest> {
     const url = process.env.MERCUR_ROUTES_MANIFEST_URL;
     if (!url) {
+<<<<<<< HEAD
         return shipped;
     }
+=======
+        return { ...(bundledManifest as RouteManifest) };
+    }
+
+>>>>>>> origin/upstream/2.5.0-pin
     const cachePath = cacheFilePath(url);
 
     try {

@@ -8,6 +8,7 @@ import {
 } from "@medusajs/framework/utils"
 import { HttpTypes, ProductChangeDTO } from "@mercurjs/types"
 
+import { enrichVariantAttributes } from "../../../../../utils"
 import { productEditUpdateVariantsWorkflow } from "../../../../../../workflows/product-edit/workflows/product-edit-update-variants"
 import { getProductIdsAccessibleToSeller } from "../../../helpers"
 import { VendorUpdateProductVariantType } from "../../../validators"
@@ -33,6 +34,7 @@ export const GET = async (
     )
   }
 
+<<<<<<< HEAD
   const changeable = await getProductIdsAccessibleToSeller(
     req.scope,
     req.seller_context!.seller_id,
@@ -45,6 +47,11 @@ export const GET = async (
       is_editable: changeable.has(req.params.id),
     }),
   })
+=======
+  await enrichVariantAttributes(req.scope, [variant], { hideInternal: true })
+
+  res.json({ variant })
+>>>>>>> origin/upstream/2.5.0-pin
 }
 
 export const POST = async (

@@ -13,6 +13,7 @@ import {
     Modules,
     OrderStatus,
     OrderWorkflowEvents,
+    PaymentEvents,
 } from "@medusajs/framework/utils"
 import {
     createHook,
@@ -40,12 +41,14 @@ import { createOrderGroupStep } from "../../order-group"
 import { OrderGroupWorkflowEvents } from "../../events"
 import {
     getPromotionSellerIdsStep,
-    mirrorLineItemOfferLinksToOrderStep,
     validateSellerCartItemsStep,
     validateSellerCartShippingStep,
 } from "../steps"
 import {
     allocateCreditLines,
+    buildOrderCommissionContexts,
+    CommissionCartItem,
+    CommissionCartShippingMethod,
     completeCartFields,
     isAdjustmentInSellerScope,
     prepareAdjustmentsData,
@@ -55,12 +58,14 @@ import {
     PromotionSellerIds,
 } from "../utils"
 import { registerUsageStep } from "../../promotion"
-import { createLinksStep } from "../../common/steps"
-import { splitCapturedCartPaymentWorkflow } from "../../payment/workflows/split-order-payments"
 import { refreshOrderCommissionLinesWorkflow } from "../../commission/workflows/refresh-order-commission-lines"
+import { createLinksStep } from "../../common/steps"
 import {
     prepareOfferInventoryInput,
     requiredOfferFieldsForInventoryConfirmation,
+    salesChannelLocationCacheTags,
+    salesChannelLocationFields,
+    toSalesChannelLocationIds,
 } from "../../offer/utils"
 
 type CompleteCartWithSplitOrdersWorkflowInput = {
@@ -76,8 +81,12 @@ export type SetOrderStatusHookResult =
     | undefined
 
 // Lock timeout/ttl and retentionTime are seconds, the same units the native
-// completeCartWorkflow uses.
+// completeCartWorkflow uses. The execution is kept for an hour, not Medusa's
+// three days: nothing reads it back after the response, and every checkout
+// otherwise leaves its full checkpoint (the cart graph at each step) in the
+// workflow store for days.
 export const THREE_DAYS = 3 * 24 * 60 * 60
+export const ONE_HOUR = 60 * 60
 export const THIRTY_SECONDS = 30
 export const TWO_MINUTES = 2 * 60
 
@@ -86,7 +95,7 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
         name: "complete-cart-with-split-orders",
         store: true,
         idempotent: false,
-        retentionTime: THREE_DAYS,
+        retentionTime: ONE_HOUR,
     },
     (input: CompleteCartWithSplitOrdersWorkflowInput) => {
         // processPaymentWorkflow releases its own cart lock before running this
@@ -159,7 +168,7 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
 
         // Orders are only linked to the cart once they exist, so the order_cart
         // link (not the order group) marks a completed cart, as in Medusa.
-        const createdOrderGroup = when("create-order-group", { isCompleted }, ({ isCompleted }) => {
+        const completion = when("complete-cart-orders", { isCompleted }, ({ isCompleted }) => {
             return !isCompleted
         }).then(() => {
             const cartOptionIds = transform({ cart: cartData.data }, ({ cart }) => {
@@ -208,11 +217,17 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                 }
             )
 
+            const salesChannelFilter = transform(
+                { cart: cartData.data },
+                ({ cart }) => ({ id: cart.sales_channel_id ?? "__none__" })
+            )
+
             const [
                 shippingOptionsData,
                 promotionSellerIds,
                 existingSellerCustomerLinks,
                 offersWithInventoryData,
+                salesChannelLocations,
             ] = parallelize(
                 useQueryGraphStep({
                     entity: "shipping_option",
@@ -238,7 +253,19 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                     entity: "offer",
                     fields: requiredOfferFieldsForInventoryConfirmation,
                     filters: { id: uniqueOffers },
-                }).config({ name: "fetch-offers-for-reservation" })
+                }).config({ name: "fetch-offers-for-reservation" }),
+                useQueryGraphStep({
+                    entity: "sales_channels",
+                    fields: salesChannelLocationFields,
+                    filters: salesChannelFilter,
+                    options: {
+                        cache: {
+                            enable: true,
+                            tags: salesChannelLocationCacheTags,
+                            computeAutomaticTags: true,
+                        },
+                    },
+                }).config({ name: "sales-channel-locations-query" })
             )
 
             validateSellerCartItemsStep({
@@ -248,18 +275,25 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                 cart: cartData.data,
                 shippingOptions: shippingOptionsData.data as (ShippingOptionDTO & { seller: SellerDTO })[],
             })
-            const { sales_channel_id } = transform(
-                { cart: cartData.data },
-                (data) => {
+            const { sales_channel_id, channel_location_ids } = transform(
+                { cart: cartData.data, salesChannelLocations },
+                ({ cart, salesChannelLocations }) => {
                     return {
-                        sales_channel_id: data.cart.sales_channel_id,
+                        sales_channel_id: cart.sales_channel_id,
+                        channel_location_ids: cart.sales_channel_id
+                            ? toSalesChannelLocationIds(salesChannelLocations.data)
+                            : undefined,
                     }
                 }
             )
 
             const orderStatusResult = setOrderStatus.getResult()
 
+<<<<<<< HEAD
             const { ordersToCreate, sellerOrdersMap, orderLineOfferPairs } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, orderStatusResult, promotionSellerIds }, ({ cart, shippingOptionsData, orderStatusResult, promotionSellerIds }) => {
+=======
+            const { ordersToCreate, sellerOrdersMap, orderLineOfferPairs, orderLineIdByCartItemId } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, orderStatusResult, promotionSellerIds }, ({ cart, shippingOptionsData, orderStatusResult, promotionSellerIds }) => {
+>>>>>>> origin/upstream/2.5.0-pin
                 const statusResult = orderStatusResult as SetOrderStatusHookResult
                 const sellerIdOfPromotion = (promotionId?: string | null) =>
                     promotionId ? ((promotionSellerIds as PromotionSellerIds)[promotionId] ?? null) : null
@@ -288,6 +322,10 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                     order_line_item_id: string
                     offer_id: string
                 }> = []
+<<<<<<< HEAD
+=======
+                const orderLineIdByCartItemId: Record<string, string> = {}
+>>>>>>> origin/upstream/2.5.0-pin
 
                 const sellerIds = Array.from(cartSellerIds)
                 const itemsOfSeller = (sellerId: string) =>
@@ -345,6 +383,10 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                             adjustments: sellerAdjustments(item.adjustments ?? [], sellerId),
                         }
                         const lineItem = prepareLineItemData(input)
+<<<<<<< HEAD
+=======
+                        orderLineIdByCartItemId[item.id] = lineItem.id
+>>>>>>> origin/upstream/2.5.0-pin
                         // createOrders returns order.items in no defined order, so pair by
                         // the line id generated here, not by position.
                         const offerId = (item as { offer?: { id: string } | null }).offer?.id
@@ -434,17 +476,22 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                     sellerOrdersMap,
                     ordersToCreate,
                     orderLineOfferPairs,
+<<<<<<< HEAD
+=======
+                    orderLineIdByCartItemId,
+>>>>>>> origin/upstream/2.5.0-pin
                 }
             })
 
             const orderGroupData = transform(
-                { cart: cartData.data },
-                ({ cart }) => {
+                { cart: cartData.data, existingOrderGroupId },
+                ({ cart, existingOrderGroupId }) => {
                     return {
                         customer_id: cart.customer?.id,
                         cart_id: cart.id,
                         metadata: cart.metadata ?? null,
-                    } satisfies CreateOrderGroupDTO
+                        existing_id: existingOrderGroupId ?? null,
+                    } satisfies CreateOrderGroupDTO & { existing_id: string | null }
                 }
             )
 
@@ -455,6 +502,30 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
 
             const createdOrders = createOrdersStep(ordersToCreate)
 
+<<<<<<< HEAD
+=======
+            const commissionInput = transform(
+                { cart: cartData.data, createdOrders, sellerOrdersMap, orderLineIdByCartItemId },
+                ({ cart, createdOrders, sellerOrdersMap, orderLineIdByCartItemId }) => ({
+                    order_ids: createdOrders.map((order) => order.id),
+                    contexts: buildOrderCommissionContexts({
+                        currency_code: cart.currency_code,
+                        items: (cart.items ?? []) as CommissionCartItem[],
+                        shipping_methods: (cart.shipping_methods ?? []) as CommissionCartShippingMethod[],
+                        orders: createdOrders,
+                        seller_orders: sellerOrdersMap,
+                        order_line_id_by_cart_item_id: orderLineIdByCartItemId,
+                    }),
+                })
+            )
+>>>>>>> origin/upstream/2.5.0-pin
+
+            // Written before order.placed is emitted and before the payment is
+            // authorized, so subscribers and payouts never see an order without
+            // its lines, and a failed calculation rolls the checkout back.
+            refreshOrderCommissionLinesWorkflow.runAsStep({
+                input: commissionInput,
+            })
 
             const offerReservationItems = transform(
                 { createdOrders, orderLineOfferPairs },
@@ -488,6 +559,7 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                 {
                     input: {
                         sales_channel_id,
+                        channel_location_ids,
                         items: offerReservationItems,
                         offers: offersWithInventoryData.data,
                     },
@@ -554,12 +626,18 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
             )
 
             const linksToCreate = transform(
-                { cart: cartData.data, createdOrders, createdOrderGroup, sellerOrdersMap, existingSellerCustomerLinks },
-                ({ cart, createdOrders, createdOrderGroup, sellerOrdersMap, existingSellerCustomerLinks }) => {
+                { cart: cartData.data, createdOrders, createdOrderGroup, sellerOrdersMap, existingSellerCustomerLinks, orderLineOfferPairs },
+                ({ cart, createdOrders, createdOrderGroup, sellerOrdersMap, existingSellerCustomerLinks, orderLineOfferPairs }) => {
                     const links: LinkDefinition[] = createdOrders.map((order) => ({
                         [Modules.ORDER]: { order_id: order.id },
                         [Modules.CART]: { cart_id: cart.id },
                     }))
+
+                    // The cart line ↔ offer links, mirrored onto the order lines.
+                    links.push(...orderLineOfferPairs.map((pair) => ({
+                        [Modules.ORDER]: { order_line_item_id: pair.order_line_item_id },
+                        [MercurModules.OFFER]: { offer_id: pair.offer_id },
+                    })))
 
                     if (cart.promotions?.length) {
                         cart.promotions.forEach((promotion: PromotionDTO & { seller?: SellerDTO }) => {
@@ -619,9 +697,6 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
 
             parallelize(
                 createLinksStep(linksToCreate),
-                mirrorLineItemOfferLinksToOrderStep({
-                    pairs: orderLineOfferPairs,
-                }),
                 updateCartsStep([updateCompletedAt]),
                 reserveInventoryStep(reservableInventoryItems),
                 registerUsageStep(promotionUsage),
@@ -647,25 +722,9 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                 id: paymentSessions![0].id,
             })
 
-            const orderIds = transform({ createdOrders }, ({ createdOrders }) => {
-                return createdOrders.map((order) => order.id)
-            })
-
-            // A provider that captures on authorization leaves the payment
-            // captured here; one captured later is split from the
-            // `payment.captured` subscriber.
-            const splitPaymentInput = transform({ payment, cart: cartData.data }, ({ cart }) => {
-                return { cart_id: cart.id }
-            })
-
-            splitCapturedCartPaymentWorkflow.runAsStep({
-                input: splitPaymentInput,
-            })
-
-            refreshOrderCommissionLinesWorkflow.runAsStep({
-                input: {
-                    order_ids: orderIds
-                }
+            const capturedPaymentId = transform({ payment }, ({ payment }) => {
+                const captured = payment as { id: string; captures?: unknown[] } | undefined
+                return captured?.captures?.length ? captured.id : undefined
             })
 
             createHook("orderGroupCreated", {
@@ -673,7 +732,30 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                 cart_id: cartData.data.id,
             })
 
-            return createdOrderGroup
+            return transform(
+                { createdOrderGroup, capturedPaymentId },
+                ({ createdOrderGroup, capturedPaymentId }) => ({
+                    order_group: createdOrderGroup,
+                    captured_payment_id: capturedPaymentId,
+                })
+            )
+        })
+
+        // A provider that captures on authorization leaves the payment
+        // captured here, and the payment module emits nothing for it. The
+        // event is what a later capture would emit, so the same subscriber
+        // splits the payment between the orders, off the checkout request.
+        const capturedPaymentId = transform({ completion }, ({ completion }) => {
+            return completion?.captured_payment_id
+        })
+
+        when("split-captured-cart-payment", { capturedPaymentId }, ({ capturedPaymentId }) => {
+            return !!capturedPaymentId
+        }).then(() => {
+            emitEventStep({
+                eventName: PaymentEvents.CAPTURED,
+                data: { id: capturedPaymentId },
+            }).config({ name: "payment-captured-event" })
         })
 
         releaseLockStep({
@@ -682,9 +764,9 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
         })
 
         const result = transform(
-            { createdOrderGroup, existingOrderGroupId },
-            ({ createdOrderGroup, existingOrderGroupId }) => {
-                return { order_group_id: createdOrderGroup?.id ?? existingOrderGroupId }
+            { completion, existingOrderGroupId },
+            ({ completion, existingOrderGroupId }) => {
+                return { order_group_id: completion?.order_group?.id ?? existingOrderGroupId }
             }
         )
 

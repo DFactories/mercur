@@ -183,6 +183,7 @@ medusaIntegrationTestRunner({
         ])
       })
 
+<<<<<<< HEAD
       it("refuses a seller's change to a master product made for another store", async () => {
         // A published product an operator made for other stores is theirs and
         // the operator's to change; this seller may still offer on it.
@@ -219,6 +220,8 @@ medusaIntegrationTestRunner({
         expect(changes).toEqual([])
       })
 
+=======
+>>>>>>> origin/upstream/2.5.0-pin
       // --- request flow: ProductChange staging via the batch endpoint ---
 
       it("stages one ATTRIBUTE_ADD / ATTRIBUTE_UPDATE / ATTRIBUTE_REMOVE action per batch entry", async () => {
@@ -549,6 +552,60 @@ medusaIntegrationTestRunner({
         const stillThere = await api.get(`/vendor/products/${draftByA}`, headersA)
         expect(stillThere.status).toEqual(200)
         expect(stillThere.data.product.title).toEqual("A Draft")
+      })
+
+      it("does not let a seller change a published product it does not own", async () => {
+        const published = await createProduct(
+          "Shared Published",
+          "published",
+          "other-actor"
+        )
+
+        const visible = await api.get(`/vendor/products/${published}`, headersB)
+        expect(visible.status).toEqual(200)
+
+        const attempts = [
+          api.post(`/vendor/products/${published}`, { title: "Hijacked" }, headersB),
+          api.delete(`/vendor/products/${published}`, headersB),
+          api.post(
+            `/vendor/products/${published}/variants`,
+            { title: "Injected" },
+            headersB
+          ),
+          api.post(
+            `/vendor/products/${published}/attributes/batch`,
+            { add: [] },
+            headersB
+          ),
+        ]
+
+        for (const attempt of attempts) {
+          const res = await attempt.catch((e) => e.response)
+          expect(res.status).toEqual(404)
+        }
+
+        const after = await api.get(`/vendor/products/${published}`, headersA)
+        expect(after.data.product.title).toEqual("Shared Published")
+        expect(after.data.product.status).toEqual("published")
+      })
+
+      it("lets an assigned seller edit a product it did not create", async () => {
+        const assignedToB = await createProduct(
+          "Assigned To B",
+          "published",
+          "other-actor",
+          [sellerB.id]
+        )
+
+        const res = await api.post(
+          `/vendor/products/${assignedToB}`,
+          { title: "Edited By B" },
+          headersB
+        )
+        expect(res.status).toEqual(202)
+
+        const after = await api.get(`/vendor/products/${assignedToB}`, headersB)
+        expect(after.data.product.title).toEqual("Edited By B")
       })
 
       it("applies the same scoping when a category filter forces the graph fallback", async () => {

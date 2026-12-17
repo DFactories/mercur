@@ -171,7 +171,11 @@ export const validateSellerPayment = async (
 
   // A cart payment shared with other sellers' orders carries the whole
   // purchase, so only the marketplace operator may read or move it.
+<<<<<<< HEAD
   if (orderIds.some((id) => !ownOrderIds.has(id))) {
+=======
+  if (sellerIds.some((id) => id !== sellerId)) {
+>>>>>>> origin/upstream/2.5.0-pin
     throw new MedusaError(
       MedusaError.Types.NOT_ALLOWED,
       `Payment with id: ${paymentId} is shared with other sellers' orders and can only be managed by the marketplace operator`

@@ -3,6 +3,8 @@
   "/admin/api-keys/:id": "typeof import(\"@medusajs/medusa/api/admin/api-keys/[id]/route\")",
   "/admin/api-keys/:id/revoke": "typeof import(\"@medusajs/medusa/api/admin/api-keys/[id]/revoke/route\")",
   "/admin/api-keys/:id/sales-channels": "typeof import(\"@medusajs/medusa/api/admin/api-keys/[id]/sales-channels/route\")",
+  "/admin/audit-logs": "typeof import(\"@medusajs/medusa/api/admin/audit-logs/route\")",
+  "/admin/audit-logs/:id": "typeof import(\"@medusajs/medusa/api/admin/audit-logs/[id]/route\")",
   "/admin/campaigns": "typeof import(\"@medusajs/medusa/api/admin/campaigns/route\")",
   "/admin/campaigns/:id": "typeof import(\"@medusajs/medusa/api/admin/campaigns/[id]/route\")",
   "/admin/campaigns/:id/promotions": "typeof import(\"@medusajs/medusa/api/admin/campaigns/[id]/promotions/route\")",
@@ -195,6 +197,7 @@
   "/admin/products/:id/sellers": "typeof import(\"@mercurjs/core/api/admin/products/[id]/sellers/route\")",
   "/admin/products/:id/variants": "typeof import(\"@mercurjs/core/api/admin/products/[id]/variants/route\")",
   "/admin/products/:id/variants/:variant_id": "typeof import(\"@mercurjs/core/api/admin/products/[id]/variants/[variant_id]/route\")",
+  "/admin/products/:id/variants/:variant_id/attributes/batch": "typeof import(\"@mercurjs/core/api/admin/products/[id]/variants/[variant_id]/attributes/batch/route\")",
   "/admin/products/:id/variants/:variant_id/images/batch": "typeof import(\"@medusajs/medusa/api/admin/products/[id]/variants/[variant_id]/images/batch/route\")",
   "/admin/products/:id/variants/:variant_id/inventory-items": "typeof import(\"@medusajs/medusa/api/admin/products/[id]/variants/[variant_id]/inventory-items/route\")",
   "/admin/products/:id/variants/:variant_id/inventory-items/:inventory_item_id": "typeof import(\"@medusajs/medusa/api/admin/products/[id]/variants/[variant_id]/inventory-items/[inventory_item_id]/route\")",
@@ -403,6 +406,7 @@
   "/store/product-variants/:id": "typeof import(\"@medusajs/medusa/api/store/product-variants/[id]/route\")",
   "/store/products": "typeof import(\"@mercurjs/core/api/store/products/route\")",
   "/store/products/:id": "typeof import(\"@mercurjs/core/api/store/products/[id]/route\")",
+  "/store/products/:id/reviews": "typeof import(\"@mercurjs/core/api/store/products/[id]/reviews/route\")",
   "/store/regions": "typeof import(\"@medusajs/medusa/api/store/regions/route\")",
   "/store/regions/:id": "typeof import(\"@medusajs/medusa/api/store/regions/[id]/route\")",
   "/store/return-reasons": "typeof import(\"@medusajs/medusa/api/store/return-reasons/route\")",
@@ -413,6 +417,7 @@
   "/store/search": "typeof import(\"@medusajs/medusa/api/store/search/route\")",
   "/store/sellers": "typeof import(\"@mercurjs/core/api/store/sellers/route\")",
   "/store/sellers/:id": "typeof import(\"@mercurjs/core/api/store/sellers/[id]/route\")",
+  "/store/sellers/:id/reviews": "typeof import(\"@mercurjs/core/api/store/sellers/[id]/reviews/route\")",
   "/store/shipping-options": "typeof import(\"@mercurjs/core/api/store/shipping-options/route\")",
   "/store/shipping-options/:id/calculate": "typeof import(\"@medusajs/medusa/api/store/shipping-options/[id]/calculate/route\")",
   "/vendor/auth/phone/request-otp": "typeof import(\"@mercurjs/core/api/vendor/auth/phone/request-otp/route\")",
@@ -532,6 +537,7 @@
   "/vendor/products/:id/submit": "typeof import(\"@mercurjs/core/api/vendor/products/[id]/submit/route\")",
   "/vendor/products/:id/variants": "typeof import(\"@mercurjs/core/api/vendor/products/[id]/variants/route\")",
   "/vendor/products/:id/variants/:variant_id": "typeof import(\"@mercurjs/core/api/vendor/products/[id]/variants/[variant_id]/route\")",
+  "/vendor/products/:id/variants/:variant_id/attributes/batch": "typeof import(\"@mercurjs/core/api/vendor/products/[id]/variants/[variant_id]/attributes/batch/route\")",
   "/vendor/promotions": "typeof import(\"@mercurjs/core/api/vendor/promotions/route\")",
   "/vendor/promotions/:id": "typeof import(\"@mercurjs/core/api/vendor/promotions/[id]/route\")",
   "/vendor/promotions/:id/:rule_type": "typeof import(\"@mercurjs/core/api/vendor/promotions/[id]/[rule_type]/route\")",
@@ -594,5 +600,6 @@
   "/vendor/stock-locations/:id/fulfillment-sets": "typeof import(\"@mercurjs/core/api/vendor/stock-locations/[id]/fulfillment-sets/route\")",
   "/vendor/stock-locations/:id/sales-channels": "typeof import(\"@mercurjs/core/api/vendor/stock-locations/[id]/sales-channels/route\")",
   "/vendor/stores": "typeof import(\"@mercurjs/core/api/vendor/stores/route\")",
-  "/vendor/uploads": "typeof import(\"@mercurjs/core/api/vendor/uploads/route\")"
+  "/vendor/uploads": "typeof import(\"@mercurjs/core/api/vendor/uploads/route\")",
+  "/vendor/uploads/documents": "typeof import(\"@mercurjs/core/api/vendor/uploads/documents/route\")"
 }

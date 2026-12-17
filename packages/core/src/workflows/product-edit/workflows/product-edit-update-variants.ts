@@ -1,10 +1,12 @@
 import { AdditionalData } from "@medusajs/framework/types"
 import {
+  createHook,
   createWorkflow,
+  type Hook,
+  type ReturnWorkflow,
   transform,
   when,
   WorkflowResponse,
-  type ReturnWorkflow,
 } from "@medusajs/framework/workflows-sdk"
 import {
   acquireLockStep,
@@ -59,6 +61,18 @@ export type ProductEditUpdateVariantsWorkflowInput = {
   operations: ProductEditVariantOperation[]
 } & AdditionalData
 
+export type ProductEditUpdateVariantsWorkflowHooks = [
+  Hook<"validate", { input: ProductEditUpdateVariantsWorkflowInput }, unknown>,
+  Hook<
+    "productChangeCreated",
+    {
+      product_change: ProductChangeDTO
+      additional_data: Record<string, unknown> | undefined
+    },
+    unknown
+  >,
+]
+
 export const productEditUpdateVariantsWorkflowId =
   "product-edit-update-variants"
 
@@ -67,12 +81,22 @@ const NON_EDITABLE_VARIANT_FIELDS = new Set(["manage_inventory"])
 export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
   ProductEditUpdateVariantsWorkflowInput,
   ProductChangeDTO,
-  []
+  ProductEditUpdateVariantsWorkflowHooks
 > = createWorkflow(
   productEditUpdateVariantsWorkflowId,
   function (input: ProductEditUpdateVariantsWorkflowInput) {
+<<<<<<< HEAD
     const productLockKey = transform({ input }, ({ input }) =>
       productEditLockKey(input.product_id),
+=======
+    const validate = createHook("validate", { input })
+
+    validateNoPendingProductChangeStep(
+      transform({ input }, ({ input }) => ({
+        product_ids: [input.product_id],
+        created_by: input.created_by,
+      })),
+>>>>>>> origin/upstream/2.5.0-pin
     )
 
     acquireLockStep({ key: productLockKey, timeout: 10, ttl: 60 }).config({
@@ -361,6 +385,13 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
       name: "product-edit-release-lock",
     })
 
-    return new WorkflowResponse(change)
+    const productChangeCreated = createHook("productChangeCreated", {
+      product_change: change,
+      additional_data: input.additional_data,
+    })
+
+    return new WorkflowResponse(change, {
+      hooks: [validate, productChangeCreated],
+    })
   },
 )

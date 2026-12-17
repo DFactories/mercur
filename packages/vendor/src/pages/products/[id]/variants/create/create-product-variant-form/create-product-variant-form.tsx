@@ -1,5 +1,10 @@
 import { zodResolver } from "@hookform/resolvers/zod"
+<<<<<<< HEAD
 import { Alert, Button, Heading, Input, Text, toast } from "@medusajs/ui"
+=======
+import { ExtendableFormField } from "@mercurjs/dashboard-shared"
+import { Button, Heading, Input, toast } from "@medusajs/ui"
+>>>>>>> origin/upstream/2.5.0-pin
 import { useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
@@ -186,24 +191,32 @@ export const CreateProductVariantForm = ({
                 }}
               />
 
-              <Form.Field
+              <ExtendableFormField
+                model="product_variant"
+                zone="create"
+                id="sku"
                 control={form.control}
-                name="sku"
-                render={({ field }) => {
-                  return (
-                    <Form.Item>
-                      <Form.Label optional>{t("fields.sku")}</Form.Label>
-                      <Form.Control>
-                        <Input
-                          {...field}
-                          data-testid="create-variant-sku-input"
-                        />
-                      </Form.Control>
-                      <Form.ErrorMessage />
-                    </Form.Item>
-                  )
-                }}
-              />
+                data={product}
+              >
+                <Form.Field
+                  control={form.control}
+                  name="sku"
+                  render={({ field }) => {
+                    return (
+                      <Form.Item>
+                        <Form.Label optional>{t("fields.sku")}</Form.Label>
+                        <Form.Control>
+                          <Input
+                            {...field}
+                            data-testid="create-variant-sku-input"
+                          />
+                        </Form.Control>
+                        <Form.ErrorMessage />
+                      </Form.Item>
+                    )
+                  }}
+                />
+              </ExtendableFormField>
 
               {variantAttributes.map((attribute) => {
                 const fieldKey = attribute.handle ?? attribute.id

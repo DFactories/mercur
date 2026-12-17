@@ -1,6 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   buildScopedAdditionalData,
+  useBuiltInFieldDefaults,
   useCan,
   useExtension,
 } from "@mercurjs/dashboard-shared";
@@ -33,6 +34,21 @@ import { submitInChunks } from "./submit-in-chunks";
 
 const GRID_ZONE = "create";
 const GRID_TAB = "stockLevelsAndPrices";
+const GRID_SCOPE = {
+  model: "offer",
+  zone: GRID_ZONE,
+  tab: GRID_TAB,
+  exactTab: true,
+};
+const SEEDED_COLUMN_IDS = ["shipping_profile", "condition", "leadtime_to_ship"];
+
+const asString = (value: unknown) =>
+  typeof value === "string" ? value : undefined;
+
+const asLeadtime = (value: unknown): number | "" =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0
+    ? value
+    : "";
 
 const DEFAULTS: CreateOfferFormValues = {
   selected_product_ids: [],
@@ -97,6 +113,22 @@ export const CreateOfferForm = () => {
     [rowAdditionalData],
   );
   const rowAdditionalDataDefaults = rowAdditionalData.defaults;
+  const columnDefaults = useBuiltInFieldDefaults(GRID_SCOPE, SEEDED_COLUMN_IDS);
+  const defaultShippingProfileId = asString(
+    columnDefaults.values.shipping_profile,
+  );
+  const defaultLeadtime = asLeadtime(columnDefaults.values.leadtime_to_ship);
+  const shippingProfileHidden = !!columnDefaults.hidden.shipping_profile;
+  const stockOverride = extension.getFormFieldOverride(
+    GRID_SCOPE.model,
+    GRID_ZONE,
+    "stock_locations",
+    GRID_TAB,
+    true,
+  );
+  const stockHidden =
+    stockOverride.overridden &&
+    (!stockOverride.field || !!stockOverride.field.hidden);
   const form = useForm<CreateOfferFormValues>({
     defaultValues: {
       ...DEFAULTS,
@@ -114,7 +146,10 @@ export const CreateOfferForm = () => {
   );
 
   const { offer_conditions } = useOfferConditions();
-  const defaultConditionId = offer_conditions?.[0]?.id ?? "";
+  const defaultConditionId =
+    asString(columnDefaults.values.condition) ??
+    offer_conditions?.[0]?.id ??
+    "";
 
   const locationIds = (stock_locations ?? []).map((l) => l.id);
 
@@ -172,10 +207,19 @@ export const CreateOfferForm = () => {
           // didn't know about (e.g. store data arrived after build).
           next.push({
             ...previous,
+<<<<<<< HEAD
             // A row this form already saved stays locked even if the refetch
             // has not caught up, so a retry never sends it twice.
             already_offered: alreadyOffered || previous.already_offered === true,
+=======
+            shipping_profile_id:
+              previous.shipping_profile_id || defaultShippingProfileId || "",
+>>>>>>> origin/upstream/2.5.0-pin
             condition_id: previous.condition_id || defaultConditionId,
+            leadtime_to_ship:
+              previous.leadtime_to_ship === ""
+                ? defaultLeadtime
+                : previous.leadtime_to_ship,
             prices: { ...emptyPrices, ...(previous.prices ?? {}) },
             inventory: { ...emptyInventory, ...(previous.inventory ?? {}) },
           });
@@ -191,9 +235,9 @@ export const CreateOfferForm = () => {
           include: !alreadyOffered,
           already_offered: alreadyOffered,
           sku: variant.sku ?? "",
-          shipping_profile_id: "",
+          shipping_profile_id: defaultShippingProfileId ?? "",
           condition_id: defaultConditionId,
-          leadtime_to_ship: "",
+          leadtime_to_ship: defaultLeadtime,
           prices: { ...emptyPrices },
           region_prices: {},
           inventory: { ...emptyInventory },
@@ -212,6 +256,8 @@ export const CreateOfferForm = () => {
     currenciesKey,
     locationsKey,
     defaultConditionId,
+    defaultShippingProfileId,
+    defaultLeadtime,
     rowAdditionalDataDefaults,
     form,
     prefill,
@@ -242,10 +288,25 @@ export const CreateOfferForm = () => {
     }
 
     let hasValidationError = false;
+    let missingHiddenShippingProfile = false;
     const skuSeen = new Map<string, number>();
     for (const i of offeredIndexes) {
       const row = variants[i];
 
+<<<<<<< HEAD
+=======
+      if (!variantRowHasPrice(row, currencies)) {
+        if (variantRowHasPartialInput(row, defaultShippingProfileId)) {
+          form.setError(`variants.${i}.prices.${currencies[0]}`, {
+            type: "manual",
+            message: t("offers.validation.priceRequired"),
+          });
+          hasValidationError = true;
+        }
+        continue;
+      }
+
+>>>>>>> origin/upstream/2.5.0-pin
       const sku = (row.sku ?? "").trim();
       if (!sku) {
         form.setError(`variants.${i}.sku`, {
@@ -264,10 +325,14 @@ export const CreateOfferForm = () => {
       }
 
       if (!row.shipping_profile_id) {
-        form.setError(`variants.${i}.shipping_profile_id`, {
-          type: "manual",
-          message: t("offers.validation.shippingProfileRequired"),
-        });
+        if (shippingProfileHidden) {
+          missingHiddenShippingProfile = true;
+        } else {
+          form.setError(`variants.${i}.shipping_profile_id`, {
+            type: "manual",
+            message: t("offers.validation.shippingProfileRequired"),
+          });
+        }
         hasValidationError = true;
       }
 
@@ -280,6 +345,9 @@ export const CreateOfferForm = () => {
       }
     }
 
+    if (missingHiddenShippingProfile) {
+      toast.error(t("offers.validation.defaultShippingProfileMissing"));
+    }
     if (hasValidationError) return;
 
     setIsSubmitting(true);
@@ -317,7 +385,9 @@ export const CreateOfferForm = () => {
       }
 
       const stock_levels: { location_id: string; stocked_quantity: number }[] = [];
-      for (const [locationId, level] of Object.entries(row.inventory ?? {})) {
+      for (const [locationId, level] of Object.entries(
+        stockHidden ? {} : (row.inventory ?? {}),
+      )) {
         if (!level?.checked) continue;
         stock_levels.push({
           location_id: locationId,
@@ -326,6 +396,7 @@ export const CreateOfferForm = () => {
       }
 
       return {
+<<<<<<< HEAD
         index,
         payload: {
           sku,
@@ -346,6 +417,26 @@ export const CreateOfferForm = () => {
             ? { additional_data: row.additional_data }
             : {}),
         },
+=======
+        sku,
+        variant_id: row.variant_id,
+        shipping_profile_id: row.shipping_profile_id,
+        ...(row.condition_id ? { condition_id: row.condition_id } : {}),
+        ...(row.leadtime_to_ship !== "" && row.leadtime_to_ship !== undefined
+          ? { leadtime_to_ship: Number(row.leadtime_to_ship) }
+          : {}),
+        ...(stockHidden ? { manage_inventory: false } : {}),
+        prices,
+        inventory_items: [
+          {
+            title: row.variant_title,
+            ...(stockHidden ? {} : { stock_levels }),
+          },
+        ],
+        ...(row.additional_data && Object.keys(row.additional_data).length
+          ? { additional_data: row.additional_data }
+          : {}),
+>>>>>>> origin/upstream/2.5.0-pin
       };
     });
 
@@ -425,6 +516,7 @@ export const CreateOfferForm = () => {
               variant="primary"
               size="small"
               isLoading={isLoading}
+              disabled={columnDefaults.isLoading}
               data-testid="offer-create-publish"
             >
               {t("offers.create.publish")}

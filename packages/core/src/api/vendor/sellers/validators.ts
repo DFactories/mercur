@@ -9,6 +9,7 @@ import { z } from "zod"
 
 import { iranMobileField, optionalIranMobileField } from "../../utils/phone"
 import { httpUrl } from "../../utils/http-url"
+import { sanitizeNullableRichText } from "../../../utils/sanitize-rich-text"
 
 export type VendorGetSellersParamsType = z.infer<typeof VendorGetSellersParams>
 export const VendorGetSellersParams = createFindParams({
@@ -39,7 +40,7 @@ export const CreateSellerAccount = z.object({
   member_phone: optionalIranMobileField(),
   first_name: z.string().nullable().optional(),
   last_name: z.string().nullable().optional(),
-  description: z.string().nullable().optional(),
+  description: z.string().nullish().transform(sanitizeNullableRichText),
   currency_code: z.string(),
   address: z
     .object({
@@ -85,8 +86,13 @@ export const UpdateSeller = z.object({
   name: z.string().optional(),
   handle: z.string().optional(),
   email: z.string().email().optional(),
+<<<<<<< HEAD
   phone: optionalIranMobileField(),
   description: z.string().nullable().optional(),
+=======
+  phone: z.string().nullable().optional(),
+  description: z.string().nullish().transform(sanitizeNullableRichText),
+>>>>>>> origin/upstream/2.5.0-pin
   logo: httpUrl.nullable().optional(),
   banner: httpUrl.nullable().optional(),
   website_url: httpUrl.nullable().optional(),

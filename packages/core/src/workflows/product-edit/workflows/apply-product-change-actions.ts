@@ -17,6 +17,8 @@ import {
   ProductAttributeBatchAdd,
   ProductAttributeBatchUpdate,
   ProductChangeActionType,
+  VariantAttributeBatchAdd,
+  VariantAttributeBatchInput,
 } from "@mercurjs/types"
 
 import {
@@ -33,6 +35,7 @@ import {
   type CollapsibleProductChangeAction,
 } from "../utils/collapse-product-change-actions"
 import { applyProductAttributeChangeActionsWorkflow } from "./apply-product-attribute-change-actions"
+import { applyVariantAttributeChangeActionsWorkflow } from "./apply-variant-attribute-change-actions"
 
 export type ApplyProductChangeActionsWorkflowInput = {
   change_ids: string[]
@@ -51,6 +54,7 @@ type BucketedActions = {
     remove: string[]
     update: ProductAttributeBatchUpdate[]
   } | null
+  variantAttributeBatches: VariantAttributeBatchInput[]
   productsToDelete: string[]
   productRemovals: Array<{ product_id: string; requested_by: string | null }>
   pendingActionIds: string[]
@@ -65,6 +69,9 @@ const HANDLED_ACTION_TYPES = new Set<string>([
   ProductChangeActionType.ATTRIBUTE_ADD,
   ProductChangeActionType.ATTRIBUTE_REMOVE,
   ProductChangeActionType.ATTRIBUTE_UPDATE,
+  ProductChangeActionType.VARIANT_ATTRIBUTE_ADD,
+  ProductChangeActionType.VARIANT_ATTRIBUTE_REMOVE,
+  ProductChangeActionType.VARIANT_ATTRIBUTE_UPDATE,
   ProductChangeActionType.PRODUCT_DELETE,
 ])
 
@@ -130,6 +137,24 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
           update: [],
         }
         return attributeBatch
+      }
+      const variantAttributeBatches = new Map<string, VariantAttributeBatchInput>()
+      const ensureVariantAttributeBatch = (
+        productId: string,
+        variantId: string,
+      ) => {
+        let batch = variantAttributeBatches.get(variantId)
+        if (!batch) {
+          batch = {
+            product_id: productId,
+            variant_id: variantId,
+            add: [],
+            remove: [],
+            update: [],
+          }
+          variantAttributeBatches.set(variantId, batch)
+        }
+        return batch as Required<VariantAttributeBatchInput>
       }
       const productsToDelete = new Set<string>()
       const pendingActionIds: string[] = []
@@ -235,6 +260,35 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
             ensureAttributeBatch(productId).update.push(update)
             break
           }
+          case ProductChangeActionType.VARIANT_ATTRIBUTE_ADD: {
+            const { variant_id, attribute } = details as {
+              variant_id?: string
+              attribute?: VariantAttributeBatchAdd
+            }
+            if (!variant_id || !attribute) break
+            ensureVariantAttributeBatch(productId, variant_id).add.push(attribute)
+            break
+          }
+          case ProductChangeActionType.VARIANT_ATTRIBUTE_REMOVE: {
+            const { variant_id, attribute_id } = details as {
+              variant_id?: string
+              attribute_id?: string
+            }
+            if (!variant_id || !attribute_id) break
+            ensureVariantAttributeBatch(productId, variant_id).remove.push(
+              attribute_id,
+            )
+            break
+          }
+          case ProductChangeActionType.VARIANT_ATTRIBUTE_UPDATE: {
+            const { variant_id, update } = details as {
+              variant_id?: string
+              update?: ProductAttributeBatchUpdate
+            }
+            if (!variant_id || !update) break
+            ensureVariantAttributeBatch(productId, variant_id).update.push(update)
+            break
+          }
           case ProductChangeActionType.PRODUCT_DELETE: {
             productsToDelete.add(productId)
             break
@@ -270,6 +324,7 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
           ),
         })),
         attributeBatch,
+        variantAttributeBatches: Array.from(variantAttributeBatches.values()),
         productsToDelete: Array.from(productsToDelete),
         productRemovals: Array.from(productsToDelete).map((product_id) => ({
           product_id,
@@ -395,12 +450,23 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
       })),
     })
 
+<<<<<<< HEAD
     // The product's offers are already closed above (`close-removed-offers-when`),
     // after `checkOfferedRemovalsStep` has refused a seller's delete of a product
     // another store sells. Upstream's cascade (#1583) would close them here,
     // after the delete and without that refusal.
     when(
       "delete-products-when",
+=======
+    applyVariantAttributeChangeActionsWorkflow.runAsStep({
+      input: transform({ buckets }, ({ buckets }) => ({
+        batches: buckets.variantAttributeBatches,
+      })),
+    })
+
+    const deletedProductOffers = when(
+      "delete-products-and-load-offers",
+>>>>>>> origin/upstream/2.5.0-pin
       { buckets },
       ({ buckets }) => buckets.productsToDelete.length > 0,
     ).then(() => {

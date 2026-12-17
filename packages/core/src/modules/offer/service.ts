@@ -37,11 +37,25 @@ type OfferFilters = Record<string, unknown> & {
 const toArray = (value: unknown): string[] =>
   (Array.isArray(value) ? value : [value]).map(String)
 
+<<<<<<< HEAD
 /**
  * A grouped row whose `offer_ids` is empty is a store that has only drafts on
  * the product; its `id` is the newest open draft's.
  */
 export type GroupedOfferRow = OfferDTO & { offer_draft_ids?: string[] }
+=======
+const GROUPED_FILTER_COLUMNS = [
+  "id",
+  "product_id",
+  "seller_id",
+  "variant_id",
+  "shipping_profile_id",
+  "sku",
+  "ean",
+  "upc",
+  "condition_id",
+] as const
+>>>>>>> origin/upstream/2.5.0-pin
 
 class OfferModuleService
   extends MedusaService({
@@ -140,6 +154,7 @@ class OfferModuleService
       baseRepository_.getActiveManager<SqlEntityManager>(sharedContext)
     const knex = manager.getKnex()
 
+<<<<<<< HEAD
     const scoped = (table: "offer" | "offer_draft") => {
       const qb = knex(table).whereNull("deleted_at")
       if (table === "offer_draft") {
@@ -150,6 +165,14 @@ class OfferModuleService
       }
       if (rest.seller_id !== undefined) {
         qb.whereIn("seller_id", toArray(rest.seller_id))
+=======
+    const scoped = () => {
+      const qb = knex("offer").whereNull("deleted_at")
+      for (const column of GROUPED_FILTER_COLUMNS) {
+        if (rest[column] !== undefined && rest[column] !== null) {
+          qb.whereIn(column, toArray(rest[column]))
+        }
+>>>>>>> origin/upstream/2.5.0-pin
       }
       return qb
     }
@@ -212,6 +235,7 @@ class OfferModuleService
       }>,
     ]
 
+<<<<<<< HEAD
     const offerIdsByGroup = new Map<string, string[]>()
     for (const row of offerRows) {
       const key = groupKey(row)
@@ -222,6 +246,17 @@ class OfferModuleService
       const key = groupKey(row)
       draftsByGroup.set(key, [...(draftsByGroup.get(key) ?? []), row])
     }
+=======
+    const pageGroups = offers.map((offer) => [offer.product_id, offer.seller_id])
+    const groupRows = (await scoped()
+      .select("id", "product_id", "seller_id")
+      .whereIn(["product_id", "seller_id"], pageGroups)
+      .orderBy("created_at", "desc")) as Array<{
+      id: string
+      product_id: string
+      seller_id: string
+    }>
+>>>>>>> origin/upstream/2.5.0-pin
 
     const representativeIds = pageGroups
       .map((g) => offerIdsByGroup.get(groupKey(g))?.[0])

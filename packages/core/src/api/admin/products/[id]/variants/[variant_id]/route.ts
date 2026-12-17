@@ -11,7 +11,11 @@ import { HttpTypes } from "@mercurjs/types"
 
 import { updateProductVariantsWorkflow } from "@medusajs/medusa/core-flows"
 import { deleteProductVariantsWorkflow } from "@medusajs/medusa/core-flows"
+<<<<<<< HEAD
 import { resolveOfferedRemovals } from "../../../../../../workflows/product-edit/steps/check-offered-removals"
+=======
+import { enrichVariantAttributes } from "../../../../../utils"
+>>>>>>> origin/upstream/2.5.0-pin
 import { AdminUpdateProductVariantType } from "../../../validators"
 
 export const GET = async (
@@ -34,6 +38,8 @@ export const GET = async (
       `Variant with id ${req.params.variant_id} was not found on product ${req.params.id}`
     )
   }
+
+  await enrichVariantAttributes(req.scope, [variant])
 
   res.json({ variant })
 }

@@ -40,6 +40,7 @@ yarn-error.log*
 
 apps/backend/.medusa
 integration-tests/.medusa
+integration-tests/static
 packages/modules/*
 .npmrc
 
@@ -59,5 +60,11 @@ docs/specs/
 
 .playwright-mcp/
 
+<<<<<<< HEAD
 # files the upload specs write while they run
 integration-tests/static/
+=======
+# load-test artefacts
+*.dump
+perf/results/*.csv
+>>>>>>> origin/upstream/2.5.0-pin

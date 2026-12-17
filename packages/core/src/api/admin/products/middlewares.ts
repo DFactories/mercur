@@ -25,8 +25,12 @@ import {
 } from "./query-config"
 import {
   AdminBatchProductAttributes,
+<<<<<<< HEAD
   AdminBatchProductVariants,
   AdminBatchProductVariantsType,
+=======
+  AdminBatchVariantAttributes,
+>>>>>>> origin/upstream/2.5.0-pin
   AdminBatchProducts,
   AdminCreateProduct,
   AdminCreateProductVariant,
@@ -291,6 +295,19 @@ const overrides: MiddlewareRoute[] = [
       validateAndTransformQuery(
         AdminGetProductParams,
         adminProductQueryConfig.retrieve
+      ),
+    ],
+  },
+
+  {
+    method: ["POST"],
+    matcher: "/admin/products/:id/variants/:variant_id/attributes/batch",
+    middlewares: [
+      requirePermission("products", "edit"),
+      validateAndTransformBody(AdminBatchVariantAttributes),
+      validateAndTransformQuery(
+        AdminGetProductVariantParams,
+        adminProductVariantQueryConfig.retrieve
       ),
     ],
   },

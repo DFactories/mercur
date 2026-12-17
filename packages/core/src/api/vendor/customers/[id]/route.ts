@@ -8,7 +8,11 @@ import {
 } from "@medusajs/framework/utils"
 import { HttpTypes } from "@mercurjs/types"
 
+<<<<<<< HEAD
 import { keepOwnCustomerGroups, validateSellerCustomer } from "../helpers"
+=======
+import { filterSellerCustomerGroups, validateSellerCustomer } from "../helpers"
+>>>>>>> origin/upstream/2.5.0-pin
 
 export const GET = async (
   req: AuthenticatedMedusaRequest,
@@ -34,7 +38,17 @@ export const GET = async (
     )
   }
 
+<<<<<<< HEAD
   await keepOwnCustomerGroups(req.scope, sellerId, [customer])
 
   res.json({ customer })
+=======
+  const [filteredCustomer] = await filterSellerCustomerGroups(
+    req.scope,
+    sellerId,
+    [customer]
+  )
+
+  res.json({ customer: filteredCustomer })
+>>>>>>> origin/upstream/2.5.0-pin
 }

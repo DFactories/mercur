@@ -1,16 +1,34 @@
-import { CartWorkflowEvents, MedusaError } from "@medusajs/framework/utils"
+import { CartWorkflowEvents, MedusaError, PromotionActions, PromotionStatus } from "@medusajs/framework/utils"
 import {
     createHook,
     createWorkflow,
     parallelize,
     transform,
+    when,
     WorkflowData,
     WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
+<<<<<<< HEAD
 import { acquireLockStep, addShippingMethodToCartStep, AddShippingMethodToCartWorkflowInput, emitEventStep, listShippingOptionsForCartWithPricingWorkflow, refreshCartItemsWorkflow, releaseLockStep, removeShippingMethodFromCartStep, useQueryGraphStep, useRemoteQueryStep, validateAndReturnShippingMethodsDataStep, validateCartShippingOptionsPriceStep, validateCartShippingOptionsStep, validateCartStep } from "@medusajs/medusa/core-flows"
 import { AdditionalData } from "@medusajs/types"
 import { cartFieldsForRefreshSteps } from "../utils"
 import { validateCartShippingProfileParityStep } from "../steps"
+=======
+import { acquireLockStep, addShippingMethodToCartStep, AddShippingMethodToCartWorkflowInput, emitEventStep, refreshPaymentCollectionForCartWorkflow, releaseLockStep, removeShippingMethodFromCartStep, updateCartPromotionsWorkflow, upsertTaxLinesWorkflow, useQueryGraphStep, useRemoteQueryStep, validateAndReturnShippingMethodsDataStep, validateCartShippingOptionsPriceStep, validateCartShippingOptionsStep, validateCartStep } from "@medusajs/medusa/core-flows"
+import { AdditionalData, ShippingOptionDTO } from "@medusajs/types"
+import { cartFieldsForRefreshAfterWrite, cartFieldsForRefreshSteps } from "../utils"
+import { listSellerShippingOptionsForCartWorkflow } from "./list-seller-shipping-options-for-cart"
+
+type PricedSellerShippingOption = ShippingOptionDTO & {
+    calculated_price?: {
+        calculated_amount: number
+        is_calculated_price_tax_inclusive?: boolean
+    } | null
+    service_zone?: {
+        fulfillment_set?: { location?: Record<string, unknown> | null } | null
+    } | null
+}
+>>>>>>> origin/upstream/2.5.0-pin
 
 export const addSellerShippingMethodToCartWorkflow = createWorkflow(
     {
@@ -52,7 +70,10 @@ export const addSellerShippingMethodToCartWorkflow = createWorkflow(
             return (data.input.options ?? []).map((i) => i.id)
         })
 
-        const [allShippingOptions, shippingOptions] = parallelize(
+        // Medusa prices options from the cart's sales channel, which in a
+        // marketplace spans every seller's warehouse. The seller-scoped listing
+        // starts from the sellers in the cart instead.
+        const [allShippingOptions, sellerShippingOptions] = parallelize(
             useQueryGraphStep({
                 entity: "shipping_option",
                 fields: ['id', 'name', 'shipping_profile_id', 'seller.id'],
@@ -60,14 +81,20 @@ export const addSellerShippingMethodToCartWorkflow = createWorkflow(
             }).config({
                 name: "shipping-options-with-sellers-query",
             }),
-            listShippingOptionsForCartWithPricingWorkflow.runAsStep({
+            listSellerShippingOptionsForCartWorkflow.runAsStep({
                 input: {
-                    options: input.options,
+                    option_ids: optionIds,
                     cart_id: cart.id,
                     is_return: false,
                     additional_data: input.additional_data,
                 },
             })
+        )
+
+        const shippingOptions = transform(
+            { sellerShippingOptions },
+            ({ sellerShippingOptions }) =>
+                Object.values(sellerShippingOptions).flat() as PricedSellerShippingOption[]
         )
 
         validateCartShippingOptionsStep({
@@ -87,12 +114,12 @@ export const addSellerShippingMethodToCartWorkflow = createWorkflow(
 
                     return {
                         id: inputOption.id,
-                        provider_id: shippingOption?.provider_id,
+                        provider_id: shippingOption?.provider_id as string,
                         option_data: shippingOption?.data ?? {},
                         method_data: inputOption.data ?? {},
                         context: {
                             ...cart,
-                            from_location: shippingOption?.stock_location ?? {},
+                            from_location: shippingOption?.service_zone?.fulfillment_set?.location ?? {},
                         },
                     }
                 })
@@ -107,9 +134,13 @@ export const addSellerShippingMethodToCartWorkflow = createWorkflow(
             {
                 input,
                 shippingOptions,
+                allShippingOptions,
                 validatedMethodData,
             },
             (data) => {
+                const sellerOfOption = new Map(
+                    data.allShippingOptions.data.map((so) => [so.id, so.seller?.id])
+                )
                 const options = (data.input.options ?? []).map((option) => {
                     const shippingOption = data.shippingOptions.find(
                         (so) => so.id === option.id
@@ -135,6 +166,7 @@ export const addSellerShippingMethodToCartWorkflow = createWorkflow(
                         data: methodData?.[option.id] ?? {},
                         name: shippingOption.name,
                         cart_id: data.input.cart_id,
+                        metadata: { seller_id: sellerOfOption.get(shippingOption.id) ?? null },
                     }
                 })
 
@@ -219,12 +251,62 @@ export const addSellerShippingMethodToCartWorkflow = createWorkflow(
             })
         )
 
-        refreshCartItemsWorkflow.runAsStep({
-            input: {
-                cart_id: cart.id,
-                shipping_methods: createdShippingMethods,
-                additional_data: input.additional_data,
-            },
+        // The methods were priced a moment ago, so this skips Medusa's
+        // refreshCartItemsWorkflow, which would price every method on the cart
+        // a second time, and runs only the refresh steps the new methods need.
+        const [{ data: refetchedCart }, { data: automaticPromotions }] = parallelize(
+            useQueryGraphStep({
+                entity: "cart",
+                fields: cartFieldsForRefreshAfterWrite,
+                filters: { id: cart.id },
+                options: { isList: false },
+            }).config({ name: "refetch-cart" }),
+            useQueryGraphStep({
+                entity: "promotion",
+                fields: ["id"],
+                filters: { is_automatic: true, status: PromotionStatus.ACTIVE },
+                pagination: { take: 1 },
+            }).config({ name: "get-automatic-promotions" })
+        )
+
+        upsertTaxLinesWorkflow.runAsStep({
+            input: transform(
+                { refetchedCart, createdShippingMethods },
+                ({ refetchedCart, createdShippingMethods }) => ({
+                    cart: refetchedCart,
+                    items: [],
+                    shipping_methods: createdShippingMethods,
+                })
+            ),
+        })
+
+        const cartPromoCodes = transform({ refetchedCart }, ({ refetchedCart }) =>
+            (refetchedCart.promotions ?? [])
+                .map((promotion) => promotion?.code)
+                .filter((code): code is string => Boolean(code))
+        )
+
+        // Medusa re-applies promotions on every refresh; a cart without codes
+        // has nothing to re-apply unless an automatic promotion is active.
+        when(
+            "refresh-cart-promotions",
+            { cartPromoCodes, automaticPromotions },
+            ({ cartPromoCodes, automaticPromotions }) => {
+                return cartPromoCodes.length > 0 || automaticPromotions.length > 0
+            }
+        ).then(() => {
+            updateCartPromotionsWorkflow.runAsStep({
+                input: {
+                    cart_id: cart.id,
+                    promo_codes: cartPromoCodes,
+                    action: PromotionActions.REPLACE,
+                    force_refresh_payment_collection: false,
+                },
+            })
+        })
+
+        refreshPaymentCollectionForCartWorkflow.runAsStep({
+            input: { cart: refetchedCart },
         })
 
         parallelize(

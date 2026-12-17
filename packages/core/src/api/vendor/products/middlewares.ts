@@ -1,3 +1,4 @@
+import { validateAndTransformVendorQuery } from "../../utils/vendor-query-fields"
 import { requirePermission } from "../../utils"
 import {
   restrictVendorFields,
@@ -11,8 +12,8 @@ import {
 } from "@medusajs/framework/http"
 import {
   validateAndTransformBody,
-  validateAndTransformQuery,
 } from "@medusajs/framework"
+<<<<<<< HEAD
 import { ProductStatus } from "@mercurjs/types"
 
 import {
@@ -25,6 +26,10 @@ import {
   ensureSellerCanAccessProduct,
   getSellerUnpublishedProductIds,
 } from "./helpers"
+=======
+import { applyOfferedProductsFilter } from "../../utils"
+import { isProductVisibleToSeller, sellerOwnsProduct } from "./helpers"
+>>>>>>> origin/upstream/2.5.0-pin
 import {
   vendorProductQueryConfig,
   vendorProductVariantQueryConfig,
@@ -32,6 +37,7 @@ import {
 import {
   VendorAddProductVariant,
   VendorBatchProductAttributes,
+  VendorBatchVariantAttributes,
   VendorCancelProductChange,
   VendorCreateProduct,
   VendorGetProductParams,
@@ -43,9 +49,11 @@ import {
 } from "./validators"
 import {
   ContainerRegistrationKeys,
+  FeatureFlag,
   MedusaError,
   promiseAll,
 } from "@medusajs/framework/utils"
+import { MercurFeatureFlags } from "@mercurjs/types"
 
 const OWN_OFFER_PRICE_PATH =
   /^(\+?)\*?variants\.offers\.(.+\.)?(prices|price_set|price_sets)(\.|$)/
@@ -201,6 +209,39 @@ const ensureSellerCanChange = async (
   return next()
 }
 
+// Sellers share one catalog, so a seller that neither created nor is assigned
+// to a product may only propose edits for operator review. Without the review
+// queue those edits would apply directly, and a delete is never theirs to ask.
+const ensureSellerCanChangeProduct = async (
+  req: AuthenticatedMedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  const productId = req.params.id
+
+  const canPropose =
+    req.method !== "DELETE" &&
+    FeatureFlag.isFeatureEnabled(MercurFeatureFlags.PRODUCT_REQUEST)
+
+  if (
+    !canPropose &&
+    !(await sellerOwnsProduct(
+      req.scope,
+      req.seller_context!.seller_id,
+      productId
+    ))
+  ) {
+    return next(
+      new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        `Product with id ${productId} was not found`
+      )
+    )
+  }
+
+  return next()
+}
+
 const ensureVariantBelongsToProduct = async (
   req: AuthenticatedMedusaRequest,
   _res: MedusaResponse,
@@ -242,7 +283,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
       requirePermission("products", "view"),
       markOwnOfferFields,
       restrictVendorFields(VENDOR_CATALOG_FIELD_SEGMENTS),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetProductsParams,
         vendorProductQueryConfig.list
       ),
@@ -259,7 +300,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("products", "edit"),
       validateAndTransformBody(VendorCreateProduct),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
@@ -274,7 +315,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
       ensureSellerCanAccess,
       markOwnOfferFields,
       restrictVendorFields(VENDOR_CATALOG_FIELD_SEGMENTS),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
@@ -285,10 +326,15 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/products/:id",
     middlewares: [
       requirePermission("products", "edit"),
+<<<<<<< HEAD
       ensureSellerCanAccess,
       ensureSellerCanChange,
+=======
+      ensureProductVisibleToSeller,
+      ensureSellerCanChangeProduct,
+>>>>>>> origin/upstream/2.5.0-pin
       validateAndTransformBody(VendorUpdateProduct),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
@@ -299,8 +345,13 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/products/:id",
     middlewares: [
       requirePermission("products", "manage"),
+<<<<<<< HEAD
       ensureSellerCanAccess,
       ensureSellerCanChange,
+=======
+      ensureProductVisibleToSeller,
+      ensureSellerCanChangeProduct,
+>>>>>>> origin/upstream/2.5.0-pin
     ],
   },
 
@@ -335,7 +386,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
       requirePermission("products", "view"),
       ensureSellerCanAccess,
       restrictVendorFields(VENDOR_CATALOG_FIELD_SEGMENTS),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetProductVariantsParams,
         vendorProductVariantQueryConfig.list
       ),
@@ -346,10 +397,15 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/products/:id/variants",
     middlewares: [
       requirePermission("products", "edit"),
+<<<<<<< HEAD
       ensureSellerCanAccess,
       ensureSellerCanChange,
+=======
+      ensureProductVisibleToSeller,
+      ensureSellerCanChangeProduct,
+>>>>>>> origin/upstream/2.5.0-pin
       validateAndTransformBody(VendorAddProductVariant),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
@@ -363,7 +419,7 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
       requirePermission("products", "view"),
       ensureSellerCanAccess,
       restrictVendorFields(VENDOR_CATALOG_FIELD_SEGMENTS),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetProductVariantParams,
         vendorProductVariantQueryConfig.retrieve
       ),
@@ -374,11 +430,16 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/products/:id/variants/:variant_id",
     middlewares: [
       requirePermission("products", "edit"),
+<<<<<<< HEAD
       ensureSellerCanAccess,
       ensureSellerCanChange,
+=======
+      ensureProductVisibleToSeller,
+      ensureSellerCanChangeProduct,
+>>>>>>> origin/upstream/2.5.0-pin
       ensureVariantBelongsToProduct,
       validateAndTransformBody(VendorUpdateProductVariant),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),
@@ -389,9 +450,27 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/products/:id/variants/:variant_id",
     middlewares: [
       requirePermission("products", "manage"),
+<<<<<<< HEAD
       ensureSellerCanAccess,
       ensureSellerCanChange,
       ensureVariantBelongsToProduct,
+    ],
+=======
+      ensureProductVisibleToSeller,
+      ensureSellerCanChangeProduct,
+      ensureVariantBelongsToProduct],
+>>>>>>> origin/upstream/2.5.0-pin
+  },
+
+  {
+    method: ["POST"],
+    matcher: "/vendor/products/:id/variants/:variant_id/attributes/batch",
+    middlewares: [
+      requirePermission("products", "edit"),
+      ensureProductVisibleToSeller,
+      ensureSellerCanChangeProduct,
+      ensureVariantBelongsToProduct,
+      validateAndTransformBody(VendorBatchVariantAttributes),
     ],
   },
 
@@ -400,10 +479,15 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/products/:id/attributes/batch",
     middlewares: [
       requirePermission("products", "edit"),
+<<<<<<< HEAD
       ensureSellerCanAccess,
       ensureSellerCanChange,
+=======
+      ensureProductVisibleToSeller,
+      ensureSellerCanChangeProduct,
+>>>>>>> origin/upstream/2.5.0-pin
       validateAndTransformBody(VendorBatchProductAttributes),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetProductParams,
         vendorProductQueryConfig.retrieve
       ),

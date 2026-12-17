@@ -1,6 +1,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
 import { createSellerUser } from "../../../helpers/create-seller-user"
+import { createShippingProfile } from "../../../helpers/create-shipping-profile"
 import { createVendorProduct } from "../../../helpers/create-product"
 import { createShippingProfile } from "../../../helpers/create-shipping-profile"
 
@@ -57,6 +58,25 @@ medusaIntegrationTestRunner({
             beforeAll(async () => {
                 appContainer = getContainer()
             })
+
+            const createOffer = async (headers: any, variantId: string) => {
+                const shippingProfile = await createShippingProfile(appContainer, {
+                    name: `SP_${variantId}`,
+                })
+                return (
+                    await api.post(
+                        `/vendor/offers`,
+                        {
+                            sku: `OF_${variantId}`,
+                            variant_id: variantId,
+                            shipping_profile_id: shippingProfile.id,
+                            inventory_items: [{ title: `Inv_${variantId}` }],
+                            prices: [{ amount: 1000, currency_code: "usd" }],
+                        },
+                        headers
+                    )
+                ).data.offer
+            }
 
             beforeEach(async () => {
                 const result1 = await createSellerUser(appContainer, {
@@ -414,7 +434,11 @@ medusaIntegrationTestRunner({
 
                     const productId = product.id
                     const variantId = product.variants[0].id
+<<<<<<< HEAD
                     await createOwnOffer(seller1Headers, variantId)
+=======
+                    const offer = await createOffer(seller1Headers, variantId)
+>>>>>>> origin/upstream/2.5.0-pin
 
                     const priceListResponse = await api.post(
                         `/vendor/price-lists`,
@@ -426,6 +450,7 @@ medusaIntegrationTestRunner({
                                     variant_id: variantId,
                                     currency_code: "usd",
                                     amount: 800,
+                                    rules: { offer_id: offer.id },
                                 },
                             ],
                         },
@@ -478,7 +503,11 @@ medusaIntegrationTestRunner({
 
                     const productId = product.id
                     const variantId = product.variants[0].id
+<<<<<<< HEAD
                     await createOwnOffer(seller1Headers, variantId)
+=======
+                    const offer = await createOffer(seller1Headers, variantId)
+>>>>>>> origin/upstream/2.5.0-pin
 
                     const priceListResponse = await api.post(
                         `/vendor/price-lists`,
@@ -490,6 +519,7 @@ medusaIntegrationTestRunner({
                                     variant_id: variantId,
                                     currency_code: "usd",
                                     amount: 800,
+                                    rules: { offer_id: offer.id },
                                 },
                             ],
                         },
