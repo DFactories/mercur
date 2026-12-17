@@ -29,6 +29,8 @@ export const seedSellerOfferWithShipping = async (opts: {
     stocked: number
     offerPrice: number
     currencyCode?: string
+    /** A product with these variants and one offer on each, instead of one. */
+    variantTitles?: string[]
 }) => {
     const { container, api, salesChannelId } = opts
     const currencyCode = opts.currencyCode ?? "usd"
@@ -108,6 +110,21 @@ export const seedSellerOfferWithShipping = async (opts: {
     const product = await createVendorProduct(api, headers, {
         title: `Prod${tag}`,
         sku: `V${tag}`,
+        ...(opts.variantTitles && {
+            attributes: [
+                {
+                    title: "Edition",
+                    type: "multi_select" as const,
+                    values: opts.variantTitles,
+                    is_variant_axis: true,
+                },
+            ],
+            variants: opts.variantTitles.map((title) => ({
+                title,
+                sku: `V${tag}_${title}`,
+                options: { Edition: title },
+            })),
+        }),
     })
 
     await api.post(
@@ -116,16 +133,21 @@ export const seedSellerOfferWithShipping = async (opts: {
         headers
     )
 
-    const offer = (
-        await api.post(
+    const offers: any[] = []
+    for (const [index, variant] of (opts.variantTitles
+        ? product.variants
+        : [product.variants[0]]
+    ).entries()) {
+        const suffix = index ? `${tag}_${index}` : tag
+        const { data } = await api.post(
             `/vendor/offers`,
             {
-                sku: `OF${tag}`,
-                variant_id: product.variants[0].id,
+                sku: `OF${suffix}`,
+                variant_id: variant.id,
                 shipping_profile_id: shippingProfile.id,
                 inventory_items: [
                     {
-                        title: `Inv${tag}`,
+                        title: `Inv${suffix}`,
                         required_quantity: 1,
                         stock_levels: [
                             {
@@ -139,9 +161,16 @@ export const seedSellerOfferWithShipping = async (opts: {
             },
             headers
         )
-    ).data.offer
+        offers.push(data.offer)
+    }
 
-    return { sellerId: result.seller.id, headers, offer, stockLocationId: stockLocation.id }
+    return {
+        sellerId: result.seller.id,
+        headers,
+        offer: offers[0],
+        offers,
+        stockLocationId: stockLocation.id as string,
+    }
 }
 
 type SplitOrderCheckoutOptions = {
@@ -182,6 +211,8 @@ export const completeSplitOrderGroupCheckout = async (
         }[]
         /** A cart fully covered by credit lines completes without a payment. */
         skipPayment?: boolean
+        /** Per offer, in `offerIds` order; 1 each when omitted. */
+        quantities?: number[]
     }
 ): Promise<{ id: string }[]> => {
     const { container, api, storeHeaders } = opts
@@ -198,10 +229,10 @@ export const completeSplitOrderGroupCheckout = async (
         )
     ).data.cart
 
-    for (const offerId of opts.offerIds) {
+    for (const [index, offerId] of opts.offerIds.entries()) {
         await api.post(
             `/store/carts/${cart.id}/line-items`,
-            { offer_id: offerId, quantity: 1 },
+            { offer_id: offerId, quantity: opts.quantities?.[index] ?? 1 },
             storeHeaders
         )
     }

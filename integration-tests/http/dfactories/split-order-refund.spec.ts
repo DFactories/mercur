@@ -13,6 +13,7 @@ import {
     generatePublishableKey,
     generateStoreHeaders,
 } from "../../helpers/create-admin-user"
+import { createRestrictedAdmin } from "../../helpers/create-restricted-admin"
 import {
     completeSplitOrderGroupCheckout,
     seedSellerOfferWithShipping,
@@ -31,6 +32,9 @@ const SELLER_B_TOTAL = 4500
  * through the order↔payment_collection link, so no order of such a cart could
  * be refunded: «LinkOrderPaymentCollection payment_collection_id not found»,
  * from the seller's refund and the operator's alike.
+ *
+ * Refunds are the operator's (owner's decision, 2026-11-23): a store gets no
+ * refund at all.
  */
 medusaIntegrationTestRunner({
     env: { MEDUSA_FF_SPLIT_ORDER_PAYMENTS: "false" },
@@ -116,6 +120,7 @@ medusaIntegrationTestRunner({
                         "summary",
                         "transactions.reference",
                         "transactions.amount",
+                        "credit_lines.amount",
                         "payment_collections.id",
                         "cart.payment_collection.payments.id",
                         "cart.payment_collection.payments.captures.id",
@@ -220,6 +225,12 @@ medusaIntegrationTestRunner({
                 expect(refundsOf(a)).toEqual([-1000, -2000])
                 expect(Number(a.summary.refunded_total)).toEqual(SELLER_A_TOTAL)
                 expect(Number(a.summary.pending_difference)).toEqual(0)
+                // Medusa's refund writes a credit line for what it paid back.
+                expect(
+                    a.credit_lines
+                        .map((c: any) => Number(c.amount))
+                        .sort((x: number, y: number) => x - y)
+                ).toEqual([1000, 2000])
 
                 const again = await refund(
                     paymentId,
@@ -279,8 +290,11 @@ medusaIntegrationTestRunner({
                 expect(refundsOf(await getOrder(orderA))).toEqual([-SELLER_A_TOTAL])
                 expect(refundsOf(await getOrder(orderB))).toEqual([-1500, -500])
                 expect(
-                    (await cartPayment(orderA)).refunds.map((r: any) => Number(r.amount))
-                ).toEqual(expect.arrayContaining([SELLER_A_TOTAL, 1500, 500]))
+                    (await cartPayment(orderA)).refunds
+                        .map((r: any) => Number(r.amount))
+                        .sort((x: number, y: number) => x - y)
+                ).toEqual([500, 1500, SELLER_A_TOTAL])
+                expect(SELLER_B_TOTAL - 2000).toBeGreaterThan(0)
             })
 
             it("refuses a refund of the cart's payment that names no order, or an order it does not pay", async () => {
@@ -321,10 +335,14 @@ medusaIntegrationTestRunner({
                 expect(
                     (await api.post(`/vendor/orders/${a1}/cancel`, {}, sellerA.headers)).status
                 ).toEqual(200)
+                const canceled = (await getOrder(a1)).credit_lines
                 expect(
                     (await refund(one.paymentId, { order_id: a1 }, adminHeaders)).status
                 ).toEqual(200)
                 expect(refundsOf(await getOrder(a1))).toEqual([-SELLER_A_TOTAL])
+                // A canceled order takes no change: the refund adds no credit
+                // line to what the cancel left.
+                expect((await getOrder(a1)).credit_lines).toEqual(canceled)
                 expect(
                     (await cartPayment(a1)).refunds.map((r: any) => Number(r.amount))
                 ).toEqual([SELLER_A_TOTAL])
@@ -374,6 +392,25 @@ medusaIntegrationTestRunner({
                     `Order ${orderA} has a change in progress: confirm or cancel it before refunding`
                 )
                 expect((await cartPayment(orderA)).refunds).toEqual([])
+            })
+
+            // The refund's body validator is the fork's; the permission layer's
+            // guard on the route must come with it.
+            it("still refuses an operator whose role holds no refund right", async () => {
+                const { paymentId, orderOf } = await checkout([sellerA.offer.id])
+                const reader = await createRestrictedAdmin(
+                    appContainer,
+                    "no-refund-admin@test.com",
+                    { orders: "view", payments: "view", "orders.refunds": "view" }
+                )
+
+                const response = await refund(
+                    paymentId,
+                    { amount: 100, order_id: orderOf(sellerA) },
+                    reader
+                )
+                expect(response.status).toEqual(403)
+                expect((await cartPayment(orderOf(sellerA))).refunds).toEqual([])
             })
         })
     },

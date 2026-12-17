@@ -23,6 +23,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ActionMenu } from "../../../../../components/common/action-menu";
+import { canChangeProduct } from "../../../../../lib/product-change";
 import { Thumbnail } from "../../../../../components/common/thumbnail";
 import { _DataTable, Filter } from "../../../../../components/table/data-table";
 import { DataTableOrderByKey } from "../../../../../components/table/data-table/data-table-order-by";
@@ -85,16 +86,18 @@ export const ProductVariantSection = ({
     <Container className="divide-y p-0" data-testid="product-variant-section">
       <div className="flex items-center justify-between px-6 py-4">
         <Heading level="h2">{t("products.variants.header")}</Heading>
-        <PermissionAction permission="products:edit">
-          <Button
-            size="small"
-            variant="secondary"
-            asChild
-            data-testid="product-variants-create-button"
-          >
-            <Link to="variants/create">{t("actions.create")}</Link>
-          </Button>
-        </PermissionAction>
+        {canChangeProduct(product) && (
+          <PermissionAction permission="products:edit">
+            <Button
+              size="small"
+              variant="secondary"
+              asChild
+              data-testid="product-variants-create-button"
+            >
+              <Link to="variants/create">{t("actions.create")}</Link>
+            </Button>
+          </PermissionAction>
+        )}
       </div>
       <_DataTable
         table={table}
@@ -128,6 +131,7 @@ const useColumns = (product: HttpTypes.AdminProduct) => {
   const { mutateAsync } = useDeleteVariantLazy(product.id);
   const prompt = usePrompt();
   const [searchParams] = useSearchParams();
+  const locked = !canChangeProduct(product);
 
   const tableSearchParams = useMemo(() => {
     const filtered = new URLSearchParams();
@@ -257,6 +261,8 @@ const useColumns = (product: HttpTypes.AdminProduct) => {
                     icon: <PencilSquare />,
                     permission: "products:edit",
                     label: t("actions.edit"),
+                    disabled: locked,
+                    disabledTooltip: t("products.changeLocked"),
                     onClick: () =>
                       navigate(
                         `edit-variant?variant_id=${row.original.id}&${tableSearchParams.toString()}`,
@@ -275,6 +281,8 @@ const useColumns = (product: HttpTypes.AdminProduct) => {
                     icon: <Trash />,
                     permission: "products:manage",
                     label: t("actions.delete"),
+                    disabled: locked,
+                    disabledTooltip: t("products.changeLocked"),
                     onClick: () =>
                       handleDelete(row.original.id, row.original.title ?? ""),
                   },
@@ -285,7 +293,7 @@ const useColumns = (product: HttpTypes.AdminProduct) => {
         ),
       }),
     ],
-    [t, attributeColumns, navigate, handleDelete, tableSearchParams, product],
+    [t, attributeColumns, navigate, handleDelete, tableSearchParams, product, locked],
   );
 
   const actionsColumn = base[base.length - 1];

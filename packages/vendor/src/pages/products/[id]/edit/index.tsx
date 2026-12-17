@@ -6,7 +6,7 @@ import { useParams } from "react-router-dom";
 import { useLinkQuery } from "@mercurjs/dashboard-shared";
 
 import { RouteDrawer } from "@components/modals";
-import { useProduct } from "@hooks/api/products";
+import { usePendingProduct } from "@hooks/api/products";
 import { EditProductForm } from "./edit-product-form";
 
 export const Component = () => {
@@ -14,7 +14,7 @@ export const Component = () => {
   const { t } = useTranslation();
 
   const query = useLinkQuery("product");
-  const { product, isLoading, isError, error } = useProduct(id!, query);
+  const { product, isLoading, isError, error } = usePendingProduct(id!, query);
 
   if (isError) {
     throw error;

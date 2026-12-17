@@ -42,8 +42,10 @@ export const POST = async (
           ...c,
           inventory_item_id: id,
         })) ?? [],
+      // Medusa lets a row's level id override the level it resolves from the
+      // item and the warehouse, which could move another store's level here.
       update:
-        req.validatedBody.update?.map((u) => ({
+        req.validatedBody.update?.map(({ id: _levelId, ...u }) => ({
           ...u,
           inventory_item_id: id,
         })) ?? [],

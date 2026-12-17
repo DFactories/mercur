@@ -23,6 +23,8 @@ import {
   applyVariantImageLinksStep,
   checkOfferedRemovalsStep,
   updateProductChangeActionsStep,
+  validateRequestedImageLinksStep,
+  validateRequestedVariantsStep,
   type VariantImageLinks,
 } from "../steps"
 import { deleteOffersWorkflow } from "../../offer/workflows/delete-offers"
@@ -40,7 +42,7 @@ type BucketedActions = {
   productUpdates: Array<Record<string, unknown> & { id: string }>
   variantCreates: Array<Record<string, unknown> & { product_id: string }>
   variantUpdates: Array<Record<string, unknown> & { id: string }>
-  variantImageLinks: VariantImageLinks[]
+  variantImageLinks: Array<VariantImageLinks & { product_id: string }>
   variantDeletes: string[]
   variantRemovals: Array<{ variant_id: string; requested_by: string | null }>
   attributeBatch: {
@@ -117,7 +119,7 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
         Record<string, unknown> & { product_id: string }
       > = []
       const variantUpdates: Array<Record<string, unknown> & { id: string }> = []
-      const variantImageLinks: VariantImageLinks[] = []
+      const variantImageLinks: BucketedActions["variantImageLinks"] = []
       const variantDeletes: string[] = []
       let attributeBatch: BucketedActions["attributeBatch"] = null
       const ensureAttributeBatch = (productId: string) => {
@@ -193,7 +195,12 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
             const add = images?.add ?? []
             const remove = images?.remove ?? []
             if (add.length || remove.length) {
-              variantImageLinks.push({ variant_id, add, remove })
+              variantImageLinks.push({
+                variant_id,
+                product_id: productId,
+                add,
+                remove,
+              })
             }
             if (Object.keys(scalarFields).length) {
               variantUpdates.push({ id: variant_id, ...scalarFields })
@@ -275,6 +282,37 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
         pendingActionIds,
       }
       },
+    )
+
+    validateRequestedVariantsStep(
+      transform({ buckets }, ({ buckets }) => ({
+        variant_ids: [
+          ...buckets.variantUpdates.map(({ id }) => id),
+          ...buckets.variantImageLinks.map(({ variant_id }) => variant_id),
+        ],
+      })),
+    )
+
+    validateRequestedImageLinksStep(
+      transform({ buckets }, ({ buckets }) => ({
+        links: buckets.variantImageLinks
+          .filter(({ add }) => add.length)
+          .map(({ product_id, add }) => ({ product_id, image_ids: add })),
+        kept: Object.fromEntries(
+          buckets.productUpdates.flatMap<[string, string[]]>(({ id, images }) =>
+            Array.isArray(images)
+              ? [
+                  [
+                    id,
+                    (images as { id?: string }[]).flatMap((image) =>
+                      image.id ? [image.id] : [],
+                    ),
+                  ],
+                ]
+              : [],
+          ),
+        ),
+      })),
     )
 
     const removals = checkOfferedRemovalsStep(

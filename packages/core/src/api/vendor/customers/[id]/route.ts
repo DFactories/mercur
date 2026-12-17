@@ -8,7 +8,7 @@ import {
 } from "@medusajs/framework/utils"
 import { HttpTypes } from "@mercurjs/types"
 
-import { validateSellerCustomer } from "../helpers"
+import { keepOwnCustomerGroups, validateSellerCustomer } from "../helpers"
 
 export const GET = async (
   req: AuthenticatedMedusaRequest,
@@ -34,21 +34,7 @@ export const GET = async (
     )
   }
 
-  if (customer.groups?.length) {
-    const { data: ownedLinks } = await query.graph({
-      entity: "customer_group_seller",
-      fields: ["customer_group_id"],
-      filters: {
-        seller_id: sellerId,
-        customer_group_id: customer.groups.map((g) => g.id),
-      },
-    })
-
-    const ownedGroupIds = new Set(
-      ownedLinks.map((link) => link.customer_group_id)
-    )
-    customer.groups = customer.groups.filter((g) => ownedGroupIds.has(g.id))
-  }
+  await keepOwnCustomerGroups(req.scope, sellerId, [customer])
 
   res.json({ customer })
 }

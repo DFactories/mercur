@@ -1,11 +1,4 @@
 {
-  "commissions": {
-    "rulesTable": {
-      "name": "Nazwa reguły",
-      "attribute": "Atrybut",
-      "fee": "Opłata"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "Wystąpił nieznany błąd",
@@ -4292,6 +4285,11 @@
       "storesRequired": "Wybierz co najmniej jeden sklep",
       "productTypesRequired": "Wybierz co najmniej jeden typ produktu",
       "categoriesRequired": "Wybierz co najmniej jedną kategorię"
+    },
+    "rulesTable": {
+      "name": "Nazwa reguły",
+      "attribute": "Atrybut",
+      "fee": "Opłata"
     }
   }
 }

@@ -33,6 +33,8 @@ export type ProductAttributeSectionProps = {
   getEditHref?: (attribute: ProductAttributeDTO) => string;
   addExistingHref?: string;
   createNewHref?: string;
+  /** Shows the attributes without the actions that change them. */
+  readOnly?: boolean;
 };
 
 type AttributeActionsProps = {
@@ -158,6 +160,7 @@ type AttributeGroupProps = {
   attributes: ProductAttributeDTO[];
   getEditHref: (attribute: ProductAttributeDTO) => string;
   onDelete: (attribute: ProductAttributeDTO) => Promise<void>;
+  readOnly: boolean;
 };
 
 const AttributeGroup = ({
@@ -167,6 +170,7 @@ const AttributeGroup = ({
   attributes,
   getEditHref,
   onDelete,
+  readOnly,
 }: AttributeGroupProps) => {
   const { t } = useTranslation();
 
@@ -225,11 +229,13 @@ const AttributeGroup = ({
 
                   <AttributeValue attribute={attr} />
 
-                  <AttributeActions
-                    attribute={attr}
-                    editHref={getEditHref(attr)}
-                    onDelete={onDelete}
-                  />
+                  {!readOnly && (
+                    <AttributeActions
+                      attribute={attr}
+                      editHref={getEditHref(attr)}
+                      onDelete={onDelete}
+                    />
+                  )}
                 </div>
               </div>
             );
@@ -250,6 +256,7 @@ export const ProductAttributeSection = ({
   getEditHref = defaultEditHref,
   addExistingHref = "attributes/add",
   createNewHref = "attributes/create",
+  readOnly = false,
 }: ProductAttributeSectionProps) => {
   const { t } = useTranslation();
 
@@ -279,26 +286,28 @@ export const ProductAttributeSection = ({
         className={`flex items-center justify-between px-6 py-4${isEmpty ? "" : " border-b border-ui-border-base"}`}
       >
         <Heading level="h2">{t("products.attributes")}</Heading>
-        <ActionMenu
-          groups={[
-            {
-              actions: [
-                {
-                  label: t("products.create.attributes.addExisting"),
-                  to: addExistingHref,
-                  permission: "products:edit" as const,
-                  icon: <Plus />,
-                },
-                {
-                  label: t("products.create.attributes.createNew"),
-                  to: createNewHref,
-                  permission: "products:edit" as const,
-                  icon: <PencilSquare />,
-                },
-              ],
-            },
-          ]}
-        />
+        {!readOnly && (
+          <ActionMenu
+            groups={[
+              {
+                actions: [
+                  {
+                    label: t("products.create.attributes.addExisting"),
+                    to: addExistingHref,
+                    permission: "products:edit" as const,
+                    icon: <Plus />,
+                  },
+                  {
+                    label: t("products.create.attributes.createNew"),
+                    to: createNewHref,
+                    permission: "products:edit" as const,
+                    icon: <PencilSquare />,
+                  },
+                ],
+              },
+            ]}
+          />
+        )}
       </div>
 
       {variantAttributes.length > 0 && (
@@ -309,6 +318,7 @@ export const ProductAttributeSection = ({
           attributes={variantAttributes}
           getEditHref={getEditHref}
           onDelete={onDeleteAttribute}
+          readOnly={readOnly}
         />
       )}
 
@@ -324,6 +334,7 @@ export const ProductAttributeSection = ({
           attributes={infoAttributes}
           getEditHref={getEditHref}
           onDelete={onDeleteAttribute}
+          readOnly={readOnly}
         />
       )}
       <DisplayExtensionZone model="product" zone="attributes" data={product} />

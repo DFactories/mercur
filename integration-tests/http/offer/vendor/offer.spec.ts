@@ -1,13 +1,12 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createSellerUser } from "../../../helpers/create-seller-user"
 import { createShippingProfile } from "../../../helpers/create-shipping-profile"
 import {
     assignProductsToSeller,
     createVendorProduct,
 } from "../../../helpers/create-product"
-import { Modules } from "@medusajs/framework/utils"
 import { linkSellerCurrencyRegions } from "../../../helpers/link-seller-regions"
 
 jest.setTimeout(50000)
@@ -22,13 +21,17 @@ medusaIntegrationTestRunner({
             let seller2Id: string
 
             let seedCounter = 0
-            const seedSellerOfferDeps = async (headers: any) => {
+            const seedSellerOfferDeps = async (
+                headers: any,
+                status: "draft" | "published" = "published"
+            ) => {
                 const idx = ++seedCounter
                 const tag = `t${idx}${Date.now()}`
                 const ean = `${tag}`.padEnd(13, "0").slice(0, 13)
                 const upc = `${tag}`.padEnd(12, "0").slice(0, 12)
                 const product = await createVendorProduct(api, headers, {
                     title: `Test Product ${tag}`,
+                    status,
                     variants: [{ title: "Default", ean, upc }],
                 })
 
@@ -112,29 +115,37 @@ medusaIntegrationTestRunner({
                     ).toBeDefined()
                 })
 
-                it("should reject an offer on a product restricted to other sellers", async () => {
-                    const deps = await seedSellerOfferDeps(seller1Headers)
+                it("should refuse an offer on another store's unpublished product and take it once published", async () => {
+                    const deps = await seedSellerOfferDeps(seller2Headers, "draft")
                     await assignProductsToSeller(appContainer, seller2Id, [deps.product_id])
 
-                    const response = await api
-                        .post(
-                            `/vendor/offers`,
-                            {
-                                sku: "SELLER1-RESTRICTED",
-                                variant_id: deps.variant_id,
-                                shipping_profile_id: deps.shipping_profile_id,
-                                inventory_items: [{ required_quantity: 1 }],
-                                prices: [{ amount: 2000, currency_code: "usd" }],
-                            },
-                            seller1Headers
-                        )
-                        .catch((e: any) => e.response)
+                    const offer = (sku: string) =>
+                        api
+                            .post(
+                                `/vendor/offers`,
+                                {
+                                    sku,
+                                    variant_id: deps.variant_id,
+                                    shipping_profile_id: deps.shipping_profile_id,
+                                    inventory_items: [{ required_quantity: 1 }],
+                                    prices: [{ amount: 2000, currency_code: "usd" }],
+                                },
+                                seller1Headers
+                            )
+                            .catch((e: any) => e.response)
 
-                    // Upstream answers 400 "restricted to other sellers" from the
-                    // workflow. This fork refuses earlier, at the route, and as
-                    // not found: a store is not told that a product it may not
-                    // see exists (vendor-offer-eligibility.spec.ts).
-                    expect(response.status).toEqual(404)
+                    // Refused at the route and as not found: a store is not told
+                    // that a product it may not see exists
+                    // (vendor-offer-eligibility.spec.ts).
+                    expect((await offer("SELLER1-UNPUBLISHED")).status).toEqual(404)
+
+                    // Once published, the product-seller link names the store it
+                    // was made for and does not limit who offers on it.
+                    await appContainer
+                        .resolve(Modules.PRODUCT)
+                        .updateProducts(deps.product_id, { status: "published" })
+
+                    expect((await offer("SELLER1-PUBLISHED")).status).toEqual(201)
                 })
 
                 it("should allow an offer on a product restricted to the offering seller", async () => {
@@ -504,9 +515,9 @@ medusaIntegrationTestRunner({
                     expect(response.status).toEqual(400)
                 })
 
-                it("should reject the whole batch when any item targets a product restricted to other sellers", async () => {
+                it("should reject the whole batch when any item targets another store's unpublished product", async () => {
                     const allowed = await seedSellerOfferDeps(seller1Headers)
-                    const restricted = await seedSellerOfferDeps(seller1Headers)
+                    const restricted = await seedSellerOfferDeps(seller2Headers, "draft")
                     await assignProductsToSeller(appContainer, seller2Id, [
                         restricted.product_id,
                     ])
@@ -527,10 +538,7 @@ medusaIntegrationTestRunner({
                         )
                         .catch((e: any) => e.response)
 
-                    // Upstream answers 400 "restricted to other sellers" from the
-                    // workflow. This fork refuses earlier, at the route, and as
-                    // not found: a store is not told that a product it may not
-                    // see exists (vendor-offer-eligibility.spec.ts).
+                    // Refused at the route and as not found, like a single offer.
                     expect(response.status).toEqual(404)
 
                     const query = appContainer.resolve(ContainerRegistrationKeys.QUERY)
@@ -595,23 +603,36 @@ medusaIntegrationTestRunner({
                     )
                     expect(created.status).toEqual(201)
 
-                    const product = await api.get(
-                        `/vendor/products/${deps.product_id}?fields=id,*variants.prices,*variants.price_set`,
+                    // A variant's price set holds every store's prices, so a path
+                    // into it is refused outright rather than stripped.
+                    const product = await api
+                        .get(
+                            `/vendor/products/${deps.product_id}?fields=id,*variants.prices,*variants.price_set`,
+                            seller1Headers
+                        )
+                        .catch((e: any) => e.response)
+                    expect(product.status).toEqual(400)
+                    expect(JSON.stringify(product.data)).not.toContain("1234")
+
+                    const variants = await api
+                        .get(
+                            `/vendor/product-variants?fields=id,*prices&id=${deps.variant_id}`,
+                            seller1Headers
+                        )
+                        .catch((e: any) => e.response)
+                    expect(variants.status).toEqual(400)
+                    expect(JSON.stringify(variants.data)).not.toContain("1234")
+
+                    const plain = await api.get(
+                        `/vendor/products/${deps.product_id}`,
                         seller1Headers
                     )
-                    expect(product.status).toEqual(200)
-                    expect(JSON.stringify(product.data)).not.toContain("1234")
-                    for (const variant of product.data.product.variants ?? []) {
+                    expect(plain.status).toEqual(200)
+                    expect(JSON.stringify(plain.data)).not.toContain("1234")
+                    for (const variant of plain.data.product.variants ?? []) {
                         expect(variant.prices).toBeUndefined()
                         expect(variant.price_set).toBeUndefined()
                     }
-
-                    const variants = await api.get(
-                        `/vendor/product-variants?fields=id,*prices&id=${deps.variant_id}`,
-                        seller1Headers
-                    )
-                    expect(variants.status).toEqual(200)
-                    expect(JSON.stringify(variants.data)).not.toContain("1234")
 
                     const offer = await api.get(
                         `/vendor/offers/${created.data.offer.id}?fields=id,*prices`,
@@ -1303,7 +1324,7 @@ medusaIntegrationTestRunner({
                     expect(priceSetIds[0]).toEqual(priceSetIds[1])
                 })
 
-                it("keeps offer.prices resolvable via Query after soft-delete", async () => {
+                it("soft-deletes offer.prices with the offer and keeps the rows", async () => {
                     const deps = await seedSellerOfferDeps(seller1Headers)
 
                     const created = await api.post(
@@ -1327,32 +1348,27 @@ medusaIntegrationTestRunner({
                         seller1Headers
                     )
 
-                    const query = appContainer.resolve(
-                        ContainerRegistrationKeys.QUERY
+                    // The variant's shared price set outlives the offer: a live
+                    // row left there still showed in every raw variant price
+                    // read. It is soft-deleted, so it can be restored.
+                    const priceIds = created.data.offer.prices.map(
+                        (p: { id: string }) => p.id
                     )
-                    const { data: rows } = await query.graph({
-                        entity: "offer",
-                        fields: [
-                            "id",
-                            "deleted_at",
-                            "prices.amount",
-                            "prices.currency_code",
-                        ],
-                        filters: { id: offerId },
-                        withDeleted: true,
-                    })
+                    const pricing = appContainer.resolve(Modules.PRICING)
 
-                    expect(rows).toHaveLength(1)
-                    const row = rows[0] as any
-                    expect(row.deleted_at).not.toBeNull()
-                    expect(row.prices).toEqual(
-                        expect.arrayContaining([
-                            expect.objectContaining({
-                                amount: 4321,
-                                currency_code: "usd",
-                            }),
-                        ])
-                    )
+                    expect(await pricing.listPrices({ id: priceIds })).toEqual([])
+                    expect(
+                        await pricing.listPrices(
+                            { id: priceIds },
+                            { withDeleted: true }
+                        )
+                    ).toEqual([
+                        expect.objectContaining({
+                            amount: 4321,
+                            currency_code: "usd",
+                            deleted_at: expect.any(Date),
+                        }),
+                    ])
                 })
             })
         })

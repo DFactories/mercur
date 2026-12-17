@@ -32,7 +32,7 @@ export const validateSellerStockLocations = async (
   )
   const missing = ids.find((id) => !owned.has(id))
 
-  if (missing) {
+  if (missing !== undefined) {
     throw new MedusaError(
       MedusaError.Types.NOT_FOUND,
       `Stock location with id: ${missing} was not found`

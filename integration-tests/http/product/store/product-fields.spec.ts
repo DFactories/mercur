@@ -68,9 +68,22 @@ medusaIntegrationTestRunner({
           title: "Public Product",
         })
 
+        // A store path naming the bank details is refused outright.
+        const refused = await api
+          .get(
+            `/store/products/${product.id}?fields=${encodeURIComponent(
+              "id,title,*variants,*variants.offers,*variants.offers.seller,variants.offers.seller.payment_details.iban,*variants.offers.seller.member_invites"
+            )}`,
+            storeHeaders
+          )
+          .catch((e: { response: { status: number; data: { message: string } } }) => e.response)
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toContain("is not available on this route")
+        expect(JSON.stringify(refused.data)).not.toContain("Secret")
+
         const response = await api.get(
           `/store/products/${product.id}?fields=${encodeURIComponent(
-            "id,title,*variants,*variants.offers,*variants.offers.seller,variants.offers.seller.payment_details.iban,*variants.offers.seller.member_invites"
+            "id,title,*variants,*variants.offers,*variants.offers.seller,*variants.offers.seller.member_invites"
           )}`,
           storeHeaders
         )

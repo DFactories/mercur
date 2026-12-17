@@ -27,6 +27,11 @@ import { StoreMembersSection } from "./store-members-section";
 import { StoreDocumentsSection } from "./store-documents-section";
 import { StoreRequestSection } from "./store-request-section";
 import { StoreOrdersSection } from "./store-orders-section";
+import {
+  resolveActiveTab,
+  visibleStoreTabs,
+  type StoreTab,
+} from "./store-detail-tabs";
 import { StoreOffersSection } from "./store-offers-section";
 import { PayoutsSection } from "../../../payouts/common/components/payouts-section";
 import {
@@ -119,58 +124,48 @@ const Root = ({ children }: { children?: ReactNode }) => {
     content: <Component data={seller} />,
   });
 
-  const tabs: Tab[] = [
-    ...customTabs.before.map(toTab),
-    ...(can("orders")
-      ? [
-          {
-            id: "orders",
-            label: t("orders.domain"),
-            content: <StoreOrdersSection sellerId={seller.id} />,
-          },
-        ]
-      : []),
-    ...(can("offers")
-      ? [
-          {
-            id: "offers",
-            label: t("offers.domain"),
-            content: <StoreOffersSection sellerId={seller.id} />,
-          },
-        ]
-      : []),
-    ...(can("payouts")
-      ? [
-          {
-            id: "payouts",
-            label: t("payouts.domain"),
-            content: (
-              <PayoutsSection
-                scope={{ seller_id: seller.id }}
-                prefix="store-payouts"
-                data-testid="store-payouts-section"
-              />
-            ),
-          },
-        ]
-      : []),
-    ...(can("members")
-      ? [
-          {
-            id: "users",
-            label: t("users.domain"),
-            content: <StoreMembersSection sellerId={seller.id} />,
-          },
-        ]
-      : []),
-    {
-      id: "timeOff",
+  const tabContent: Record<StoreTab, Omit<Tab, "id">> = {
+    orders: {
+      label: t("orders.domain"),
+      content: <StoreOrdersSection sellerId={seller.id} />,
+    },
+    offers: {
+      label: t("offers.domain"),
+      content: <StoreOffersSection sellerId={seller.id} />,
+    },
+    payouts: {
+      label: t("payouts.domain"),
+      content: (
+        <PayoutsSection
+          scope={{ seller_id: seller.id }}
+          prefix="store-payouts"
+          data-testid="store-payouts-section"
+        />
+      ),
+    },
+    users: {
+      label: t("users.domain"),
+      content: <StoreMembersSection sellerId={seller.id} />,
+    },
+    timeOff: {
       label: t("store.timeOff.header"),
       content: <StoreConfigurationSection seller={seller} />,
     },
+  };
+
+  const tabs: Tab[] = [
+    ...customTabs.before.map(toTab),
+    ...visibleStoreTabs((permission) => can(permission)).map((id) => ({
+      id,
+      ...tabContent[id],
+    })),
     ...customTabs.after.map(toTab),
   ];
-  const activeTab = tabs.find((tab) => tab.id === selectedTab) ?? tabs[0];
+  const activeId = resolveActiveTab(
+    selectedTab,
+    tabs.map((tab) => tab.id)
+  );
+  const activeTab = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
 
   return (
     <TwoColumnPage data={seller} hasOutlet data-testid="store-detail-page">

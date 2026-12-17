@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { Form } from "../../../../components/common/form";
 import { DeprecatedPercentageInput } from "../../../../components/inputs/percentage-input";
 import { getCurrencySymbol } from "../../../../lib/data/currencies";
+import { latinDigitInput } from "../../../../lib/number-helper";
 
 type CommissionValueFieldsProps = {
   // The form control is shared across heterogeneous schemas; `any` keeps the
@@ -71,6 +72,7 @@ export const CommissionValueFields = <T extends FieldValues = FieldValues>({
               <Form.Item>
                 <Form.Control>
                   <CurrencyInput
+                    {...latinDigitInput}
                     min={0}
                     code={code}
                     symbol={getCurrencySymbol(code)}

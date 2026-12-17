@@ -2,6 +2,7 @@ import { StepResponse, createStep } from "@medusajs/framework/workflows-sdk"
 import { MercurModules } from "@mercurjs/types"
 
 import SellerModuleService from "../../../modules/seller/service"
+import { assertSellerRoleIds } from "../../../modules/seller/utils/seller-roles"
 
 export const createSellerMembersStep = createStep(
   "create-seller-members",
@@ -9,6 +10,7 @@ export const createSellerMembersStep = createStep(
     data: { seller_id: string; member_id: string; role_id?: string; is_owner?: boolean }[],
     { container }
   ) => {
+    assertSellerRoleIds(data.map((d) => d.role_id))
     const service = container.resolve<SellerModuleService>(MercurModules.SELLER)
     const sellerMembers = await service.createSellerMembers(data)
     return new StepResponse(

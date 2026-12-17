@@ -21,13 +21,16 @@ type ProductMediaGalleryProps = {
 
 export const ProductMediaGallery = ({ product }: ProductMediaGalleryProps) => {
   const { state } = useLocation()
-  const [curr, setCurr] = useState<number>(state?.curr || 0)
-
   const { t } = useTranslation()
   const prompt = usePrompt()
   const { mutateAsync, isPending } = useUpdateProduct(product.id)
 
   const media = getMedia(product.images, product.thumbnail)
+  // The product page lists the live images and this gallery the ones the
+  // store's open request leaves, so it opens on the clicked image's url.
+  const [curr, setCurr] = useState(() =>
+    Math.max(0, media.findIndex(({ url }) => url === state?.url))
+  )
 
   const next = useCallback(() => {
     if (isPending) {
@@ -90,8 +93,8 @@ export const ProductMediaGallery = ({ product }: ProductMediaGalleryProps) => {
 
     const mediaToKeep =
       product.images
-        ?.filter((i) => i.id !== current.id)
-        .map((i) => ({ url: i.url })) || []
+        ?.filter((i) => i.url !== current.url)
+        .map(({ id, url }) => (id ? { id, url } : { url })) || []
 
     if (curr === media.length - 1) {
       setCurr((prev) => prev - 1)
@@ -312,7 +315,8 @@ const getMedia = (
 ) => {
   const media: Media[] =
     images?.map((image) => ({
-      id: image.id,
+      // An image the store's open request adds has no id yet.
+      id: image.id ?? image.url,
       url: image.url,
       isThumbnail: image.url === thumbnail,
     })) || []

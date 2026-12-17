@@ -1,7 +1,4 @@
-import { applySellerLinkFilter, requirePermission } from "../../utils"
-import {
-  MiddlewareRoute,
-} from "@medusajs/framework/http"
+import { MiddlewareRoute } from "@medusajs/framework/http"
 import {
   validateAndTransformBody,
   validateAndTransformQuery,
@@ -17,14 +14,7 @@ import {
   VendorGetPaymentProvidersParams,
   VendorGetPaymentsParams,
 } from "./validators"
-
-// Order payments hang off the order's payment collection; cart-stage
-// payments are only reachable through the cart and are not listed here.
-const applySellerPaymentLinkFilter = applySellerLinkFilter([
-  "payment_collection",
-  "order",
-  "seller",
-])
+import { requirePermission } from "../../utils"
 
 export const vendorPaymentsMiddlewares: MiddlewareRoute[] = [
   {
@@ -36,7 +26,6 @@ export const vendorPaymentsMiddlewares: MiddlewareRoute[] = [
         VendorGetPaymentsParams,
         vendorPaymentQueryConfig.list
       ),
-      applySellerPaymentLinkFilter,
     ],
   },
   {

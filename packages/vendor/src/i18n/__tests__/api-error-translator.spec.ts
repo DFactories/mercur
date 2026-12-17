@@ -371,3 +371,17 @@ describe("a suspended store's refused write", () => {
     expect(isPersian(fa.apiErrors.sellerSuspended)).toBe(true)
   })
 })
+
+/**
+ * Refunds are the operator's (owner's decision, 2026-11-23): the store's
+ * refund route refuses every seat. Unmapped, the refusal fell to the bare 403
+ * text and an untranslated-message console error.
+ */
+describe("a store's refund", () => {
+  it("says who refunds", () => {
+    expect(
+      localizeApiMessage("Only the marketplace operator can refund a payment", 403),
+    ).toBe(fa.apiErrors.refund.operatorOnly)
+    expect(isPersian(fa.apiErrors.refund.operatorOnly)).toBe(true)
+  })
+})

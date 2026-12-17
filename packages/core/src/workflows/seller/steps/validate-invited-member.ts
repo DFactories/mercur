@@ -16,6 +16,12 @@ type ValidateInvitedMemberStepInput = {
   /** The caller's member, when their session already has one. */
   member_id?: string
   auth_identity_id: string
+  /**
+   * The email and phone are an invite's. Its token is a bearer credential
+   * (stored in clear, listed to every operator with `seller:read`), so an
+   * invite with no phone opens only for a session signed in with its email.
+   */
+  from_invite?: boolean
 }
 
 /**
@@ -32,14 +38,24 @@ type ValidateInvitedMemberStepInput = {
  * sign-in identity, so it is covered here too:
  *  - a caller who already is a member may only be named as themself;
  *  - a caller who is not yet a member may not be attached to an existing one;
- *  - a new member's phone must be one the caller's session verified by OTP,
- *    because the next OTP sign-in on that number opens this member.
+ *  - a phone that is not already the caller's member's must be one the
+ *    caller's session verified by OTP, because the next OTP sign-in on that
+ *    number opens this member;
+ *  - an invite addressed to an email alone needs a session signed in with that
+ *    email. A member's email proves nothing: `POST /vendor/sellers` writes
+ *    `member_email` from the request body.
  */
 export const validateInvitedMemberStep = createStep(
   "validate-invited-member",
   async (input: ValidateInvitedMemberStepInput, { container }) => {
     const service = container.resolve<SellerModuleService>(MercurModules.SELLER)
 
+    const byPhone = input.phone
+      ? await service.listMembers(
+          { phone: iranMobileVariants(input.phone) },
+          { select: ["id"] }
+        )
+      : []
     const existing = [
       ...(input.email
         ? await service.listMembers(
@@ -47,12 +63,7 @@ export const validateInvitedMemberStep = createStep(
             { select: ["id"] }
           )
         : []),
-      ...(input.phone
-        ? await service.listMembers(
-            { phone: iranMobileVariants(input.phone) },
-            { select: ["id"] }
-          )
-        : []),
+      ...byPhone,
     ]
 
     if (input.member_id) {
@@ -62,29 +73,49 @@ export const validateInvitedMemberStep = createStep(
           "This invite was issued to a different member"
         )
       }
-      return new StepResponse(void 0)
-    }
-
-    if (existing.length) {
+    } else if (existing.length) {
       throw new MedusaError(
         MedusaError.Types.CONFLICT,
         "A member with this email or phone already exists"
       )
     }
 
-    if (input.phone) {
-      const auth = container.resolve<IAuthModuleService>(Modules.AUTH)
-      const proven = await auth.listProviderIdentities({
-        auth_identity_id: input.auth_identity_id,
-        provider: PHONE_OTP_PROVIDER,
-      })
+    const auth = container.resolve<IAuthModuleService>(Modules.AUTH)
+    const signedInWith = async (provider: string) =>
+      (
+        await auth.listProviderIdentities({
+          auth_identity_id: input.auth_identity_id,
+          provider,
+        })
+      ).map((p) => p.entity_id)
+
+    // A member holding the phone can only be the caller's by now.
+    if (input.phone && !byPhone.length) {
       const phone = normalizeIranPhone(input.phone)
-      if (!proven.some((p) => normalizeIranPhone(p.entity_id) === phone)) {
+      if (
+        !(await signedInWith(PHONE_OTP_PROVIDER)).some(
+          (id) => normalizeIranPhone(id) === phone
+        )
+      ) {
         throw new MedusaError(
           MedusaError.Types.NOT_ALLOWED,
           "A member's phone must be the number this session signed in with"
         )
       }
+    }
+
+    // Exact: emailpass keeps an address as it was typed, so a case variant is
+    // somebody else's sign-up.
+    if (
+      input.from_invite &&
+      input.email &&
+      !input.phone &&
+      !(await signedInWith("emailpass")).includes(input.email)
+    ) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        "This invite was issued to a different email"
+      )
     }
 
     return new StepResponse(void 0)

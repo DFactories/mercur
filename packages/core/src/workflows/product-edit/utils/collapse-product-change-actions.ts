@@ -1,7 +1,40 @@
+import { deepEqualObj } from "@medusajs/framework/utils"
 import {
   ProductAttributeBatchUpdate,
   ProductChangeActionType,
 } from "@mercurjs/types"
+
+// Relation arrays compare as sorted ids. Image arrays compare as urls in their
+// order, because Medusa ranks images by their index (the live product is read
+// with urls only, the media form sends ids too). A key set to an empty string
+// counts as absent, which is how the metadata form removes one, an object left
+// with no key as unset, and an empty string as null, so clearing a text field
+// reads as equal to an unset one.
+const isImage = (item: unknown) =>
+  !!item && typeof item === "object" && "url" in item
+
+const normalizeFieldValue = (value: unknown): unknown => {
+  if (Array.isArray(value)) {
+    const keys = value.map((item) => {
+      if (isImage(item)) {
+        return (item as { url: string }).url
+      }
+      if (item && typeof item === "object" && "id" in item) {
+        return (item as { id: string }).id
+      }
+      return item
+    })
+    return value.length && value.every(isImage) ? keys : keys.sort()
+  }
+  if (value && typeof value === "object" && !(value instanceof Date)) {
+    const entries = Object.entries(value).filter(([, entry]) => entry !== "")
+    return entries.length ? Object.fromEntries(entries) : null
+  }
+  return value === "" ? null : (value ?? null)
+}
+
+export const sameFieldValue = (a: unknown, b: unknown): boolean =>
+  deepEqualObj(normalizeFieldValue(a), normalizeFieldValue(b))
 
 export type CollapsibleProductChangeAction = {
   id: string
@@ -103,7 +136,9 @@ type AttributeState = {
  * review and apply. A request now accumulates several saves, each recorded as
  * its own diff against the live product, so the same field, variant or
  * attribute can appear more than once: the latest save wins, while the
- * "before" value is the one the first save saw.
+ * "before" value is the one the first save saw. A field, or a variant's field,
+ * whose latest save set it back to the live value that save saw is dropped: the
+ * store took it back. So is a variant's image delta that nets to nothing.
  *
  * Actions written by one save share a `created_at`, and inside such a batch an
  * attribute that is removed AND added is a re-attach, not a removal — so
@@ -117,11 +152,13 @@ export const collapseProductChangeActions = <
   const sorted = [...actions].sort(byOrdering)
 
   const productFields = new Map<string, T>()
+  const withdrawnFields = new Set<string>()
   const statusChange: { action: T | null; previous: unknown } = {
     action: null,
     previous: undefined,
   }
   const variantUpdates = new Map<string, T>()
+  const withdrawnVariantFields = new Map<string, Set<string>>()
   const variantRemoves = new Map<string, T>()
   const passthrough: T[] = []
   const inlineAttributeAdds: T[] = []
@@ -147,6 +184,11 @@ export const collapseProductChangeActions = <
           if (!field) {
             passthrough.push(action)
             break
+          }
+          if (sameFieldValue(details.value, details.previous_value)) {
+            withdrawnFields.add(field)
+          } else {
+            withdrawnFields.delete(field)
           }
           const earlier = productFields.get(field)
           productFields.set(field, {
@@ -182,6 +224,17 @@ export const collapseProductChangeActions = <
             string,
             unknown
           >
+          const withdrawn =
+            withdrawnVariantFields.get(variantId) ?? new Set<string>()
+          for (const [field, value] of Object.entries(fields)) {
+            if (field === "images") continue
+            if (field in previous && sameFieldValue(value, previous[field])) {
+              withdrawn.add(field)
+            } else {
+              withdrawn.delete(field)
+            }
+          }
+          withdrawnVariantFields.set(variantId, withdrawn)
           if (!earlier) {
             variantUpdates.set(variantId, action)
             break
@@ -223,6 +276,7 @@ export const collapseProductChangeActions = <
             break
           }
           variantUpdates.delete(variantId)
+          withdrawnVariantFields.delete(variantId)
           variantRemoves.set(variantId, action)
           break
         }
@@ -331,8 +385,33 @@ export const collapseProductChangeActions = <
     )
   }
 
-  collapsed.push(...productFields.values())
-  collapsed.push(...variantUpdates.values())
+  for (const [field, action] of productFields) {
+    if (!withdrawnFields.has(field)) collapsed.push(action)
+  }
+  for (const [variantId, action] of variantUpdates) {
+    const details = (action.details ?? {}) as Record<string, unknown>
+    const withdrawn = withdrawnVariantFields.get(variantId)
+    const kept = (map: unknown) =>
+      Object.fromEntries(
+        Object.entries((map ?? {}) as Record<string, unknown>).filter(
+          ([field]) => !withdrawn?.has(field),
+        ),
+      )
+    const fields = kept(details.fields)
+    const images = fields.images as ImageDelta | undefined
+    if (images && !images.add?.length && !images.remove?.length) {
+      delete fields.images
+    }
+    if (!Object.keys(fields).length) continue
+    collapsed.push({
+      ...action,
+      details: {
+        ...details,
+        fields,
+        previous_fields: kept(details.previous_fields),
+      },
+    })
+  }
   collapsed.push(...variantRemoves.values())
 
   for (const state of attributes.values()) {

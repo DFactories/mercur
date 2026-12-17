@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "Vista creada",
-      "createFailed": "Error al crear la vista",
-      "updateActiveFailed": "Error al actualizar la vista activa",
-      "updated": "Vista actualizada",
-      "updateFailed": "Error al actualizar la vista",
-      "deleted": "Vista eliminada correctamente",
-      "deleteFailed": "Error al eliminar la vista"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "Nombre de la regla",
-      "attribute": "Atributo",
-      "fee": "Comisión"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "Se ha producido un error desconocido",
@@ -2853,12 +2835,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "La fecha de inicio del cierre es obligatoria",
-        "closedFromInPast": "La fecha de inicio del cierre no puede estar en el pasado"
-      }
-    },
     "domain": "Tienda",
     "manageYourStoresDetails": "Gestiona los detalles de tu tienda",
     "editStore": "Editar tienda",
@@ -2969,6 +2945,10 @@
         "closedFrom": "Cerrado desde",
         "closedTo": "Cerrado hasta",
         "closedToHint": "Si se deja vacío, la tienda permanecerá cerrada indefinidamente."
+      },
+      "validation": {
+        "closedFromRequired": "La fecha de inicio del cierre es obligatoria",
+        "closedFromInPast": "La fecha de inicio del cierre no puede estar en el pasado"
       }
     }
   },
@@ -3815,6 +3795,15 @@
         "confirmText": "Actualizar",
         "cancelText": "Cancelar"
       }
+    },
+    "toasts": {
+      "created": "Vista creada",
+      "createFailed": "Error al crear la vista",
+      "updateActiveFailed": "Error al actualizar la vista activa",
+      "updated": "Vista actualizada",
+      "updateFailed": "Error al actualizar la vista",
+      "deleted": "Vista eliminada correctamente",
+      "deleteFailed": "Error al eliminar la vista"
     }
   },
   "requests": {
@@ -4085,6 +4074,11 @@
       "storesRequired": "Selecciona al menos una tienda",
       "productTypesRequired": "Selecciona al menos un tipo de producto",
       "categoriesRequired": "Selecciona al menos una categoría"
+    },
+    "rulesTable": {
+      "name": "Nombre de la regla",
+      "attribute": "Atributo",
+      "fee": "Comisión"
     }
   },
   "commissionRates": {

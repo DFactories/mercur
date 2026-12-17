@@ -14353,6 +14353,15 @@
             "requestJustReviewed": {
               "type": "string"
             },
+            "requestChangedSinceReview": {
+              "type": "string"
+            },
+            "requestLinksMissingImage": {
+              "type": "string"
+            },
+            "requestEditsMissingVariant": {
+              "type": "string"
+            },
             "variantOnSale": {
               "type": "string"
             },
@@ -14366,6 +14375,9 @@
           "additionalProperties": false
         },
         "shippingProviderNotEnabled": {
+          "type": "string"
+        },
+        "amountPositive": {
           "type": "string"
         },
         "refund": {

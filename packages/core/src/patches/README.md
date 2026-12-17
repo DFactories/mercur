@@ -23,7 +23,12 @@ before anything that pulls in core-flows.
 **In memory, never to disk.** A server boot has no business mutating installed
 packages, and workers would race each other doing it. `loader.ts` installs a
 `.js` loader hook and compiles the patched source in place of the original on
-first require.
+first require. Every patch is registered before `applyMercurPatches` requires a
+patched package: a file compiled once from its unpatched source stays unpatched
+in whatever composed it, and while the reload below rescues a workflow module,
+which re-registers under its id, a step's handler is held by every workflow
+composed around it. `load-order.unit.spec.ts` fails when a patched file is first
+compiled unpatched.
 
 `@mercurjs/core` is not always the first thing to pull in a target package —
 `@medusajs/test-utils` requires `@medusajs/core-flows` before it loads
@@ -188,9 +193,22 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
 - **`@medusajs+core-flows@2.21.2-seller-promotion-scope.patch`** — scopes
   `prepareAdjustmentsFromPromotionActionsStep` to the promotion's seller. The
   promotion module computes adjustments for the whole cart and every cart refresh
-  goes through this step, so without it a seller's promotion lands on other
-  sellers' line items and shipping methods. A promotion with no seller link is
-  the platform's and still discounts anything. See GHSA-w4vq-6jvh-cfpg.
+  goes through this step (`refreshCartItemsWorkflow` → `updateCartPromotionsWorkflow`),
+  so without it a seller's promotion lands on other sellers' line items and
+  shipping methods: on any cart change for a promotion code, and from the start
+  for an automatic promotion. A promotion with no seller link is the platform's
+  and still discounts anything. A line is linked to its offer only at the end of
+  the refresh that adds it (`hooks/before-refreshing-payment-collection.ts`), so
+  until then its seller is read from the `metadata.offer_id` the store's
+  add-to-cart route wrote, which is what that hook links; without it a store's
+  automatic promotion skipped the line just added until the next cart change.
+  A target the step cannot tie to a store gets no store promotion: an order line
+  of an order edit, claim or exchange carrying promotions over, or of a draft
+  order, is not a cart `line_item`. The split checkout drops any other store's
+  adjustment a line or shipping method still carries
+  (`complete-cart-with-split-orders.ts`). Pinned in
+  `integration-tests/http/dfactories/seller-promotion-scope.spec.ts`. See
+  GHSA-w4vq-6jvh-cfpg.
 
 - **`@medusajs+core-flows@2.20.1-delivery-hook.patch`** — adds the
   `fulfillmentDelivered` hook to `markOrderFulfillmentAsDeliveredWorkflow`.
@@ -211,7 +229,8 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   so the store's line update writes the line's own offer back into it
   (`api/store/carts/middlewares.ts`). The patch covers a forced refresh only: a
   quantity change is priced by the update hook, which names the line's own
-  offer. Pinned in `integration-tests/http/offer/cart/cart.spec.ts`.
+  offer. Pinned in `integration-tests/http/offer/cart/cart.spec.ts` and
+  `integration-tests/http/dfactories/cart-shared-variant-prices.spec.ts`.
 
 - **`@medusajs+index@2.22.3.patch`** — `Migration20250515161913` means to drop
   the index module's own old tables, `LIKE 'cat\_%'`, but in its JS template

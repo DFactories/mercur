@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Button, ProgressStatus, ProgressTabs, toast } from "@medusajs/ui"
-import { FieldPath, useForm } from "react-hook-form"
+import { FieldPath, SubmitErrorHandler, useForm } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import { HttpTypes, PriceListStatus, PriceListType } from "@medusajs/types"
@@ -79,6 +79,16 @@ export const PriceListCreateForm = ({
 
   const { mutateAsync, isPending } = useCreatePriceList()
 
+  // A refused cell can belong to an offer of a product unticked after its
+  // price was typed: the form keeps it, the grid no longer shows it.
+  const showAmountError: SubmitErrorHandler<PricingCreateSchemaType> = (
+    errors
+  ) => {
+    if (errors.offers) {
+      toast.error(t("priceLists.validation.amountPositive"))
+    }
+  }
+
   const handleSubmit = form.handleSubmit(async (data) => {
     const { rules, offers } = data
 
@@ -113,7 +123,7 @@ export const PriceListCreateForm = ({
         },
       }
     )
-  })
+  }, showAmountError)
 
   const partialFormValidation = (
     fields: FieldPath<PricingCreateSchemaType>[],

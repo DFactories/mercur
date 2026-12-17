@@ -1,4 +1,5 @@
 import { AdditionalData } from "@medusajs/framework/types"
+import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
 import {
   createWorkflow,
   transform,
@@ -11,6 +12,7 @@ import {
 } from "@mercurjs/types"
 
 import { checkOfferedRemovalsStep } from "../steps"
+import { productEditLockKey } from "../utils/product-change-lock"
 import { prepareProductEditWorkflow } from "./prepare-product-edit"
 import { stageProductChangeWorkflow } from "./stage-product-change"
 
@@ -30,6 +32,14 @@ export const productEditDeleteProductWorkflow: ReturnWorkflow<
 > = createWorkflow(
   productEditDeleteProductWorkflowId,
   function (input: ProductEditDeleteProductWorkflowInput) {
+    const productLockKey = transform({ input }, ({ input }) =>
+      productEditLockKey(input.product_id),
+    )
+
+    acquireLockStep({ key: productLockKey, timeout: 10, ttl: 60 }).config({
+      name: "product-edit-acquire-lock",
+    })
+
     // An unpublished product is deleted on the spot, whatever request is
     // still open on it: that request is canceled with it. Only a published
     // product's delete waits for an operator.
@@ -66,6 +76,10 @@ export const productEditDeleteProductWorkflow: ReturnWorkflow<
           },
         ],
       })),
+    })
+
+    releaseLockStep({ key: productLockKey }).config({
+      name: "product-edit-release-lock",
     })
 
     return new WorkflowResponse(change)

@@ -72,7 +72,8 @@ describe("jest transformer", () => {
         const { code } = transform(readFileSync(sourcePath, "utf8"), sourcePath)
 
         expect(code).toContain('fields: ["id", "code", "seller.id"]')
-        expect(code).toContain('fields: ["id", "offer.seller_id"]')
+        expect(code).toContain('fields: ["id", "offer.seller_id", "metadata"]')
+        expect(code).toContain("inSellerScope(adjustment.promotion_id")
     })
 
     it("leaves files it does not target untouched", () => {

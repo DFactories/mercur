@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "Zobrazení vytvořeno",
-      "createFailed": "Nepodařilo se vytvořit zobrazení",
-      "updateActiveFailed": "Nepodařilo se aktualizovat aktivní zobrazení",
-      "updated": "Zobrazení aktualizováno",
-      "updateFailed": "Nepodařilo se aktualizovat zobrazení",
-      "deleted": "Zobrazení bylo úspěšně smazáno",
-      "deleteFailed": "Nepodařilo se smazat zobrazení"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "Název pravidla",
-      "attribute": "Atribut",
-      "fee": "Poplatek"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "Došlo k neznámé chybě",
@@ -2833,12 +2815,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "Datum zahájení uzavření je povinné",
-        "closedFromInPast": "Datum zahájení uzavření nemůže být v minulosti"
-      }
-    },
     "domain": "Obchod",
     "manageYourStoresDetails": "Spravujte detaily svého obchodu",
     "editStore": "Upravit obchod",
@@ -2949,6 +2925,10 @@
         "closedFrom": "Uzavřít od",
         "closedTo": "Uzavřít do",
         "closedToHint": "Pokud je prázdné, obchod zůstane uzavřen na neurčito."
+      },
+      "validation": {
+        "closedFromRequired": "Datum zahájení uzavření je povinné",
+        "closedFromInPast": "Datum zahájení uzavření nemůže být v minulosti"
       }
     }
   },
@@ -3817,6 +3797,15 @@
         "confirmText": "Aktualizovat",
         "cancelText": "Zrušit"
       }
+    },
+    "toasts": {
+      "created": "Zobrazení vytvořeno",
+      "createFailed": "Nepodařilo se vytvořit zobrazení",
+      "updateActiveFailed": "Nepodařilo se aktualizovat aktivní zobrazení",
+      "updated": "Zobrazení aktualizováno",
+      "updateFailed": "Nepodařilo se aktualizovat zobrazení",
+      "deleted": "Zobrazení bylo úspěšně smazáno",
+      "deleteFailed": "Nepodařilo se smazat zobrazení"
     }
   },
   "requests": {
@@ -4087,6 +4076,11 @@
       "storesRequired": "Vyberte prosím alespoň jeden obchod",
       "productTypesRequired": "Vyberte prosím alespoň jeden typ produktu",
       "categoriesRequired": "Vyberte prosím alespoň jednu kategorii"
+    },
+    "rulesTable": {
+      "name": "Název pravidla",
+      "attribute": "Atribut",
+      "fee": "Poplatek"
     }
   },
   "commissionRates": {

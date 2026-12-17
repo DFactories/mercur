@@ -10,6 +10,7 @@ import { MedusaError } from "@medusajs/framework/utils"
 import { MercurModules } from "@mercurjs/types"
 
 import SellerModuleService from "../../../modules/seller/service"
+import { assertSellerRoleIds } from "../../../modules/seller/utils/seller-roles"
 import {
   createMemberInvitesStep,
   deleteMemberInviteStep,
@@ -43,6 +44,10 @@ const loadInviteStep = createStep(
         `Invite ${input.invite_id} not found`
       )
     }
+
+    // Before the delete below, which has no compensation: a refusal by
+    // `createMemberInvites` after it would lose the invite.
+    assertSellerRoleIds([invite.role_id])
 
     // Both identities. Phone is the one every invite form sends; carrying
     // only the email turned a resent phone invite into one addressed to

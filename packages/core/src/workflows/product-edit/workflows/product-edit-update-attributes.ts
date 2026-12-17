@@ -8,7 +8,11 @@ import {
   transform,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
+import {
+  acquireLockStep,
+  releaseLockStep,
+  useQueryGraphStep,
+} from "@medusajs/medusa/core-flows"
 import {
   AttributeType,
   CreateProductChangeActionDTO,
@@ -20,6 +24,8 @@ import {
 } from "@mercurjs/types"
 
 import { validateVariantAxesDetachableStep } from "../../product-attribute/steps"
+import { validateProductAttributeBatchRefsWorkflow } from "../../product-attribute/workflows/validate-product-attribute-batch-refs"
+import { productEditLockKey } from "../utils/product-change-lock"
 import { prepareProductEditWorkflow } from "./prepare-product-edit"
 import { stageProductChangeWorkflow } from "./stage-product-change"
 
@@ -83,6 +89,23 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
   productEditUpdateAttributesWorkflowId,
   function (input: ProductEditUpdateAttributesWorkflowInput) {
     const validate = createHook("validate", { input })
+    const productLockKey = transform({ input }, ({ input }) =>
+      productEditLockKey(input.product_id),
+    )
+
+    acquireLockStep({ key: productLockKey, timeout: 10, ttl: 60 }).config({
+      name: "product-edit-acquire-lock",
+    })
+
+    // Refused here rather than at confirm, where it would hold up every other
+    // edit waiting in the same request.
+    validateProductAttributeBatchRefsWorkflow.runAsStep({
+      input: {
+        product_id: input.product_id,
+        add: input.add,
+        update: input.update,
+      },
+    })
 
     const editMode = prepareProductEditWorkflow.runAsStep({
       input: transform({ input }, ({ input }) => ({
@@ -138,6 +161,7 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
         "product_attribute_values.name",
         "product_attribute_values.attribute.id",
         "product_attribute_values.attribute.type",
+        "scoped_attributes.id",
       ],
       filters: transform({ input }, ({ input }) => ({ id: input.product_id })),
     }).config({ name: "load-current-attributes-for-diff" })
@@ -173,6 +197,13 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
         ): ProductAttributeValueSnapshot | null =>
           attributeId ? (snapshots.get(attributeId) ?? null) : null
 
+        // A product's own attribute is held even before it has a value.
+        const scoped = new Set(
+          (
+            (currentProducts?.[0]?.scoped_attributes ?? []) as { id: string }[]
+          ).map((attribute) => attribute.id),
+        )
+
         const acts: Array<
           Omit<CreateProductChangeActionDTO, "product_change_id">
         > = []
@@ -207,7 +238,7 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
         for (const attribute_id of input.remove ?? []) {
           const previous = previousOf(attribute_id)
           // Removing something the product does not hold changes nothing.
-          if (!previous) continue
+          if (!previous && !scoped.has(attribute_id)) continue
 
           acts.push({
             product_id: input.product_id,
@@ -270,6 +301,10 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
           existing_change_id: editMode.existing_change_id,
         }),
       ),
+    })
+
+    releaseLockStep({ key: productLockKey }).config({
+      name: "product-edit-release-lock",
     })
 
     const productChangeCreated = createHook("productChangeCreated", {

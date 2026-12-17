@@ -1322,20 +1322,39 @@ medusaIntegrationTestRunner({
           })
           const productId = (result as { id: string }[])[0].id
 
-          const response = await api.get(
-            `/vendor/products/${productId}?fields=+sellers.*,+sellers.payment_details.*,+sellers.member_invites.*`,
-            headersB
-          )
+          // A path into another store is refused outright, not stripped.
+          const response = await api
+            .get(
+              `/vendor/products/${productId}?fields=+sellers.*,+sellers.payment_details.*,+sellers.member_invites.*`,
+              headersB
+            )
+            .catch((e: any) => e.response)
 
-          expect(response.status).toEqual(200)
-          expect(response.data.product.sellers).toBeUndefined()
+          expect(response.status).toEqual(400)
+          expect(response.data.message).toContain("is not available on this route")
           expect(JSON.stringify(response.data)).not.toContain("DE89370400440532013000")
           expect(JSON.stringify(response.data)).not.toContain("09120000421")
+
+          const plain = await api.get(`/vendor/products/${productId}`, headersB)
+          expect(plain.status).toEqual(200)
+          expect(JSON.stringify(plain.data)).not.toContain("DE89370400440532013000")
+          expect(JSON.stringify(plain.data)).not.toContain("09120000421")
         })
 
         it("keeps the seller's own payment details readable while blocking traversal out of it", async () => {
+          const traversal = await api
+            .get(
+              `/vendor/sellers/${sellerA.id}?fields=+payment_details.*,+customers.sellers.payment_details.*`,
+              headersA
+            )
+            .catch((e: any) => e.response)
+
+          expect(traversal.status).toEqual(400)
+          expect(traversal.data.message).toContain("is not available on this route")
+          expect(JSON.stringify(traversal.data)).not.toContain("DE89370400440532013000")
+
           const response = await api.get(
-            `/vendor/sellers/${sellerA.id}?fields=+payment_details.*,+customers.sellers.payment_details.*`,
+            `/vendor/sellers/${sellerA.id}?fields=+payment_details.*`,
             headersA
           )
 
@@ -1349,8 +1368,15 @@ medusaIntegrationTestRunner({
         it("does not expose invite tokens on the seller's own invite list", async () => {
           await inviteIntoSellerA("09120000422")
 
+          const asked = await api
+            .get(`/vendor/sellers/${sellerA.id}/members/invites?fields=+token`, headersA)
+            .catch((e: any) => e.response)
+
+          expect(asked.status).toEqual(400)
+          expect(asked.data.message).toContain("is not available on this route")
+
           const response = await api.get(
-            `/vendor/sellers/${sellerA.id}/members/invites?fields=+token`,
+            `/vendor/sellers/${sellerA.id}/members/invites`,
             headersA
           )
 

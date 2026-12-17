@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "התצוגה נוצרה",
-      "createFailed": "יצירת התצוגה נכשלה",
-      "updateActiveFailed": "עדכון התצוגה הפעילה נכשל",
-      "updated": "התצוגה עודכנה",
-      "updateFailed": "עדכון התצוגה נכשל",
-      "deleted": "התצוגה נמחקה בהצלחה",
-      "deleteFailed": "מחיקת התצוגה נכשלה"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "שם הכלל",
-      "attribute": "מאפיין",
-      "fee": "עמלה"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "אירעה שגיאה לא ידועה",
@@ -2833,12 +2815,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "תאריך תחילת הסגירה נדרש",
-        "closedFromInPast": "תאריך תחילת הסגירה לא יכול להיות בעבר"
-      }
-    },
     "domain": "חנות",
     "manageYourStoresDetails": "נהל את פרטי החנות שלך",
     "editStore": "ערוך חנות",
@@ -2949,6 +2925,10 @@
         "closedFrom": "סגור מתאריך",
         "closedTo": "סגור עד",
         "closedToHint": "אם ריק, החנות תישאר סגורה ללא הגבלת זמן."
+      },
+      "validation": {
+        "closedFromRequired": "תאריך תחילת הסגירה נדרש",
+        "closedFromInPast": "תאריך תחילת הסגירה לא יכול להיות בעבר"
       }
     }
   },
@@ -3817,6 +3797,15 @@
         "confirmText": "עדכן",
         "cancelText": "בטל"
       }
+    },
+    "toasts": {
+      "created": "התצוגה נוצרה",
+      "createFailed": "יצירת התצוגה נכשלה",
+      "updateActiveFailed": "עדכון התצוגה הפעילה נכשל",
+      "updated": "התצוגה עודכנה",
+      "updateFailed": "עדכון התצוגה נכשל",
+      "deleted": "התצוגה נמחקה בהצלחה",
+      "deleteFailed": "מחיקת התצוגה נכשלה"
     }
   },
   "requests": {
@@ -4087,6 +4076,11 @@
       "storesRequired": "יש לבחור לפחות חנות אחת",
       "productTypesRequired": "יש לבחור לפחות סוג מוצר אחד",
       "categoriesRequired": "יש לבחור לפחות קטגוריה אחת"
+    },
+    "rulesTable": {
+      "name": "שם הכלל",
+      "attribute": "מאפיין",
+      "fee": "עמלה"
     }
   },
   "commissionRates": {

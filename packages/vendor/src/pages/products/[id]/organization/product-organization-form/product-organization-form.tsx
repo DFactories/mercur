@@ -16,6 +16,7 @@ import { useComboboxData } from "@hooks/use-combobox-data";
 import { sdk } from "@lib/client";
 import { SingleCategoryCombobox } from "@pages/products/common/components/category-combobox";
 import { ExtendedAdminProduct } from "@custom-types/products";
+import { organizationUpdate } from "./organization-update";
 
 type ProductOrganizationFormProps = {
   product: ExtendedAdminProduct;
@@ -71,26 +72,28 @@ export const ProductOrganizationForm = ({
     enabled: tagsGate.allowed,
   });
 
+  const opened = {
+    type_id: product.type_id ?? "",
+    collection_id: product.collection_id ?? "",
+    category_id: product.categories?.[0]?.id ?? "",
+    tag_ids: product.tags?.map((t: { id: string }) => t.id) || [],
+  };
+
   const form = useForm({
-    defaultValues: {
-      type_id: product.type_id ?? "",
-      collection_id: product.collection_id ?? "",
-      category_id: product.categories?.[0]?.id ?? "",
-      tag_ids: product.tags?.map((t: { id: string }) => t.id) || [],
-    },
+    defaultValues: opened,
     resolver: zodResolver(ProductOrganizationSchema),
   });
 
   const { mutateAsync, isPending } = useUpdateProduct(product.id);
 
   const handleSubmit = form.handleSubmit(async (data) => {
+    const update = organizationUpdate(opened, data);
+    if (!Object.keys(update).length) {
+      handleSuccess();
+      return;
+    }
     await mutateAsync(
-      {
-        type_id: data.type_id || null,
-        collection_id: data.collection_id || null,
-        categories: data.category_id ? [{ id: data.category_id }] : [],
-        tags: data.tag_ids?.map((t) => ({ id: t })),
-      } as any,
+      update,
       {
         onSuccess: (response) => {
           toast.success(

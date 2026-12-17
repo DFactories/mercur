@@ -78,4 +78,20 @@ describe("patch load order", () => {
       rmSync(config, { recursive: true, force: true })
     }
   })
+
+  // A file compiled once unpatched stays unpatched wherever it was composed:
+  // the reload that follows re-registers a workflow by its id, but a step's
+  // handler is captured by every workflow composed around it, so a patched
+  // step loaded second never runs.
+  it("compiles every patched file from its patched source the first time it loads", () => {
+    const { targets, compiles } = run("first-compile.ts") as {
+      targets: string[]
+      compiles: Record<string, boolean[]>
+    }
+
+    expect(targets.length).toBeGreaterThan(0)
+    for (const target of targets) {
+      expect([target, compiles[target]?.[0]]).toEqual([target, true])
+    }
+  })
 })

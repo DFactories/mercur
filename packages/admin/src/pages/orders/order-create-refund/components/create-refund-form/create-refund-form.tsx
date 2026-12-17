@@ -30,6 +30,7 @@ import {
 } from "../../../../../hooks/api/index.ts";
 import { useDocumentDirection } from "../../../../../hooks/use-document-direction.tsx";
 import { currencies } from "../../../../../lib/data/currencies.ts";
+import { latinDigitInput } from "../../../../../lib/number-helper.ts";
 import { formatCurrency } from "../../../../../lib/format-currency.ts";
 import { formatProvider } from "../../../../../lib/format-provider.ts";
 import { getLocaleAmount } from "../../../../../lib/money-amount-helpers.ts";
@@ -234,11 +235,13 @@ export const CreateRefundForm = ({ order }: CreateRefundFormProps) => {
 
                     <Form.Control data-testid="order-create-refund-amount-control">
                       <CurrencyInput
+                        {...latinDigitInput}
                         {...field}
                         min={0}
                         placeholder={formatValue({
                           value: "0",
                           decimalScale: currency.decimal_digits,
+                          intlConfig: latinDigitInput.intlConfig,
                         })}
                         decimalScale={currency.decimal_digits}
                         symbol={currency.symbol_native}

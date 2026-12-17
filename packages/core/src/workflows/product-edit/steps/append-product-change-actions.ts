@@ -46,10 +46,13 @@ export const appendProductChangeActionsStep = createStep(
       return new StepResponse([], [])
     }
 
+    // One save, one created_at: see createProductChangeActionsStep.
+    const created_at = new Date()
     const created = await service.createProductChangeActions(
       input.actions.map((action) => ({
         ...action,
         product_change_id: input.change_id,
+        created_at,
       })),
     )
 

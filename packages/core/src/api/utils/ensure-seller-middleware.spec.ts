@@ -50,6 +50,7 @@ const invoke = async (sellerMember: { role_id: string | null; is_owner: boolean 
   await ensureSellerMiddleware(req, {} as any, next)
 
   return {
+    req,
     next,
     requestedFields,
     seat: req.seller_context?.seller_member,

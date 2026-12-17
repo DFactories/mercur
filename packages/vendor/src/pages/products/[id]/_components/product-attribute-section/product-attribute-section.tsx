@@ -7,7 +7,7 @@ import { ProductAttributeDTO } from "@mercurjs/types";
 import { useTranslation } from "react-i18next";
 
 import { useProductAttributes } from "@hooks/api";
-import { isQueuedForReview } from "@lib/product-change";
+import { canChangeProduct, isQueuedForReview } from "@lib/product-change";
 import { useBatchProductAttributes } from "@hooks/api/products";
 
 type ProductWithAttributes = {
@@ -60,6 +60,7 @@ export const ProductAttributeSection = ({
       product={product}
       requiredAttributes={product_attributes}
       onDeleteAttribute={onDeleteAttribute}
+      readOnly={!canChangeProduct(product)}
     />
   );
 };

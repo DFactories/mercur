@@ -5,6 +5,8 @@ import {
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { HttpTypes } from "@mercurjs/types"
 
+import { keepOwnCustomerGroups } from "./helpers"
+
 export const GET = async (
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse<HttpTypes.VendorCustomerListResponse>
@@ -17,6 +19,8 @@ export const GET = async (
     filters: req.filterableFields,
     pagination: req.queryConfig.pagination,
   })
+
+  await keepOwnCustomerGroups(req.scope, req.seller_context!.seller_id, customers)
 
   res.json({
     customers,
