@@ -17,10 +17,10 @@ import { sellerlessRoutes, vendorMiddlewares } from "./middlewares"
  * `GET /VENDOR/SELLERS` reached the store list through the seat check, and the
  * list's bank details were judged by the selected store's role (R2-36).
  */
-const skipsSeatCheck = (baseUrl: string) => {
+const skipsSeatCheck = async (baseUrl: string) => {
   const seatCheck = vi.fn()
   const next = vi.fn() as unknown as MedusaNextFunction
-  unlessBaseUrl(sellerlessRoutes, seatCheck)(
+  await unlessBaseUrl(sellerlessRoutes, seatCheck)(
     { baseUrl, method: "GET" } as unknown as MedusaRequest,
     {} as MedusaResponse,
     next
@@ -40,8 +40,8 @@ describe("sellerless vendor routes", () => {
     "/VENDOR/FEATURE-FLAGS",
     "/Vendor/Members/Invites/Accept/",
     "/VENDOR/AUTH/PHONE/VERIFY-OTP",
-  ])("skips the seat check on %s", (baseUrl) => {
-    expect(skipsSeatCheck(baseUrl)).toBe(true)
+  ])("skips the seat check on %s", async (baseUrl) => {
+    expect(await skipsSeatCheck(baseUrl)).toBe(true)
   })
 
   it.each([
@@ -50,8 +50,8 @@ describe("sellerless vendor routes", () => {
     "/vendor/sellers/sel_123",
     "/vendor/sellersx",
     "/vendor/stores/sel_123",
-  ])("keeps the seat check on %s", (baseUrl) => {
-    expect(skipsSeatCheck(baseUrl)).toBe(false)
+  ])("keeps the seat check on %s", async (baseUrl) => {
+    expect(await skipsSeatCheck(baseUrl)).toBe(false)
   })
 
   it("matches a route marked AUTHENTICATE = false on every spelling Express routes to it", () => {

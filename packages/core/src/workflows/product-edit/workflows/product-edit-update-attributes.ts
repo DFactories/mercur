@@ -88,9 +88,7 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
 > = createWorkflow(
   productEditUpdateAttributesWorkflowId,
   function (input: ProductEditUpdateAttributesWorkflowInput) {
-<<<<<<< HEAD
     const validate = createHook("validate", { input })
-=======
     const productLockKey = transform({ input }, ({ input }) =>
       productEditLockKey(input.product_id),
     )
@@ -108,7 +106,6 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
         update: input.update,
       },
     })
->>>>>>> origin/dfactories/2.3.1
 
     const editMode = prepareProductEditWorkflow.runAsStep({
       input: transform({ input }, ({ input }) => ({
@@ -156,7 +153,6 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
       ),
     )
 
-<<<<<<< HEAD
     const { data: currentProducts } = useQueryGraphStep({
       entity: "product",
       fields: [
@@ -165,43 +161,10 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
         "product_attribute_values.name",
         "product_attribute_values.attribute.id",
         "product_attribute_values.attribute.type",
+        "scoped_attributes.id",
       ],
       filters: transform({ input }, ({ input }) => ({ id: input.product_id })),
     }).config({ name: "load-current-attributes-for-diff" })
-=======
-    const { data: heldProducts } = useQueryGraphStep({
-      entity: "product",
-      fields: [
-        "product_attribute_values.attribute.id",
-        "scoped_attributes.id",
-      ],
-      filters: { id: input.product_id },
-    }).config({ name: "pc-load-held-attributes" })
-
-    const held = transform({ heldProducts }, ({ heldProducts }) => {
-      const product = heldProducts?.[0] as
-        | {
-            // A link to a deleted value row reads back as undefined.
-            product_attribute_values?: (
-              | { attribute?: { id: string } }
-              | undefined
-            )[]
-            scoped_attributes?: { id: string }[]
-          }
-        | undefined
-      const values = product?.product_attribute_values ?? []
-      const scoped = product?.scoped_attributes ?? []
-      return [
-        ...values.map((v) => v?.attribute?.id),
-        ...scoped.map((a) => a.id),
-      ]
-    })
-
-    const actions = transform({ input, held }, ({ input, held }) => {
-      const acts: Array<
-        Omit<CreateProductChangeActionDTO, "product_change_id">
-      > = []
->>>>>>> origin/dfactories/2.3.1
 
     const actions = transform(
       { input, currentProducts },
@@ -210,7 +173,6 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
           (currentProducts?.[0]?.product_attribute_values ?? []) as LinkedValue[]
         ).filter((value) => value?.attribute?.id)
 
-<<<<<<< HEAD
         const snapshots = new Map<string, ProductAttributeValueSnapshot>()
         for (const value of linked) {
           const attributeId = value.attribute!.id!
@@ -229,23 +191,18 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
         for (const snapshot of snapshots.values()) {
           snapshot.value_ids.sort()
         }
-=======
-      for (const attribute_id of input.remove ?? []) {
-        // Removing something the product does not hold changes nothing.
-        if (!held.includes(attribute_id)) continue
-
-        acts.push({
-          product_id: input.product_id,
-          action: ProductChangeActionType.ATTRIBUTE_REMOVE,
-          details: { attribute_id },
-        })
-      }
->>>>>>> origin/dfactories/2.3.1
 
         const previousOf = (
           attributeId: string | null,
         ): ProductAttributeValueSnapshot | null =>
           attributeId ? (snapshots.get(attributeId) ?? null) : null
+
+        // A product's own attribute is held even before it has a value.
+        const scoped = new Set(
+          (
+            (currentProducts?.[0]?.scoped_attributes ?? []) as { id: string }[]
+          ).map((attribute) => attribute.id),
+        )
 
         const acts: Array<
           Omit<CreateProductChangeActionDTO, "product_change_id">
@@ -281,7 +238,7 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
         for (const attribute_id of input.remove ?? []) {
           const previous = previousOf(attribute_id)
           // Removing something the product does not hold changes nothing.
-          if (!previous) continue
+          if (!previous && !scoped.has(attribute_id)) continue
 
           acts.push({
             product_id: input.product_id,

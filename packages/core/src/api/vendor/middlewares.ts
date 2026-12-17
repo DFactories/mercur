@@ -43,7 +43,6 @@ import { vendorShippingProfilesMiddlewares } from "./shipping-profiles/middlewar
 import { vendorStockLocationsMiddlewares } from "./stock-locations/middlewares"
 import { vendorStoresMiddlewares } from "./stores/middlewares"
 import { vendorUploadsMiddlewares } from "./uploads/middlewares"
-<<<<<<< HEAD
 import {
   ensureSellerMiddleware,
   requirePermission,
@@ -55,10 +54,7 @@ import {
   vendorCorsMiddleware,
   VENDOR_SELLER_PRIVATE_FIELD_SEGMENTS,
 } from "../utils"
-=======
-import { ensureSellerMiddleware, scanUnauthenticatedRoutes, unlessBaseUrl, vendorCorsMiddleware } from "../utils"
 import { guardVendorFields } from "../utils/guard-vendor-fields"
->>>>>>> origin/dfactories/2.3.1
 import { vendorProductAttributesMiddlewares } from "./product-attributes/middlewares"
 import { vendorProductTagsMiddlewares } from "./product-tags/middlewares"
 
@@ -78,20 +74,16 @@ const unauthenticatedRoutes = [
 // Marketplace-level routes: authenticated, but reachable before the member
 // belongs to a seller (onboarding). They authenticate through their own
 // matcher with `allowUnregistered: true`, so the catch-all must skip them.
-<<<<<<< HEAD
-const sellerlessRoutes = [
+export const sellerlessRoutes = [
   ...unauthenticatedRoutes,
-  /^\/vendor\/stores$/,
-  /^\/vendor\/sellers\/handle-availability$/,
+  /^\/vendor\/stores\/?$/i,
+  /^\/vendor\/sellers\/handle-availability\/?$/i,
 ]
 
 const resolveSellerlessRoutes = async (req: MedusaRequest) => [
   ...sellerlessRoutes,
   ...(await resolvePluginUnauthenticatedRoutes(req)),
 ]
-=======
-export const sellerlessRoutes = [...unauthenticatedRoutes, /^\/vendor\/stores\/?$/i]
->>>>>>> origin/dfactories/2.3.1
 
 export const vendorMiddlewares: MiddlewareRoute[] = [
   {
@@ -145,15 +137,12 @@ export const vendorMiddlewares: MiddlewareRoute[] = [
         resolveSellerlessRoutes,
         ensureSellerMiddleware
       ),
-<<<<<<< HEAD
       unlessBaseUrl(
         resolveSellerlessRoutes,
         resolvePermissionsMiddleware("vendor")
       ),
-=======
       // Methodless, so it runs before every vendor route's own validator.
       guardVendorFields,
->>>>>>> origin/dfactories/2.3.1
     ],
   },
   // Each member's own read state of the store's feed; the route has no

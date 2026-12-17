@@ -91,9 +91,7 @@ export const productEditUpdateProductWorkflow: ReturnWorkflow<
 > = createWorkflow(
   productEditUpdateProductWorkflowId,
   function (input: ProductEditUpdateProductWorkflowInput) {
-<<<<<<< HEAD
     const validate = createHook("validate", { input })
-=======
     const productLockKey = transform({ input }, ({ input }) =>
       productEditLockKey(input.product_id),
     )
@@ -101,7 +99,6 @@ export const productEditUpdateProductWorkflow: ReturnWorkflow<
     acquireLockStep({ key: productLockKey, timeout: 10, ttl: 60 }).config({
       name: "product-edit-acquire-lock",
     })
->>>>>>> origin/dfactories/2.3.1
 
     const editMode = prepareProductEditWorkflow.runAsStep({
       input: transform({ input }, ({ input }) => ({
