@@ -7,14 +7,9 @@ import { OrderDTO } from "@medusajs/framework/types"
 import { HttpTypes } from "@mercurjs/types"
 
 import {
-<<<<<<< HEAD
   keepOwnOfferPrices,
-  normalizeOrderPaymentCollections,
-  withCartPaymentCollectionFields,
-=======
   normalizeVendorOrderPayments,
   withVendorOrderPaymentFields,
->>>>>>> origin/upstream/2.5.0-pin
 } from "./helpers"
 
 export const GET = async (
@@ -42,14 +37,10 @@ export const GET = async (
     metadata: any
   }
 
-<<<<<<< HEAD
   rows.forEach((order) => {
-    normalizeOrderPaymentCollections(order as never)
+    normalizeVendorOrderPayments(order as never)
     keepOwnOfferPrices(order)
   })
-=======
-  rows.forEach((order) => normalizeVendorOrderPayments(order as never))
->>>>>>> origin/upstream/2.5.0-pin
 
   res.json({
     orders: rows as unknown as HttpTypes.VendorOrderListResponse["orders"],

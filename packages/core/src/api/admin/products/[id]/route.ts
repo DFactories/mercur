@@ -15,11 +15,8 @@ import { HttpTypes } from "@mercurjs/types"
 import { updateProductsWorkflow } from "@medusajs/medusa/core-flows"
 import {
   enrichProductAttributes,
-<<<<<<< HEAD
   withoutLinkedAttributeValues,
-=======
   enrichProductVariantAttributes,
->>>>>>> origin/upstream/2.5.0-pin
   wrapProductVariantsWithOffers,
 } from "../../../utils"
 import { productEditDeleteProductWorkflow } from "../../../../workflows/product-edit/workflows/product-edit-delete-product"

@@ -34,7 +34,8 @@ export const GET = async (
     )
   }
 
-<<<<<<< HEAD
+  await enrichVariantAttributes(req.scope, [variant], { hideInternal: true })
+
   const changeable = await getProductIdsAccessibleToSeller(
     req.scope,
     req.seller_context!.seller_id,
@@ -47,11 +48,6 @@ export const GET = async (
       is_editable: changeable.has(req.params.id),
     }),
   })
-=======
-  await enrichVariantAttributes(req.scope, [variant], { hideInternal: true })
-
-  res.json({ variant })
->>>>>>> origin/upstream/2.5.0-pin
 }
 
 export const POST = async (

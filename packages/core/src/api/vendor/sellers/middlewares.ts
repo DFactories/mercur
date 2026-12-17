@@ -42,10 +42,6 @@ import {
   VendorUpsertSellerProfessionalDetails,
 } from "./validators"
 
-<<<<<<< HEAD
-export const vendorSellersMiddlewares: MiddlewareRoute[] =
-  withHiddenPaymentDetails([
-=======
 const ensureSellerRegistrationEnabled = (
   req: MedusaRequest,
   _res: MedusaResponse,
@@ -67,8 +63,8 @@ const ensureSellerRegistrationEnabled = (
   next()
 }
 
-export const vendorSellersMiddlewares: MiddlewareRoute[] = [
->>>>>>> origin/upstream/2.5.0-pin
+export const vendorSellersMiddlewares: MiddlewareRoute[] =
+  withHiddenPaymentDetails([
   {
     method: ["POST"],
     matcher: "/vendor/sellers/select",
@@ -80,35 +76,22 @@ export const vendorSellersMiddlewares: MiddlewareRoute[] = [
     method: ["GET"],
     matcher: "/vendor/sellers/handle-availability",
     middlewares: [
-<<<<<<< HEAD
-      validateAndTransformQuery(VendorGetSellerHandleAvailabilityParams, {}),
+      validateAndTransformVendorQuery(VendorGetSellerHandleAvailabilityParams, {}),
       // Reached before a store is selected, so no store's role can judge it.
       dropPaymentDetails,
-=======
-      validateAndTransformVendorQuery(VendorGetSellerHandleAvailabilityParams, {}),
->>>>>>> origin/upstream/2.5.0-pin
     ],
   },
   {
     method: ["GET"],
     matcher: "/vendor/sellers/me",
     middlewares: [
-<<<<<<< HEAD
       // Upstream takes payment and professional details off this route
       // because it has no permission gate there. In this fork every route of
       // this file hides the bank details from a member who does not hold
       // `seller_payment_details` (withHiddenPaymentDetails), and the panel's
       // store page reads them here, so they stay.
       restrictVendorFields(VENDOR_CROSS_SELLER_FIELD_SEGMENTS),
-      validateAndTransformQuery(
-=======
-      restrictVendorFields([
-        ...VENDOR_CROSS_SELLER_FIELD_SEGMENTS,
-        "payment_details",
-        "professional_details",
-      ]),
       validateAndTransformVendorQuery(
->>>>>>> origin/upstream/2.5.0-pin
         VendorGetSellerParams,
         QueryConfig.retrieveVendorSellerQueryConfig
       ),

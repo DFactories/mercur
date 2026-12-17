@@ -489,84 +489,23 @@ export const wrapProductVariantsWithOfferPrice = async (
     return
   }
 
-<<<<<<< HEAD
-  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
-
-  // Only offers a shopper could actually buy may set a product's price. 2.3.1
-  // dropped the visible-seller filter from `/store/products` so a master product
-  // stays listed while one of its sellers is closed — correct for a shared
-  // catalogue, but it means this is now the only place that still knows a
-  // closed seller's price must not surface. Without this, a suspended or
-  // mid-closure store's product renders a price nobody can sell at.
+  // Only offers a shopper could actually buy may set a product's price: a
+  // master product stays listed while one of its sellers is closed, so this is
+  // the place that keeps a suspended or mid-closure store's price off it.
   const visibleSellerIds = await resolveVisibleSellerIds(req.scope)
   if (!visibleSellerIds.length) {
     return
   }
 
-  const { data: offers } = await query.graph({
-    entity: "offer",
-    fields: ["id", "variant_id", "product_variant.price_set.id", "prices.id"],
-    filters: { variant_id: variantIds, seller_id: visibleSellerIds },
-  })
-  if (!offers.length) {
-    return
-  }
-
-  const priceSetToVariant = new Map<string, string>()
-  const priceIdToOffer = new Map<string, string>()
-  const offerIds: string[] = []
-  const priceSetIds = new Set<string>()
-  for (const offer of offers as OfferPriceRow[]) {
-    const priceSetId = offer.product_variant?.price_set?.id
-    if (!priceSetId) {
-      continue
-    }
-    priceSetIds.add(priceSetId)
-    priceSetToVariant.set(priceSetId, offer.variant_id)
-    offerIds.push(offer.id)
-    for (const price of offer.prices ?? []) {
-      if (price?.id) {
-        priceIdToOffer.set(price.id, offer.id)
-      }
-    }
-  }
-  if (!priceSetIds.size) {
-    return
-  }
-
-  const context: Record<string, unknown> = {
-    ...(req.pricingContext as Record<string, unknown>),
-    offer_id: offerIds,
-  }
-  const pricingModule = req.scope.resolve(Modules.PRICING)
-  const calculated = await pricingModule.calculatePrices(
-    { id: Array.from(priceSetIds) },
-    { context: context as Record<string, string | number> }
-  )
-
-  const byVariant = new Map<
-    string,
-    { offerId: string | null; price: Record<string, unknown> }
-  >()
-  for (const calc of calculated) {
-    const variantId = priceSetToVariant.get(calc.id)
-    if (!variantId) {
-      continue
-    }
-    const winningPriceId =
-      (calc as { calculated_price?: { id?: string | null } }).calculated_price
-        ?.id ?? null
-    byVariant.set(variantId, {
-      offerId: winningPriceId
-        ? priceIdToOffer.get(winningPriceId) ?? null
-        : null,
-      price: calc as unknown as Record<string, unknown>,
-    })
-  }
-=======
   const byVariant: Record<string, OfferPriceHit> = priceSetToVariant.size
     ? await useCache(
-        () => calculateOfferPrices(req, variantIds, priceSetToVariant),
+        () =>
+          calculateOfferPrices(
+            req,
+            variantIds,
+            priceSetToVariant,
+            visibleSellerIds
+          ),
         {
           enable: OFFER_PRICE_CACHE_TTL > 0,
           key: [
@@ -574,6 +513,7 @@ export const wrapProductVariantsWithOfferPrice = async (
             Array.from(priceSetToVariant.entries()).sort(),
             req.pricingContext,
             [...(req.publishable_key_context?.sales_channel_ids ?? [])].sort(),
+            [...visibleSellerIds].sort(),
           ],
           tags: OFFER_PRICE_CACHE_TAGS,
           ttl: OFFER_PRICE_CACHE_TTL,
@@ -581,7 +521,6 @@ export const wrapProductVariantsWithOfferPrice = async (
         }
       )
     : {}
->>>>>>> origin/upstream/2.5.0-pin
 
   for (const product of products) {
     for (const variant of product.variants ?? []) {
@@ -599,7 +538,8 @@ export const wrapProductVariantsWithOfferPrice = async (
 const calculateOfferPrices = async (
   req: StoreRequestWithContext,
   variantIds: string[],
-  priceSetToVariant: Map<string, string>
+  priceSetToVariant: Map<string, string>,
+  sellerIds: string[]
 ): Promise<Record<string, OfferPriceHit>> => {
   const byVariant: Record<string, OfferPriceHit> = {}
 
@@ -615,7 +555,10 @@ const calculateOfferPrices = async (
         "inventory_item_link.inventory_item.location_levels.stocked_quantity",
         "inventory_item_link.inventory_item.location_levels.reserved_quantity",
       ],
-      filters: { variant_id: Array.from(new Set(variantIds)) },
+      filters: {
+        variant_id: Array.from(new Set(variantIds)),
+        seller_id: sellerIds,
+      },
     }),
     getSalesChannelStockLocationIds(
       req.scope,

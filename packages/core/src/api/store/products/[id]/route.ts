@@ -9,12 +9,9 @@ import {
 
 import {
   enrichProductAttributes,
-<<<<<<< HEAD
   withoutLinkedAttributeValues,
-=======
   enrichProductVariantAttributes,
   withVariantPriceSetField,
->>>>>>> origin/upstream/2.5.0-pin
   wrapProductVariantsWithOfferPrice,
 } from "../../../utils"
 import {

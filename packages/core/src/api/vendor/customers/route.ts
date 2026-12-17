@@ -5,13 +5,9 @@ import {
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { HttpTypes } from "@mercurjs/types"
 
-<<<<<<< HEAD
-import { keepOwnCustomerGroups } from "./helpers"
-=======
 import { validateSellerCustomerGroup } from "../customer-groups/helpers"
-import { filterSellerCustomerGroups } from "./helpers"
+import { keepOwnCustomerGroups } from "./helpers"
 import { VendorGetCustomersParamsType } from "./validators"
->>>>>>> origin/upstream/2.5.0-pin
 
 export const GET = async (
   req: AuthenticatedMedusaRequest<unknown, VendorGetCustomersParamsType>,
@@ -35,10 +31,10 @@ export const GET = async (
     pagination: req.queryConfig.pagination,
   })
 
-  await keepOwnCustomerGroups(req.scope, req.seller_context!.seller_id, customers)
+  await keepOwnCustomerGroups(req.scope, sellerId, customers)
 
   res.json({
-    customers: await filterSellerCustomerGroups(req.scope, sellerId, customers),
+    customers,
     count: metadata?.count ?? 0,
     offset: metadata?.skip ?? 0,
     limit: metadata?.take ?? 0,

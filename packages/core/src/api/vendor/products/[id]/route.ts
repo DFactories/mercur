@@ -14,11 +14,8 @@ import { productEditDeleteProductWorkflow } from "../../../../workflows/product-
 import { productEditUpdateProductWorkflow } from "../../../../workflows/product-edit/workflows/product-edit-update-product"
 import {
   enrichProductAttributes,
-<<<<<<< HEAD
   withoutLinkedAttributeValues,
-=======
   enrichProductVariantAttributes,
->>>>>>> origin/upstream/2.5.0-pin
   wrapProductVariantsWithOffers,
 } from "../../../utils"
 import { validateSellerOrGlobalShippingProfile } from "../../shipping-profiles/helpers"

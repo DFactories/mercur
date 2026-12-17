@@ -37,13 +37,12 @@ type OfferFilters = Record<string, unknown> & {
 const toArray = (value: unknown): string[] =>
   (Array.isArray(value) ? value : [value]).map(String)
 
-<<<<<<< HEAD
 /**
  * A grouped row whose `offer_ids` is empty is a store that has only drafts on
  * the product; its `id` is the newest open draft's.
  */
 export type GroupedOfferRow = OfferDTO & { offer_draft_ids?: string[] }
-=======
+
 const GROUPED_FILTER_COLUMNS = [
   "id",
   "product_id",
@@ -55,7 +54,14 @@ const GROUPED_FILTER_COLUMNS = [
   "upc",
   "condition_id",
 ] as const
->>>>>>> origin/upstream/2.5.0-pin
+
+// An open draft has no SKU, codes or shipping profile, so a filter on one of
+// those (or on offer ids) leaves the store's drafts out.
+const DRAFT_FILTER_COLUMNS: readonly string[] = [
+  "product_id",
+  "seller_id",
+  "variant_id",
+]
 
 class OfferModuleService
   extends MedusaService({
@@ -154,25 +160,21 @@ class OfferModuleService
       baseRepository_.getActiveManager<SqlEntityManager>(sharedContext)
     const knex = manager.getKnex()
 
-<<<<<<< HEAD
     const scoped = (table: "offer" | "offer_draft") => {
       const qb = knex(table).whereNull("deleted_at")
       if (table === "offer_draft") {
         qb.where("status", "open")
       }
-      if (rest.product_id !== undefined) {
-        qb.whereIn("product_id", toArray(rest.product_id))
-      }
-      if (rest.seller_id !== undefined) {
-        qb.whereIn("seller_id", toArray(rest.seller_id))
-=======
-    const scoped = () => {
-      const qb = knex("offer").whereNull("deleted_at")
       for (const column of GROUPED_FILTER_COLUMNS) {
-        if (rest[column] !== undefined && rest[column] !== null) {
-          qb.whereIn(column, toArray(rest[column]))
+        const value = rest[column]
+        if (value === undefined || value === null) {
+          continue
         }
->>>>>>> origin/upstream/2.5.0-pin
+        if (table === "offer_draft" && !DRAFT_FILTER_COLUMNS.includes(column)) {
+          qb.whereRaw("false")
+          continue
+        }
+        qb.whereIn(column, toArray(value))
       }
       return qb
     }
@@ -235,7 +237,6 @@ class OfferModuleService
       }>,
     ]
 
-<<<<<<< HEAD
     const offerIdsByGroup = new Map<string, string[]>()
     for (const row of offerRows) {
       const key = groupKey(row)
@@ -246,17 +247,6 @@ class OfferModuleService
       const key = groupKey(row)
       draftsByGroup.set(key, [...(draftsByGroup.get(key) ?? []), row])
     }
-=======
-    const pageGroups = offers.map((offer) => [offer.product_id, offer.seller_id])
-    const groupRows = (await scoped()
-      .select("id", "product_id", "seller_id")
-      .whereIn(["product_id", "seller_id"], pageGroups)
-      .orderBy("created_at", "desc")) as Array<{
-      id: string
-      product_id: string
-      seller_id: string
-    }>
->>>>>>> origin/upstream/2.5.0-pin
 
     const representativeIds = pageGroups
       .map((g) => offerIdsByGroup.get(groupKey(g))?.[0])

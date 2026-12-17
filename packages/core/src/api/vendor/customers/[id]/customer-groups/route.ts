@@ -7,14 +7,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { HttpTypes } from "@mercurjs/types"
 
 import { validateSellerCustomerGroup } from "../../../customer-groups/helpers"
-<<<<<<< HEAD
 import { keepOwnCustomerGroups, validateSellerCustomer } from "../../helpers"
-=======
-import {
-  filterSellerCustomerGroups,
-  validateSellerCustomer,
-} from "../../helpers"
->>>>>>> origin/upstream/2.5.0-pin
 import { VendorManageCustomerCustomerGroupsType } from "../../validators"
 
 export const POST = async (
@@ -44,17 +37,7 @@ export const POST = async (
     filters: { id },
   })
 
-<<<<<<< HEAD
   await keepOwnCustomerGroups(req.scope, sellerId, [customer])
 
   res.json({ customer })
-=======
-  const [filteredCustomer] = await filterSellerCustomerGroups(
-    req.scope,
-    sellerId,
-    [customer]
-  )
-
-  res.json({ customer: filteredCustomer })
->>>>>>> origin/upstream/2.5.0-pin
 }

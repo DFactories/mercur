@@ -305,7 +305,7 @@ medusaIntegrationTestRunner({
         expect(await calc(offerB.id)).toEqual(1000)
       })
 
-      it("rejects prices that are not scoped to the caller's offer of that variant", async () => {
+      it("pins unscoped prices to the caller's offer of that variant and rejects the rest", async () => {
         const create = (price: Record<string, unknown>) =>
           api
             .post(
@@ -323,7 +323,18 @@ medusaIntegrationTestRunner({
             )
             .catch((e) => e.response)
 
-        expect((await create({})).status).toEqual(400)
+        // An unscoped price is pinned to the caller's single offer on the
+        // variant (the fork's contract); it must never reach offerB.
+        const pinned = await create({})
+        expect(pinned.status).toEqual(200)
+        expect(await calc(offerA.id)).toEqual(1)
+        expect(await calc(offerB.id)).toEqual(1000)
+        await api.delete(
+          `/vendor/price-lists/${pinned.data.price_list.id}`,
+          seller1Headers
+        )
+        expect(await calc(offerA.id)).toEqual(1000)
+
         expect(
           (await create({ rules: { offer_id: offerB.id } })).status
         ).toEqual(404)
@@ -373,9 +384,8 @@ medusaIntegrationTestRunner({
             seller1Headers
           )
           .catch((e) => e.response)
-        expect(unscopedBatch.status).toEqual(400)
-
-        expect(await calc(offerA.id)).toEqual(1000)
+        expect(unscopedBatch.status).toEqual(200)
+        expect(await calc(offerA.id)).toEqual(1)
         expect(await calc(offerB.id)).toEqual(1000)
       })
     })

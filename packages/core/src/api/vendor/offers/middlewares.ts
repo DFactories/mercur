@@ -127,14 +127,10 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("offers", "edit"),
       validateAndTransformBody(VendorCreateOffer),
-<<<<<<< HEAD
       ensureSellerCanOffer,
       ensureSellerShippingProfiles,
-      validateAndTransformQuery(
-=======
       restrictVendorOfferFields,
       validateAndTransformVendorQuery(
->>>>>>> origin/upstream/2.5.0-pin
         VendorGetOfferParams,
         vendorOfferQueryConfig.retrieve
       ),
@@ -148,14 +144,10 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("offers", "edit"),
       validateAndTransformBody(VendorCreateOffersBatch),
-<<<<<<< HEAD
       ensureSellerCanOffer,
       ensureSellerShippingProfiles,
-      validateAndTransformQuery(
-=======
       restrictVendorOfferFields,
       validateAndTransformVendorQuery(
->>>>>>> origin/upstream/2.5.0-pin
         VendorGetOfferParams,
         vendorOfferQueryConfig.list
       ),
@@ -179,13 +171,9 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("offers", "edit"),
       validateAndTransformBody(VendorUpdateOffer),
-<<<<<<< HEAD
       ensureSellerShippingProfiles,
-      validateAndTransformQuery(
-=======
       restrictVendorOfferFields,
       validateAndTransformVendorQuery(
->>>>>>> origin/upstream/2.5.0-pin
         VendorGetOfferParams,
         vendorOfferQueryConfig.retrieve
       ),

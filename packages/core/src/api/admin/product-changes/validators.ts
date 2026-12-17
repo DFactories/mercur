@@ -29,7 +29,6 @@ export type AdminCancelProductChangeType = z.infer<
   AdditionalData
 export const AdminCancelProductChange = WithAdditionalData(CancelProductChange)
 
-<<<<<<< HEAD
 const RejectProductChange = z
   .object({
     reason: z.string().optional(),
@@ -41,10 +40,7 @@ export type AdminRejectProductChangeType = z.infer<
 > &
   AdditionalData
 export const AdminRejectProductChange = WithAdditionalData(RejectProductChange)
-const InboxType = z.enum(["new_product", "update", "delete"])
-=======
 const RequestType = z.enum(["new_product", "update", "delete"])
->>>>>>> origin/upstream/2.5.0-pin
 
 export type AdminGetProductChangesParamsType = z.infer<
   typeof AdminGetProductChangesParams

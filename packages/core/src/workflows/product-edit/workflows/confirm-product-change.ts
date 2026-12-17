@@ -31,12 +31,9 @@ export type ConfirmProductChangeWorkflowInput = {
   confirmed_by?: string
   internal_note?: string
   external_note?: string
-<<<<<<< HEAD
   /** The number of actions each request held when the operator reviewed it. */
   revisions?: Record<string, number>
-=======
   no_notification?: boolean
->>>>>>> origin/upstream/2.5.0-pin
 } & AdditionalData
 
 export type ConfirmProductChangeWorkflowHooks = [

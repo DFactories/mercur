@@ -1,10 +1,6 @@
 {
   "name": "@mercurjs/types",
-<<<<<<< HEAD
-  "version": "2.4.1-dfactories.0",
-=======
-  "version": "2.5.0",
->>>>>>> origin/upstream/2.5.0-pin
+  "version": "2.5.0-dfactories.1",
   "repository": {
     "type": "git",
     "url": "https://github.com/mercurjs/mercur",

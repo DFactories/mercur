@@ -29,11 +29,8 @@ import { addProductAttributesToProductWorkflow } from "../../product-attribute/w
 import { recordProductAuditChangeWorkflow } from "../../product-edit/workflows/record-product-audit-change"
 import {
   associateSellersWithProductStep,
-<<<<<<< HEAD
   deleteProductOptionsOnCreateRollbackStep,
-=======
   validateProductsRequiredAttributesStep,
->>>>>>> origin/upstream/2.5.0-pin
 } from "../steps"
 import { ProductWorkflowEvents } from "../events"
 

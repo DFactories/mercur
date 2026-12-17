@@ -51,16 +51,9 @@
     "@medusajs/ui": "4.3.2",
     "@medusajs/ui-preset": "2.23.2",
     "zod": "4.6.6",
-<<<<<<< HEAD
-    "tailwindcss": "3.4.19",
-    "@types/react": "18.3.29",
-    "@types/react-dom": "18.3.7",
-    "@opentelemetry/api": "1.9.1",
-    "@medusajs/rbac": "2.18.0"
-=======
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@opentelemetry/api": "1.9.1"
->>>>>>> origin/upstream/2.5.0-pin
+    "@opentelemetry/api": "1.9.1",
+    "@medusajs/rbac": "2.18.0"
   }
 }

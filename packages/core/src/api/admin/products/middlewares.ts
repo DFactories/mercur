@@ -25,12 +25,9 @@ import {
 } from "./query-config"
 import {
   AdminBatchProductAttributes,
-<<<<<<< HEAD
   AdminBatchProductVariants,
   AdminBatchProductVariantsType,
-=======
   AdminBatchVariantAttributes,
->>>>>>> origin/upstream/2.5.0-pin
   AdminBatchProducts,
   AdminCreateProduct,
   AdminCreateProductVariant,

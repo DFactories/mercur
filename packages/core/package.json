@@ -1,10 +1,6 @@
 {
   "name": "@mercurjs/core",
-<<<<<<< HEAD
-  "version": "2.4.1-dfactories.0",
-=======
-  "version": "2.5.0",
->>>>>>> origin/upstream/2.5.0-pin
+  "version": "2.5.0-dfactories.1",
   "repository": {
     "type": "git",
     "url": "https://github.com/mercurjs/mercur",
@@ -62,16 +58,6 @@
   },
   "devDependencies": {
     "cors": "^2.8.5",
-<<<<<<< HEAD
-    "@medusajs/core-flows": "2.22.3",
-    "@medusajs/cli": "2.22.3",
-    "@medusajs/framework": "2.22.3",
-    "@medusajs/icons": "2.22.3",
-    "@medusajs/medusa": "2.22.3",
-    "@medusajs/test-utils": "2.22.3",
-    "@medusajs/ui": "4.2.3",
-    "@mercurjs/types": "2.4.1-dfactories.0",
-=======
     "@medusajs/core-flows": "2.23.2",
     "@medusajs/cli": "2.23.2",
     "@medusajs/framework": "2.23.2",
@@ -79,8 +65,7 @@
     "@medusajs/medusa": "2.23.2",
     "@medusajs/test-utils": "2.23.2",
     "@medusajs/ui": "4.3.2",
-    "@mercurjs/types": "2.5.0",
->>>>>>> origin/upstream/2.5.0-pin
+    "@mercurjs/types": "2.5.0-dfactories.1",
     "@swc/core": "^1.7.28",
     "@types/cors": "^2.8.17",
     "@types/express": "^5.0.6",
@@ -99,12 +84,8 @@
     "@medusajs/types": "2.23.2",
     "multer": "^2.0.2",
     "jsonwebtoken": "^9.0.3",
-<<<<<<< HEAD
-    "@mercurjs/cli": "2.4.1-dfactories.0",
+    "@mercurjs/cli": "2.5.0-dfactories.1",
     "vitest": "4.1.10"
-=======
-    "@mercurjs/cli": "2.5.0"
->>>>>>> origin/upstream/2.5.0-pin
   },
   "peerDependencies": {
     "@medusajs/admin-sdk": ">=2.22.3 <2.24.0",

@@ -42,14 +42,11 @@ export const vendorOrderFields = [
   "shipping_address.*",
   "billing_address.*",
   "shipping_methods.*",
-<<<<<<< HEAD
   // No `cart.*`: the cart is the buyer's, and its id opens it on the store API.
   // The two GET routes load the cart's shared payment collection themselves
-  // (withCartPaymentCollectionFields) and return it as `payment_collections`
+  // (withVendorOrderPaymentFields) and return it as `payment_collections`
   // without the cart; the routes that answer an action with the order do not
   // need it.
-=======
->>>>>>> origin/upstream/2.5.0-pin
   "fulfillments.*",
   "returns.*",
   "returns.items.*",

@@ -2,7 +2,6 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { SellerStatus } from "@mercurjs/types"
 
-<<<<<<< HEAD
 import {
   iranMobileVariants,
   isIranMobile,
@@ -50,9 +49,6 @@ export const sellerVisibilityFilters = (now: Date = new Date()) => ({
   status: SellerStatus.OPEN,
   $or: outsideClosure(now),
 })
-=======
-import { isSellerClosed, sellerNotClosedFilter } from "../../utils/seller-closure"
->>>>>>> origin/upstream/2.5.0-pin
 
 // Truncated to the minute: `now` is part of the cache key, so requests within
 // the same minute share one cached entry.
@@ -69,11 +65,7 @@ export const storeSellerVisibilityFilter = (
   now: Date = sellerVisibilityNow()
 ) => ({
   status: SellerStatus.OPEN,
-<<<<<<< HEAD
   $and: [{ $or: outsideClosure(now) }],
-=======
-  $and: [sellerNotClosedFilter(now)],
->>>>>>> origin/upstream/2.5.0-pin
 })
 
 type VisibilitySeller = {
@@ -90,13 +82,9 @@ export const isSellerVisibleInStore = (
   if (seller.status !== SellerStatus.OPEN) {
     return false
   }
-<<<<<<< HEAD
   const closedFrom = seller.closed_from ? new Date(seller.closed_from) : null
   const closedTo = seller.closed_to ? new Date(seller.closed_to) : null
   return !closedFrom || closedFrom > now || (!!closedTo && closedTo < now)
-=======
-  return !isSellerClosed(seller, now)
->>>>>>> origin/upstream/2.5.0-pin
 }
 
 export const resolveVisibleSellerIds = async (

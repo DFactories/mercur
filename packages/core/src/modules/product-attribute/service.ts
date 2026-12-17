@@ -82,19 +82,14 @@ class ProductAttributeModuleService extends MedusaService({
   ): Promise<T extends any[] ? any[] : any> {
     const updates = Array.isArray(data) ? data : [data]
 
-<<<<<<< HEAD
     for (const update of updates) {
       if (typeof update.name === "string") {
         update.name = normalizeMatchText(update.name)
       }
     }
 
-    const idsWithType = updates
-      .filter((u) => u.id && u.type !== undefined)
-=======
     const guardedIds = updates
       .filter((u) => u.id && (u.type !== undefined || u.scope !== undefined))
->>>>>>> origin/upstream/2.5.0-pin
       .map((u) => u.id as string)
 
     if (guardedIds.length) {

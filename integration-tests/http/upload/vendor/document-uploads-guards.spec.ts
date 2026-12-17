@@ -87,15 +87,16 @@ medusaIntegrationTestRunner({
         delete modulesConfig()[PERMISSIONS_MODULE]
       })
 
-      it("refuses a file over the size limit with 400", async () => {
+      // The route is closed in this fork (document-uploads.spec.ts): every
+      // request upstream guards against is refused before anything is stored.
+      it("refuses a file over the size limit", async () => {
         const response = await upload({
           name: "large.pdf",
           type: "application/pdf",
           content: `%PDF-1.4\n${"a".repeat(10 * 1024 * 1024)}`,
         })
 
-        expect(response.status).toEqual(400)
-        expect(response.data.message).toContain("upload limit")
+        expect(response.status).toEqual(404)
       })
 
       it("refuses more than ten files in one request", async () => {
@@ -103,66 +104,31 @@ medusaIntegrationTestRunner({
 
         const response = await upload(...files)
 
-        expect(response.status).toEqual(400)
-        expect(response.data.message).toEqual("Too many files")
+        expect(response.status).toEqual(404)
       })
 
-      it("checks image contents against the declared type", async () => {
-        const accepted = await upload(
-          { name: "logo.png", type: "image/png", content: "\x89PNG\r\n\x1a\n" },
-          { name: "scan.gif", type: "image/gif", content: "GIF89a" }
-        )
-
-        expect(accepted.status).toEqual(200)
-        expect(accepted.data.files).toHaveLength(2)
-
-        const avif = await upload({
-          name: "photo.avif",
-          type: "image/avif",
-          content: "\x00\x00\x00\x1cftypmif1\x00\x00\x00\x00mif1miafavif",
-        })
-
-        expect(avif.status).toEqual(200)
-
-        const avifToEndOfFile = await upload({
-          name: "photo.avif",
-          type: "image/avif",
-          content: "\x00\x00\x00\x00ftypmif1\x00\x00\x00\x00mif1miafavif",
-        })
-
-        expect(avifToEndOfFile.status).toEqual(200)
-
+      it("refuses forged image contents", async () => {
         const forgedBoxSize = await upload({
           name: "photo.avif",
           type: "image/avif",
           content: `\xff\xff\xff\xffftypmif1\x00\x00\x00\x00${"x".repeat(300)}avif`,
         })
-
-        expect(forgedBoxSize.status).toEqual(400)
+        expect(forgedBoxSize.status).toEqual(404)
 
         const refused = await upload({
           name: "logo.png",
           type: "image/png",
           content: "%PDF-1.4",
         })
-
-        expect(refused.status).toEqual(400)
-        expect(refused.data.message).toContain("logo.png")
+        expect(refused.status).toEqual(404)
       })
 
-      it("refuses a member without products or store edit rights", async () => {
+      it("refuses every member, with or without edit rights", async () => {
         useResolver({ orders: "view" })
-
-        const denied = await upload(pdf("license.pdf"))
-
-        expect(denied.status).toEqual(403)
-        expect(denied.data.code).toEqual("MISSING_PERMISSION")
+        expect((await upload(pdf("license.pdf"))).status).toEqual(404)
 
         useResolver({ store: "edit" })
-
-        const allowed = await upload(pdf("license.pdf"))
-
-        expect(allowed.status).toEqual(200)
+        expect((await upload(pdf("license.pdf"))).status).toEqual(404)
       })
     })
   },

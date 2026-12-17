@@ -86,13 +86,8 @@ export const UpdateSeller = z.object({
   name: z.string().optional(),
   handle: z.string().optional(),
   email: z.string().email().optional(),
-<<<<<<< HEAD
   phone: optionalIranMobileField(),
-  description: z.string().nullable().optional(),
-=======
-  phone: z.string().nullable().optional(),
   description: z.string().nullish().transform(sanitizeNullableRichText),
->>>>>>> origin/upstream/2.5.0-pin
   logo: httpUrl.nullable().optional(),
   banner: httpUrl.nullable().optional(),
   website_url: httpUrl.nullable().optional(),

@@ -23,7 +23,6 @@ const toValue = (
   v: ProductAttributeValueDTO,
 ): WrappedProductAttributeValueDTO => ({ id: v.id, name: v.name, rank: v.rank })
 
-<<<<<<< HEAD
 /**
  * Only a `multi_select` attribute is mirrored onto a ProductOption, so only that
  * kind can define variants. A dictionary entry such as a `unit` "capacity" may
@@ -37,8 +36,6 @@ const definesVariants = (attribute?: {
 }) =>
   !!attribute?.is_variant_axis && attribute?.type === AttributeType.MULTI_SELECT
 
-export function wrapProductWithProductAttributes(products: any[]): void {
-=======
 export type EnrichProductAttributesOptions = {
   /**
    * Drop internal (admin-only) attributes from the wrapped `attributes` and
@@ -56,7 +53,6 @@ export function wrapProductWithProductAttributes(
   products: any[],
   options: EnrichProductAttributesOptions = {},
 ): void {
->>>>>>> origin/upstream/2.5.0-pin
   if (!products?.length) return
 
   for (const product of products) {
@@ -101,12 +97,8 @@ export function wrapProductWithProductAttributes(
         name: scoped.name,
         handle: scoped.handle ?? null,
         type: scoped.type,
-<<<<<<< HEAD
-        is_variant_axis: definesVariants(scoped),
-=======
         scope: scoped.scope ?? AttributeScope.PRODUCT,
-        is_variant_axis: !!scoped.is_variant_axis,
->>>>>>> origin/upstream/2.5.0-pin
+        is_variant_axis: definesVariants(scoped),
         is_required: !!scoped.is_required,
         is_internal: !!scoped.is_internal,
         rank: scoped.rank,
@@ -137,12 +129,8 @@ export function wrapProductWithProductAttributes(
           name: attribute?.name,
           handle: attribute?.handle ?? null,
           type: attribute?.type,
-<<<<<<< HEAD
-          is_variant_axis: definesVariants(attribute),
-=======
           scope: attribute?.scope ?? AttributeScope.PRODUCT,
-          is_variant_axis: !!attribute?.is_variant_axis,
->>>>>>> origin/upstream/2.5.0-pin
+          is_variant_axis: definesVariants(attribute),
           is_required: !!attribute?.is_required,
           is_internal: !!attribute?.is_internal,
           rank: attribute?.rank,
@@ -210,29 +198,11 @@ export async function enrichProductAttributes(
   if (!missingIds.size) return
 
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
-<<<<<<< HEAD
   const { data } = await query.graph({
     entity: "product_attribute_value",
     fields: ["id", "name", "rank", "attribute_id"],
     filters: { attribute_id: Array.from(missingIds) },
   })
-=======
-  const { data } = await query.graph(
-    {
-      entity: "product_attribute",
-      fields: ["id", "values.id", "values.name", "values.rank"],
-      filters: { id: Array.from(missingIds).sort() },
-    },
-    {
-      cache: {
-        enable: true,
-        ttl: ATTRIBUTE_VALUES_CACHE_TTL,
-        tags: ["ProductAttribute:list:*", "ProductAttributeValue:list:*"],
-        computeAutomaticTags: true,
-      },
-    },
-  )
->>>>>>> origin/upstream/2.5.0-pin
 
   const valuesById = new Map<string, WrappedProductAttributeValueDTO[]>()
   for (const value of (data ?? []) as ProductAttributeValueDTO[]) {
