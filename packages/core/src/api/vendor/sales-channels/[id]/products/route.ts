@@ -6,12 +6,8 @@ import {
 } from "@medusajs/framework/http"
 import { HttpTypes as VendorHttpTypes } from "@mercurjs/types"
 
-<<<<<<< HEAD
-import { ensureSellerCanChangeProducts } from "../../../products/helpers"
-=======
 import { resolveOfferedRemovals } from "../../../../../workflows/product-edit/steps/check-offered-removals"
 import { ensureSellerOwnsProduct } from "../../../products/helpers"
->>>>>>> origin/dfactories/2.3.1
 import { refetchSalesChannel } from "../../helpers"
 
 export const POST = async (
@@ -21,13 +17,6 @@ export const POST = async (
   const { id } = req.params
   const { add, remove } = req.validatedBody
 
-<<<<<<< HEAD
-  await ensureSellerCanChangeProducts(
-    req.scope,
-    req.seller_context!.seller_id,
-    [...(add ?? []), ...(remove ?? [])]
-  )
-=======
   const sellerId = req.seller_context!.seller_id
 
   // A removal is a change too: unchecked, any store could take any product
@@ -44,7 +33,6 @@ export const POST = async (
       requested_by: sellerId,
     })),
   })
->>>>>>> origin/dfactories/2.3.1
 
   await linkProductsToSalesChannelWorkflow(req.scope).run({
     input: {

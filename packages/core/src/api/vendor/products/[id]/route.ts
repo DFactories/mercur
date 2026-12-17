@@ -17,15 +17,11 @@ import {
   withoutLinkedAttributeValues,
   wrapProductVariantsWithOffers,
 } from "../../../utils"
-<<<<<<< HEAD
 import { validateSellerOrGlobalShippingProfile } from "../../shipping-profiles/helpers"
 import {
   annotateEditableProducts,
   enrichProductChangeRequests,
 } from "../helpers"
-=======
-import { annotateEditableProducts } from "../helpers"
->>>>>>> origin/dfactories/2.3.1
 import { VendorUpdateProductType } from "../validators"
 
 export const GET = async (
@@ -59,7 +55,6 @@ export const GET = async (
   }
 
   await enrichProductAttributes(req.scope, [product])
-<<<<<<< HEAD
   await enrichProductChangeRequests(
     req.scope,
     [product] as Parameters<typeof enrichProductChangeRequests>[1]
@@ -69,11 +64,6 @@ export const GET = async (
     req.seller_context!.seller_id,
     [product] as { id: string }[]
   )
-=======
-  await annotateEditableProducts(req.scope, req.seller_context!.seller_id, [
-    product as { id: string },
-  ])
->>>>>>> origin/dfactories/2.3.1
 
   if (withOffers) {
     await wrapProductVariantsWithOffers(

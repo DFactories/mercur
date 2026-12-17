@@ -23,11 +23,6 @@ import {
 import {
   CREATOR_VISIBLE_STATUSES,
   ensureSellerCanAccessProduct,
-<<<<<<< HEAD
-  ensureSellerCanChangeProducts,
-  getProductIdsRestrictedFromSeller,
-=======
->>>>>>> origin/dfactories/2.3.1
   getSellerUnpublishedProductIds,
 } from "./helpers"
 import {
@@ -162,34 +157,22 @@ const ensureSellerCanAccess = async (
   return next()
 }
 
-<<<<<<< HEAD
-/** Every write to the product itself. See {@link ensureSellerCanChangeProducts}. */
-=======
-/** See {@link ensureSellerCanAccessProduct}. */
->>>>>>> origin/dfactories/2.3.1
+/** Every write to the product itself. See {@link ensureSellerCanAccessProduct}. */
 const ensureSellerCanChange = async (
   req: AuthenticatedMedusaRequest,
   _res: MedusaResponse,
   next: MedusaNextFunction
 ) => {
-<<<<<<< HEAD
-  await ensureSellerCanChangeProducts(
-    req.scope,
-    req.seller_context!.seller_id,
-    [req.params.id]
-=======
   await ensureSellerCanAccessProduct(
     req.scope,
     req.seller_context!.seller_id,
     req.params.id,
     { toChange: true }
->>>>>>> origin/dfactories/2.3.1
   )
 
   return next()
 }
 
-<<<<<<< HEAD
 const ensureVariantBelongsToProduct = async (
   req: AuthenticatedMedusaRequest,
   _res: MedusaResponse,
@@ -215,8 +198,6 @@ const ensureVariantBelongsToProduct = async (
   return next()
 }
 
-=======
->>>>>>> origin/dfactories/2.3.1
 export const vendorProductsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["GET"],
@@ -273,11 +254,8 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/vendor/products/:id",
     middlewares: [
-<<<<<<< HEAD
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
-=======
->>>>>>> origin/dfactories/2.3.1
       ensureSellerCanChange,
       validateAndTransformBody(VendorUpdateProduct),
       validateAndTransformQuery(
@@ -289,41 +267,29 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["DELETE"],
     matcher: "/vendor/products/:id",
-<<<<<<< HEAD
     middlewares: [
       requirePermission("products", "manage"),
       ensureSellerCanAccess,
       ensureSellerCanChange,
     ],
-=======
-    middlewares: [ensureSellerCanChange],
->>>>>>> origin/dfactories/2.3.1
   },
 
   {
     method: ["POST"],
     matcher: "/vendor/products/:id/cancel",
-<<<<<<< HEAD
-    middlewares: [
-      requirePermission("products", "edit"),
-      ensureSellerCanAccess,
-      validateAndTransformBody(VendorCancelProductChange),
-    ],
-=======
     // The route cancels only the store's own request, which the store may
     // withdraw even after the operator assigns the product to another store.
-    middlewares: [validateAndTransformBody(VendorCancelProductChange)],
->>>>>>> origin/dfactories/2.3.1
+    middlewares: [
+      requirePermission("products", "edit"),
+      validateAndTransformBody(VendorCancelProductChange),
+    ],
   },
   {
     method: ["POST"],
     matcher: "/vendor/products/:id/submit",
     middlewares: [
-<<<<<<< HEAD
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
-=======
->>>>>>> origin/dfactories/2.3.1
       ensureSellerCanChange,
       validateAndTransformQuery(
         VendorGetProductParams,
@@ -349,11 +315,8 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/vendor/products/:id/variants",
     middlewares: [
-<<<<<<< HEAD
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
-=======
->>>>>>> origin/dfactories/2.3.1
       ensureSellerCanChange,
       validateAndTransformBody(VendorAddProductVariant),
       validateAndTransformQuery(
@@ -380,14 +343,10 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
     method: ["POST"],
     matcher: "/vendor/products/:id/variants/:variant_id",
     middlewares: [
-<<<<<<< HEAD
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
       ensureSellerCanChange,
       ensureVariantBelongsToProduct,
-=======
-      ensureSellerCanChange,
->>>>>>> origin/dfactories/2.3.1
       validateAndTransformBody(VendorUpdateProductVariant),
       validateAndTransformQuery(
         VendorGetProductParams,
@@ -398,27 +357,20 @@ export const vendorProductsMiddlewares: MiddlewareRoute[] = [
   {
     method: ["DELETE"],
     matcher: "/vendor/products/:id/variants/:variant_id",
-<<<<<<< HEAD
     middlewares: [
       requirePermission("products", "manage"),
       ensureSellerCanAccess,
       ensureSellerCanChange,
       ensureVariantBelongsToProduct,
     ],
-=======
-    middlewares: [ensureSellerCanChange],
->>>>>>> origin/dfactories/2.3.1
   },
 
   {
     method: ["POST"],
     matcher: "/vendor/products/:id/attributes/batch",
     middlewares: [
-<<<<<<< HEAD
       requirePermission("products", "edit"),
       ensureSellerCanAccess,
-=======
->>>>>>> origin/dfactories/2.3.1
       ensureSellerCanChange,
       validateAndTransformBody(VendorBatchProductAttributes),
       validateAndTransformQuery(

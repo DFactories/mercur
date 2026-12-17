@@ -8,11 +8,7 @@ import {
 } from "@medusajs/framework/utils"
 import { HttpTypes, ProductChangeDTO } from "@mercurjs/types"
 
-<<<<<<< HEAD
-import { ensureSellerCanChangeProducts } from "../../../products/helpers"
-=======
 import { changeProductLinks } from "../../../products/link-changes"
->>>>>>> origin/dfactories/2.3.1
 import { VendorBatchLinkProductsToCategoryType } from "../../validators"
 import { assignProductsToCategoryWorkflow } from "../../../../../workflows/product/workflows/assign-products-to-category"
 
@@ -43,18 +39,6 @@ export const POST = async (
     )
   }
 
-<<<<<<< HEAD
-  const productIds = [...(add ?? []), ...(remove ?? [])]
-  await ensureSellerCanChangeProducts(req.scope, sellerId, productIds)
-
-  await assignProductsToCategoryWorkflow(req.scope).run({
-    input: {
-      id: req.params.id,
-      add,
-      remove,
-    },
-  })
-=======
   const product_changes = await changeProductLinks(
     req.scope,
     sellerId,
@@ -66,7 +50,6 @@ export const POST = async (
         input: { id: req.params.id, ...direct },
       })
   )
->>>>>>> origin/dfactories/2.3.1
 
   const {
     data: [product_category],

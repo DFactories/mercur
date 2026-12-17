@@ -7,10 +7,7 @@ import { CreateOfferDTO } from "@mercurjs/types"
 
 import { createOffersWorkflow } from "../../../../workflows/offer"
 import { validateSellerStockLocations } from "../../stock-locations/helpers"
-<<<<<<< HEAD
 import { validateSellerRegionPrices } from "../../regions/helpers"
-=======
->>>>>>> origin/dfactories/2.3.1
 import { VendorCreateOffersBatchType } from "../validators"
 
 export const POST = async (
@@ -46,15 +43,12 @@ export const POST = async (
     )
   )
 
-<<<<<<< HEAD
   await validateSellerRegionPrices(
     req.scope,
     sellerId,
     offers.flatMap((offer) => offer.prices ?? [])
   )
 
-=======
->>>>>>> origin/dfactories/2.3.1
   const { result } = await createOffersWorkflow(req.scope).run({
     input: {
       offers,

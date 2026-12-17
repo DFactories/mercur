@@ -8,17 +8,8 @@ import { ProductChangeActionType, ProductStatus } from "@mercurjs/types"
 
 export const getSellerOwnedProductIds = async (
   scope: MedusaContainer,
-<<<<<<< HEAD
-  sellerId: string,
-  productIds?: string[]
-=======
   sellerId: string | string[]
->>>>>>> origin/dfactories/2.3.1
 ): Promise<string[]> => {
-  if (productIds && !productIds.length) {
-    return []
-  }
-
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
 
   const { data: actions } = await query.graph({
@@ -27,11 +18,11 @@ export const getSellerOwnedProductIds = async (
     filters: {
       action: ProductChangeActionType.PRODUCT_ADD,
       product_change: { created_by: sellerId },
-      ...(productIds ? { product_id: productIds } : {}),
     },
   })
 
-  return actions.map((action) => action.product_id)
+  return actions
+    .map(action => action.product_id)
 }
 
 /**
@@ -177,12 +168,6 @@ const productNotFound = (productId: string) =>
   )
 
 /**
-<<<<<<< HEAD
- * Product ids that are restricted (have at least one `product_seller` row) but
- * NOT assigned to this seller — i.e. restricted to other sellers, so they must
- * be hidden from this seller's product list. Pass `productIds` to scope the
- * check to a known set; without it only the rows of other sellers are read.
-=======
  * Refuses, as not found, every product in `productIds` this seller may not
  * link to a category, collection or sales channel. A store changes the
  * products it made, and the ones an operator made for it alone (assisted
@@ -192,57 +177,10 @@ const productNotFound = (productId: string) =>
  * another store made, or one an operator assigned to several stores or to
  * none, is changed by its maker and the operator only (owner's decision,
  * 2026-11-23).
->>>>>>> origin/dfactories/2.3.1
  */
 export const ensureSellerOwnsProduct = async (
   scope: MedusaContainer,
   sellerId: string,
-<<<<<<< HEAD
-  productIds?: string[]
-): Promise<string[]> => {
-  if (productIds && !productIds.length) {
-    return []
-  }
-
-  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
-  const productScope = productIds ? { product_id: productIds } : {}
-
-  const [{ data: otherSellerLinks }, { data: ownLinks }] = await promiseAll([
-    query.graph({
-      entity: "product_seller",
-      fields: ["product_id"],
-      filters: { seller_id: { $ne: sellerId }, ...productScope },
-    }),
-    query.graph({
-      entity: "product_seller",
-      fields: ["product_id"],
-      filters: { seller_id: sellerId, ...productScope },
-    }),
-  ])
-
-  const assigned = new Set(
-    (ownLinks as { product_id: string | null }[]).map((link) => link.product_id)
-  )
-  const restricted = new Set<string>()
-  for (const link of otherSellerLinks as { product_id: string | null }[]) {
-    if (link.product_id && !assigned.has(link.product_id)) {
-      restricted.add(link.product_id)
-    }
-  }
-
-  return Array.from(restricted)
-}
-
-/**
- * The subset of `productIds` this seller may change (owner's decision 13,
- * 2026-11-23): the products it made, and an operator-made product the operator
- * assigned to it alone (assisted onboarding). `product_seller` is the selling
- * allowlist, so a store the operator added to another store's product only
- * offers on it, and an operator-made product shared by several stores, or by
- * all (no allowlist), is the operator's alone to change.
- */
-export const getProductIdsChangeableBySeller = async (
-=======
   productIds: string[]
 ): Promise<void> => {
   const linkable = await getProductIdsSellerMayLink(scope, sellerId, productIds)
@@ -257,7 +195,6 @@ export const getProductIdsChangeableBySeller = async (
  * or sales channel: the rule {@link ensureSellerOwnsProduct} enforces.
  */
 export const getProductIdsSellerMayLink = async (
->>>>>>> origin/dfactories/2.3.1
   scope: MedusaContainer,
   sellerId: string,
   productIds: string[]
@@ -268,19 +205,11 @@ export const getProductIdsSellerMayLink = async (
 
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)
 
-<<<<<<< HEAD
-  const [made, storeMade, { data: links }] = await promiseAll([
-    getSellerOwnedProductIds(scope, sellerId, productIds),
-    getProductIdsCreatedBySellers(scope, productIds),
-=======
   const [{ data: links }, { data: authored }, storeMade] = await promiseAll([
->>>>>>> origin/dfactories/2.3.1
     query.graph({
       entity: "product_seller",
       fields: ["product_id", "seller_id"],
       filters: { product_id: productIds },
-<<<<<<< HEAD
-=======
     }),
     query.graph({
       entity: "product_change_action",
@@ -290,49 +219,25 @@ export const getProductIdsSellerMayLink = async (
         product_id: productIds,
         product_change: { created_by: sellerId },
       },
->>>>>>> origin/dfactories/2.3.1
     }),
     getProductIdsCreatedBySellers(scope, productIds),
   ])
 
-<<<<<<< HEAD
-=======
   const made = new Set(
     (authored as { product_id?: string | null }[]).map((row) => row.product_id)
   )
->>>>>>> origin/dfactories/2.3.1
   const allowlists = new Map<string, Set<string>>()
   for (const link of links as {
     product_id?: string | null
     seller_id?: string | null
   }[]) {
-<<<<<<< HEAD
-    if (link.product_id && link.seller_id) {
-      const sellers = allowlists.get(link.product_id) ?? new Set<string>()
-      sellers.add(link.seller_id)
-      allowlists.set(link.product_id, sellers)
-=======
     if (!link.product_id || !link.seller_id) {
       continue
->>>>>>> origin/dfactories/2.3.1
     }
     const sellers = allowlists.get(link.product_id) ?? new Set<string>()
     sellers.add(link.seller_id)
     allowlists.set(link.product_id, sellers)
   }
-<<<<<<< HEAD
-
-  const changeable = new Set(made)
-  for (const id of productIds) {
-    const allowlist = allowlists.get(id)
-    if (!storeMade.has(id) && allowlist?.size === 1 && allowlist.has(sellerId)) {
-      changeable.add(id)
-    }
-  }
-  return changeable
-}
-=======
->>>>>>> origin/dfactories/2.3.1
 
   return new Set(
     productIds.filter((id) => {
@@ -345,49 +250,6 @@ export const getProductIdsSellerMayLink = async (
       )
     })
   )
-<<<<<<< HEAD
-
-/**
- * Refuses a write to a product the seller may not change
- * ({@link getProductIdsChangeableBySeller}) with the same 404 as a product it
- * cannot see.
- */
-export const ensureSellerCanChangeProducts = async (
-  scope: MedusaContainer,
-  sellerId: string,
-  productIds: string[]
-): Promise<void> => {
-  const changeable = await getProductIdsChangeableBySeller(
-    scope,
-    sellerId,
-    productIds
-  )
-  const refused = productIds.find((id) => !changeable.has(id))
-
-  if (refused) {
-    throw productNotFound(refused)
-  }
-}
-
-/**
- * Sets `is_editable` on each product: whether this seller may change it. The
- * vendor panel turns a product's actions off where it is false.
- */
-export const annotateEditableProducts = async (
-  scope: MedusaContainer,
-  sellerId: string,
-  products: { id: string; is_editable?: boolean }[]
-): Promise<void> => {
-  const changeable = await getProductIdsChangeableBySeller(
-    scope,
-    sellerId,
-    products.map((product) => product.id)
-  )
-  for (const product of products) {
-    product.is_editable = changeable.has(product.id)
-  }
-=======
->>>>>>> origin/dfactories/2.3.1
 }
 
 /**
