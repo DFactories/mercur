@@ -164,31 +164,14 @@ export type Routes = {
         locales: typeof import("@medusajs/medusa/api/admin/locales/route") & {
             $code: typeof import("@medusajs/medusa/api/admin/locales/[code]/route");
         };
-<<<<<<< HEAD
-        members: typeof import("../src/api/admin/members/route") & {
-            $id: {
-                phone: typeof import("../src/api/admin/members/[id]/phone/route");
-            };
-        };
-        modules: typeof import("@medusajs/medusa/api/admin/modules/route");
-        notificationReadState: typeof import("../src/api/admin/notification-read-state/route");
-        notificationSettings: typeof import("../src/api/admin/notification-settings/route");
-=======
         members: typeof import("../src/api/admin/members/route");
         modules: typeof import("@medusajs/medusa/api/admin/modules/route");
->>>>>>> origin/upstream/2.5.0-pin
         notifications: typeof import("@medusajs/medusa/api/admin/notifications/route") & {
             $id: typeof import("@medusajs/medusa/api/admin/notifications/[id]/route");
         };
         offerConditions: typeof import("../src/api/admin/offer-conditions/route") & {
             $id: typeof import("../src/api/admin/offer-conditions/[id]/route");
         };
-<<<<<<< HEAD
-        offerDrafts: typeof import("../src/api/admin/offer-drafts/route") & {
-            $id: typeof import("../src/api/admin/offer-drafts/[id]/route");
-        };
-=======
->>>>>>> origin/upstream/2.5.0-pin
         offers: typeof import("../src/api/admin/offers/route") & {
             $id: typeof import("../src/api/admin/offers/[id]/route");
             batch: typeof import("../src/api/admin/offers/batch/route");
@@ -832,10 +815,6 @@ export type Routes = {
             };
             me: typeof import("../src/api/vendor/members/me/route");
         };
-<<<<<<< HEAD
-        notificationReadState: typeof import("../src/api/vendor/notification-read-state/route");
-=======
->>>>>>> origin/upstream/2.5.0-pin
         offerConditions: typeof import("../src/api/vendor/offer-conditions/route") & {
             $id: typeof import("../src/api/vendor/offer-conditions/[id]/route");
         };
@@ -1011,16 +990,7 @@ export type Routes = {
                 professionalDetails: typeof import("../src/api/vendor/sellers/[id]/professional-details/route");
             };
             handleAvailability: typeof import("../src/api/vendor/sellers/handle-availability/route");
-<<<<<<< HEAD
-            me: typeof import("../src/api/vendor/sellers/me/route") & {
-                phone: {
-                    requestOtp: typeof import("../src/api/vendor/sellers/me/phone/request-otp/route");
-                    verifyOtp: typeof import("../src/api/vendor/sellers/me/phone/verify-otp/route");
-                };
-            };
-=======
             me: typeof import("../src/api/vendor/sellers/me/route");
->>>>>>> origin/upstream/2.5.0-pin
             select: typeof import("../src/api/vendor/sellers/select/route");
         };
         shippingOptionTypes: typeof import("../src/api/vendor/shipping-option-types/route") & {
@@ -1044,12 +1014,8 @@ export type Routes = {
             };
         };
         stores: typeof import("../src/api/vendor/stores/route");
-<<<<<<< HEAD
-        uploads: typeof import("../src/api/vendor/uploads/route");
-=======
         uploads: typeof import("../src/api/vendor/uploads/route") & {
             documents: typeof import("../src/api/vendor/uploads/documents/route");
         };
->>>>>>> origin/upstream/2.5.0-pin
     };
 };

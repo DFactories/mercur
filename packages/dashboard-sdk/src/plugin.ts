@@ -462,19 +462,15 @@ function trimTrailingSlashes(value: string): string {
     return end === value.length ? value : value.slice(0, end);
 }
 
-<<<<<<< HEAD
+const isTruthy = (value: string | undefined) =>
+    value !== undefined && ["1", "true", "yes"].includes(value.toLowerCase());
+
 /**
  * Exported for testing. The rule worth pinning is that a caller-supplied
  * `vendorUrl` survives a Medusa config that cannot be read — which is the
  * normal case in a panel image, built without the backend's secrets.
  */
 export async function loadMedusaConfig(
-=======
-const isTruthy = (value: string | undefined) =>
-    value !== undefined && ["1", "true", "yes"].includes(value.toLowerCase());
-
-async function loadMedusaConfig(
->>>>>>> origin/upstream/2.5.0-pin
     medusaConfigPath: string,
     root: string,
     options: {
@@ -601,17 +597,14 @@ async function loadMedusaConfig(
                 `Building with base "/" and no plugin extensions — if this panel is served ` +
                 `under a sub-path (e.g. /dashboard), its assets will not resolve.`,
         );
-<<<<<<< HEAD
         // Whatever else is lost here, a caller-supplied vendor URL survives.
-        return { pluginExtensions: [], vendorAppUrl: configuredVendorUrl };
-=======
         return {
             pluginExtensions: [],
             pluginOptimizeDeps: [],
             pluginAliases: new Map(),
+            vendorAppUrl: configuredVendorUrl,
             telemetryEnabled: true,
         };
->>>>>>> origin/upstream/2.5.0-pin
     }
 }
 

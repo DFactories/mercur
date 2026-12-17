@@ -161,7 +161,6 @@ export const InviteMemberForm = () => {
               <Form.Item>
                 <Form.Label>{t("fields.phone")}</Form.Label>
                 <Form.Control>
-<<<<<<< HEAD
                   <Input
                     {...field}
                     type="tel"
@@ -170,41 +169,6 @@ export const InviteMemberForm = () => {
                     placeholder="09xxxxxxxxx"
                     autoComplete="off"
                   />
-=======
-                  <div className="relative">
-                    <Input
-                      {...field}
-                      autoComplete="off"
-                      onFocus={() => setSuggestionsOpen(true)}
-                      onBlur={() => {
-                        field.onBlur();
-                        setTimeout(() => setSuggestionsOpen(false), 150);
-                      }}
-                    />
-                    {suggestionsOpen && memberList.length > 0 && (
-                      <div
-                        className={clx(
-                          "bg-ui-bg-base shadow-elevation-flyout border-ui-border-base absolute z-50 mt-1 flex max-h-60 w-full flex-col overflow-y-auto rounded-md border p-1",
-                        )}
-                      >
-                        {memberList.map((member) => (
-                          <button
-                            key={member.id}
-                            type="button"
-                            onMouseDown={(e) => {
-                              e.preventDefault();
-                              field.onChange(member.email);
-                              setSuggestionsOpen(false);
-                            }}
-                            className="hover:bg-ui-bg-base-hover text-ui-fg-base flex w-full items-center rounded-xs px-2 py-1.5 text-left text-sm"
-                          >
-                            {member.email}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
->>>>>>> origin/upstream/2.5.0-pin
                 </Form.Control>
                 <Form.ErrorMessage />
               </Form.Item>

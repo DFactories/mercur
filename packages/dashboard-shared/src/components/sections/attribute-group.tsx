@@ -129,6 +129,8 @@ export type AttributeGroupProps = {
   attributes: ProductAttributeDTO[];
   getEditHref: (attribute: ProductAttributeDTO) => string;
   onDelete: (attribute: ProductAttributeDTO) => Promise<void>;
+  /** Shows the attributes without the actions that change them. */
+  readOnly?: boolean;
 };
 
 export const AttributeGroup = ({
@@ -138,6 +140,7 @@ export const AttributeGroup = ({
   attributes,
   getEditHref,
   onDelete,
+  readOnly = false,
 }: AttributeGroupProps) => {
   const { t } = useTranslation();
 
@@ -201,11 +204,13 @@ export const AttributeGroup = ({
 
                   <AttributeValue attribute={attr} />
 
-                  <AttributeActions
-                    attribute={attr}
-                    editHref={getEditHref(attr)}
-                    onDelete={onDelete}
-                  />
+                  {!readOnly && (
+                    <AttributeActions
+                      attribute={attr}
+                      editHref={getEditHref(attr)}
+                      onDelete={onDelete}
+                    />
+                  )}
                 </div>
               </div>
             );

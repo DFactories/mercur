@@ -13,17 +13,12 @@ import {
   useNavigation,
 } from "react-router-dom"
 
-<<<<<<< HEAD
 import components from "virtual:mercur/components"
+import config from "virtual:mercur/config"
 import {
   TopbarActions as FeedbackActions,
   WidgetZone,
 } from "@mercurjs/dashboard-shared"
-=======
-import config from "virtual:mercur/config"
-
-import { TopbarActions, WidgetZone } from "@mercurjs/dashboard-shared"
->>>>>>> origin/upstream/2.5.0-pin
 import { KeybindProvider } from "../../../providers/keybind-provider"
 import { useGlobalShortcuts } from "../../../providers/keybind-provider/hooks"
 import { useSidebar } from "../../../providers/sidebar-provider"
@@ -234,19 +229,15 @@ const Topbar = () => {
       </div>
       <div className="flex items-center justify-end gap-x-3">
         <WidgetZone id="topbar" />
-<<<<<<< HEAD
         {feedbackEnabled && (
-          <FeedbackActions version={version} onSubmitFeedback={submitFeedback} />
+          <FeedbackActions
+            version={config.topbar?.version !== false ? version : undefined}
+            onSubmitFeedback={
+              config.topbar?.feedback !== false ? submitFeedback : undefined
+            }
+          />
         )}
         {TopbarActions && <TopbarActions />}
-=======
-        <TopbarActions
-          version={config.topbar?.version !== false ? version : undefined}
-          onSubmitFeedback={
-            config.topbar?.feedback !== false ? submitFeedback : undefined
-          }
-        />
->>>>>>> origin/upstream/2.5.0-pin
       </div>
     </div>
   )

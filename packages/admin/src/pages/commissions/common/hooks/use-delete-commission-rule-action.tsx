@@ -23,18 +23,8 @@ export const useDeleteCommissionRuleAction = (rule: {
   const [open, setOpen] = useState(false);
   const { mutateAsync, isPending } = useDeleteCommissionRule(rule.id);
 
-<<<<<<< HEAD
-  return async () => {
-    const confirmed = await prompt({
-      title: t("commissions.delete.title"),
-      description: t("commissions.delete.description", { name: rule.name }),
-      confirmText: t("actions.delete"),
-      cancelText: t("actions.cancel"),
-    });
-=======
   const hasCustomFields =
     useExtension().getFormFields("commission_rate", "delete").length > 0;
->>>>>>> origin/upstream/2.5.0-pin
 
   const form = useExtendableForm({
     schema: DeleteCommissionRuleSchema,
@@ -78,10 +68,7 @@ export const useDeleteCommissionRuleAction = (rule: {
           <Prompt.Header className={hasCustomFields ? "pb-6" : undefined}>
             <Prompt.Title>{t("commissions.delete.title")}</Prompt.Title>
             <Prompt.Description>
-              {t("commissions.delete.description", {
-                name: rule.name,
-                defaultValue: `You are about to delete commission rule ${rule.name}. This action cannot be undone.`,
-              })}
+              {t("commissions.delete.description", { name: rule.name })}
             </Prompt.Description>
           </Prompt.Header>
           {hasCustomFields ? (

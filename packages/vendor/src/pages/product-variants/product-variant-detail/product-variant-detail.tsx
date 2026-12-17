@@ -37,43 +37,30 @@ export const ProductVariantDetail = () => {
   }
 
   return (
-<<<<<<< HEAD
     <ProductChangeGate product={variant}>
-      <SingleColumnPage data={variant} hasOutlet>
-        {Children.count(children) > 0 ? (
-          children
-        ) : (
-          <WidgetZone id="product-variants.detail.main" data={variant}>
-            <VariantGeneralSection variant={variant} />
-            <VariantMediaSection variant={variant} />
-          </WidgetZone>
-        )}
-      </SingleColumnPage>
+      <LayoutComposer
+        widgetsZonePrefix="product-variants.detail"
+        preferredLayoutId={CORE_LAYOUT_IDS.SINGLE_COLUMN}
+        data={variant}
+        sections={{
+          main: (
+            <>
+              <LayoutComposer.Entry id="VariantGeneralSection">
+                <VariantGeneralSection variant={variant} />
+              </LayoutComposer.Entry>
+              <LayoutComposer.Entry id="VariantMediaSection">
+                <VariantMediaSection variant={variant} />
+              </LayoutComposer.Entry>
+              <LayoutComposer.Entry id="VariantAttributeSection">
+                <VariantAttributeSection
+                  variant={variant}
+                  productId={productId!}
+                />
+              </LayoutComposer.Entry>
+            </>
+          ),
+        }}
+      />
     </ProductChangeGate>
-=======
-    <LayoutComposer
-      widgetsZonePrefix="product-variants.detail"
-      preferredLayoutId={CORE_LAYOUT_IDS.SINGLE_COLUMN}
-      data={variant}
-      sections={{
-        main: (
-          <>
-            <LayoutComposer.Entry id="VariantGeneralSection">
-              <VariantGeneralSection variant={variant} />
-            </LayoutComposer.Entry>
-            <LayoutComposer.Entry id="VariantMediaSection">
-              <VariantMediaSection variant={variant} />
-            </LayoutComposer.Entry>
-            <LayoutComposer.Entry id="VariantAttributeSection">
-              <VariantAttributeSection
-                variant={variant}
-                productId={productId!}
-              />
-            </LayoutComposer.Entry>
-          </>
-        ),
-      }}
-    />
->>>>>>> origin/upstream/2.5.0-pin
   )
 }

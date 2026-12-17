@@ -13,12 +13,11 @@ import { MainLayout } from "@components/layout/main-layout";
 import { PublicLayout } from "@components/layout/public-layout";
 import { SettingsLayout } from "@components/layout/settings-layout";
 import { ErrorBoundary } from "@components/utilities/error-boundary";
-<<<<<<< HEAD
 import { requireSession } from "@lib/require-session";
-import { RoutePermissionGuard as HandlePermissionGuard } from "@mercurjs/dashboard-shared";
-=======
-import { overrideLazyRoute, RoutePermissionGuard } from "@mercurjs/dashboard-shared";
->>>>>>> origin/upstream/2.5.0-pin
+import {
+  RoutePermissionGuard as HandlePermissionGuard,
+  overrideLazyRoute,
+} from "@mercurjs/dashboard-shared";
 import {
   withLoaderPermission,
   withPermission,

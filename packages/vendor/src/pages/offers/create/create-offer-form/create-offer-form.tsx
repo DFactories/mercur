@@ -207,14 +207,11 @@ export const CreateOfferForm = () => {
           // didn't know about (e.g. store data arrived after build).
           next.push({
             ...previous,
-<<<<<<< HEAD
+            shipping_profile_id:
+              previous.shipping_profile_id || defaultShippingProfileId || "",
             // A row this form already saved stays locked even if the refetch
             // has not caught up, so a retry never sends it twice.
             already_offered: alreadyOffered || previous.already_offered === true,
-=======
-            shipping_profile_id:
-              previous.shipping_profile_id || defaultShippingProfileId || "",
->>>>>>> origin/upstream/2.5.0-pin
             condition_id: previous.condition_id || defaultConditionId,
             leadtime_to_ship:
               previous.leadtime_to_ship === ""
@@ -293,20 +290,6 @@ export const CreateOfferForm = () => {
     for (const i of offeredIndexes) {
       const row = variants[i];
 
-<<<<<<< HEAD
-=======
-      if (!variantRowHasPrice(row, currencies)) {
-        if (variantRowHasPartialInput(row, defaultShippingProfileId)) {
-          form.setError(`variants.${i}.prices.${currencies[0]}`, {
-            type: "manual",
-            message: t("offers.validation.priceRequired"),
-          });
-          hasValidationError = true;
-        }
-        continue;
-      }
-
->>>>>>> origin/upstream/2.5.0-pin
       const sku = (row.sku ?? "").trim();
       if (!sku) {
         form.setError(`variants.${i}.sku`, {
@@ -396,7 +379,6 @@ export const CreateOfferForm = () => {
       }
 
       return {
-<<<<<<< HEAD
         index,
         payload: {
           sku,
@@ -406,37 +388,18 @@ export const CreateOfferForm = () => {
           ...(row.leadtime_to_ship !== "" && row.leadtime_to_ship !== undefined
             ? { leadtime_to_ship: Number(row.leadtime_to_ship) }
             : {}),
+          ...(stockHidden ? { manage_inventory: false } : {}),
           prices,
           inventory_items: [
             {
               title: row.variant_title,
-              stock_levels,
+              ...(stockHidden ? {} : { stock_levels }),
             },
           ],
           ...(row.additional_data && Object.keys(row.additional_data).length
             ? { additional_data: row.additional_data }
             : {}),
         },
-=======
-        sku,
-        variant_id: row.variant_id,
-        shipping_profile_id: row.shipping_profile_id,
-        ...(row.condition_id ? { condition_id: row.condition_id } : {}),
-        ...(row.leadtime_to_ship !== "" && row.leadtime_to_ship !== undefined
-          ? { leadtime_to_ship: Number(row.leadtime_to_ship) }
-          : {}),
-        ...(stockHidden ? { manage_inventory: false } : {}),
-        prices,
-        inventory_items: [
-          {
-            title: row.variant_title,
-            ...(stockHidden ? {} : { stock_levels }),
-          },
-        ],
-        ...(row.additional_data && Object.keys(row.additional_data).length
-          ? { additional_data: row.additional_data }
-          : {}),
->>>>>>> origin/upstream/2.5.0-pin
       };
     });
 

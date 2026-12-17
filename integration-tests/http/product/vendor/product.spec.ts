@@ -183,7 +183,6 @@ medusaIntegrationTestRunner({
         ])
       })
 
-<<<<<<< HEAD
       it("refuses a seller's change to a master product made for another store", async () => {
         // A published product an operator made for other stores is theirs and
         // the operator's to change; this seller may still offer on it.
@@ -220,8 +219,6 @@ medusaIntegrationTestRunner({
         expect(changes).toEqual([])
       })
 
-=======
->>>>>>> origin/upstream/2.5.0-pin
       // --- request flow: ProductChange staging via the batch endpoint ---
 
       it("stages one ATTRIBUTE_ADD / ATTRIBUTE_UPDATE / ATTRIBUTE_REMOVE action per batch entry", async () => {

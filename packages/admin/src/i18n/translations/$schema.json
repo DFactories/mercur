@@ -2004,105 +2004,6 @@
               "additionalProperties": false
             }
           },
-<<<<<<< HEAD
-=======
-          "required": [
-            "panel",
-            "fallbackStore",
-            "actions",
-            "confirmPrompt",
-            "requestUpdatePrompt",
-            "rejectPrompt",
-            "toast"
-          ],
-          "additionalProperties": false
-        },
-        "requests": {
-          "type": "object",
-          "properties": {
-            "domain": {
-              "type": "string"
-            },
-            "subtitle": {
-              "type": "string"
-            },
-            "fields": {
-              "type": "object",
-              "properties": {
-                "store": {
-                  "type": "string"
-                },
-                "type": {
-                  "type": "string"
-                },
-                "changes": {
-                  "type": "string"
-                },
-                "submitted": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "store",
-                "type",
-                "changes",
-                "submitted"
-              ],
-              "additionalProperties": false
-            },
-            "types": {
-              "type": "object",
-              "properties": {
-                "new_product": {
-                  "type": "string"
-                },
-                "update": {
-                  "type": "string"
-                },
-                "delete": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "new_product",
-                "update",
-                "delete"
-              ],
-              "additionalProperties": false
-            },
-            "changeCount_one": {
-              "type": "string"
-            },
-            "changeCount_other": {
-              "type": "string"
-            },
-            "empty": {
-              "type": "object",
-              "properties": {
-                "heading": {
-                  "type": "string"
-                },
-                "description": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "heading",
-                "description"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "required": [
-            "domain",
-            "subtitle",
-            "fields",
-            "types",
-            "changeCount_one",
-            "changeCount_other",
-            "empty"
-          ],
->>>>>>> origin/upstream/2.5.0-pin
           "additionalProperties": false
         },
         "edits": {
@@ -2649,31 +2550,9 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "header",
-                "description",
-                "editHint",
-                "addSuccessToast",
-                "updateSuccessToast",
-                "deleteSuccessToast"
-              ],
               "additionalProperties": false
             }
           },
-<<<<<<< HEAD
-=======
-          "required": [
-            "edit",
-            "create",
-            "deleteWarning",
-            "pricesPagination",
-            "tableItemAvailable",
-            "tableItem_one",
-            "tableItem_other",
-            "inventory",
-            "attributes"
-          ],
->>>>>>> origin/upstream/2.5.0-pin
           "additionalProperties": false
         },
         "options": {
@@ -2841,7 +2720,7 @@
           },
           "additionalProperties": false
         },
-        "inbox": {
+        "requests": {
           "type": "object",
           "properties": {
             "domain": {
@@ -2905,43 +2784,6 @@
           "additionalProperties": false
         }
       },
-<<<<<<< HEAD
-=======
-      "required": [
-        "domain",
-        "associatedStore",
-        "additionalAttributes",
-        "list",
-        "edit",
-        "create",
-        "export",
-        "import",
-        "deleteWarning",
-        "variants",
-        "attributes",
-        "editAttributes",
-        "editOptions",
-        "editPrices",
-        "media",
-        "discountableHint",
-        "noSalesChannels",
-        "variantCount_one",
-        "variantCount_other",
-        "deleteVariantWarning",
-        "productStatus",
-        "request",
-        "requests",
-        "edits",
-        "columns",
-        "fields",
-        "variant",
-        "options",
-        "organization",
-        "stock",
-        "shippingProfile",
-        "toasts"
-      ],
->>>>>>> origin/upstream/2.5.0-pin
       "additionalProperties": false
     },
     "collections": {
@@ -4838,34 +4680,6 @@
               "additionalProperties": false
             }
           },
-<<<<<<< HEAD
-=======
-          "required": [
-            "title",
-            "confirm",
-            "confirmText",
-            "cancel",
-            "currentItems",
-            "currentItemsDescription",
-            "addItemsDescription",
-            "addItems",
-            "offerNoPriceTooltip",
-            "offerOutOfStockTooltip",
-            "amountPaid",
-            "newTotal",
-            "differenceDue",
-            "create",
-            "currentTotal",
-            "noteHint",
-            "cancelSuccessToast",
-            "createSuccessToast",
-            "duplicateItemErrorToast",
-            "activeChangeError",
-            "panel",
-            "toast",
-            "validation"
-          ],
->>>>>>> origin/upstream/2.5.0-pin
           "additionalProperties": false
         },
         "edit": {
@@ -9620,7 +9434,6 @@
           "type": "string"
         }
       },
-<<<<<<< HEAD
       "additionalProperties": false
     },
     "roles": {
@@ -9669,31 +9482,6 @@
           "type": "string"
         }
       },
-=======
-      "required": [
-        "domain",
-        "editUser",
-        "inviteUser",
-        "inviteUserHint",
-        "sendInvite",
-        "inviteSentToast",
-        "pendingInvites",
-        "deleteInviteWarning",
-        "resendInvite",
-        "inviteResentToast",
-        "copyInviteLink",
-        "expiredOnDate",
-        "validFromUntil",
-        "acceptedOnDate",
-        "inviteStatus",
-        "roles",
-        "list",
-        "deleteUserWarning",
-        "deleteUserSuccess",
-        "invite",
-        "inviteRolesTooltip"
-      ],
->>>>>>> origin/upstream/2.5.0-pin
       "additionalProperties": false
     },
     "store": {
@@ -11001,6 +10789,9 @@
               },
               "additionalProperties": false
             },
+            "typeDescription": {
+              "type": "string"
+            },
             "titleRequired": {
               "type": "string"
             },
@@ -11184,6 +10975,27 @@
             "isFilterableHint": {
               "type": "string"
             },
+            "isInternal": {
+              "type": "string"
+            },
+            "isInternalHint": {
+              "type": "string"
+            },
+            "visibility": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "internal": {
+                  "type": "string"
+                },
+                "public": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
             "isGlobal": {
               "type": "string"
             },
@@ -11194,6 +11006,30 @@
               "type": "string"
             },
             "isVariantAxisHint": {
+              "type": "string"
+            },
+            "typePlaceholder": {
+              "type": "string"
+            },
+            "pattern": {
+              "type": "string"
+            },
+            "patternHint": {
+              "type": "string"
+            },
+            "patternMessage": {
+              "type": "string"
+            },
+            "patternMessageHint": {
+              "type": "string"
+            },
+            "invalidPattern": {
+              "type": "string"
+            },
+            "scope": {
+              "type": "string"
+            },
+            "scopeHint": {
               "type": "string"
             }
           },
@@ -11215,6 +11051,9 @@
               "type": "string"
             },
             "text_area": {
+              "type": "string"
+            },
+            "date": {
               "type": "string"
             }
           },
@@ -11242,6 +11081,30 @@
               "type": "string"
             },
             "categoryInheritance": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "scope": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "type": "string"
+            },
+            "variant": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "scopeDescription": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "type": "string"
+            },
+            "variant": {
               "type": "string"
             }
           },
@@ -12925,177 +12788,6 @@
           "type": "string"
         }
       },
-<<<<<<< HEAD
-=======
-      "required": [
-        "amount",
-        "reference",
-        "reference_id",
-        "refundAmount",
-        "name",
-        "default",
-        "lastName",
-        "firstName",
-        "title",
-        "customTitle",
-        "manageInventory",
-        "inventoryKit",
-        "inventoryItems",
-        "inventoryItem",
-        "requiredQuantity",
-        "description",
-        "email",
-        "password",
-        "repeatPassword",
-        "confirmPassword",
-        "newPassword",
-        "repeatNewPassword",
-        "categories",
-        "shippingMethod",
-        "configurations",
-        "enabledInStore",
-        "isReturn",
-        "conditions",
-        "category",
-        "collection",
-        "discountable",
-        "promotionCode",
-        "handle",
-        "subtitle",
-        "by",
-        "item",
-        "qty",
-        "limit",
-        "tags",
-        "type",
-        "reason",
-        "none",
-        "all",
-        "search",
-        "percentage",
-        "sales_channels",
-        "customer_groups",
-        "product_tags",
-        "product_types",
-        "product_collections",
-        "status",
-        "code",
-        "value",
-        "disabled",
-        "dynamic",
-        "normal",
-        "years",
-        "months",
-        "days",
-        "hours",
-        "minutes",
-        "totalRedemptions",
-        "countries",
-        "serviceZone",
-        "paymentProviders",
-        "refundReason",
-        "fulfillmentProviders",
-        "fulfillmentProvider",
-        "providers",
-        "availability",
-        "inventory",
-        "optional",
-        "note",
-        "owner",
-        "automaticTaxes",
-        "taxInclusivePricing",
-        "currency",
-        "address",
-        "address2",
-        "city",
-        "postalCode",
-        "country",
-        "state",
-        "province",
-        "company",
-        "phone",
-        "metadata",
-        "selectCountry",
-        "products",
-        "variants",
-        "orders",
-        "account",
-        "total",
-        "paidTotal",
-        "creditTotal",
-        "totalExclTax",
-        "subtotal",
-        "shipping",
-        "outboundShipping",
-        "returnShipping",
-        "tax",
-        "created",
-        "key",
-        "customer",
-        "date",
-        "order",
-        "fulfillment",
-        "provider",
-        "payment",
-        "items",
-        "salesChannel",
-        "region",
-        "discount",
-        "role",
-        "sent",
-        "salesChannels",
-        "product",
-        "createdAt",
-        "updatedAt",
-        "revokedAt",
-        "true",
-        "false",
-        "giftCard",
-        "tag",
-        "dateIssued",
-        "issuedDate",
-        "expiryDate",
-        "price",
-        "priceTemplate",
-        "height",
-        "width",
-        "length",
-        "weight",
-        "midCode",
-        "hsCode",
-        "ean",
-        "upc",
-        "inventoryQuantity",
-        "barcode",
-        "countryOfOrigin",
-        "material",
-        "thumbnail",
-        "sku",
-        "managedInventory",
-        "allowBackorder",
-        "inStock",
-        "location",
-        "quantity",
-        "variant",
-        "offer",
-        "variantTitle",
-        "id",
-        "parent",
-        "minSubtotal",
-        "maxSubtotal",
-        "shippingProfile",
-        "summary",
-        "details",
-        "label",
-        "rate",
-        "requiresShipping",
-        "unitPrice",
-        "startDate",
-        "endDate",
-        "draft",
-        "values"
-      ],
->>>>>>> origin/upstream/2.5.0-pin
       "additionalProperties": false
     },
     "dateTime": {

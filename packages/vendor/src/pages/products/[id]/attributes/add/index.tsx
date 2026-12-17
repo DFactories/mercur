@@ -126,7 +126,6 @@ const Content = ({ productId }: { productId: string }) => {
     pageSize: PAGE_SIZE,
     prefix: PREFIX,
   })
-<<<<<<< HEAD
 
   // Scope to the product's category, matching the create flow. Without it this
   // list is the whole catalogue and a seller can attach `polymer` to a label.
@@ -134,44 +133,20 @@ const Content = ({ productId }: { productId: string }) => {
     ?.categories?.[0]?.id
 
   const attributesQuery = useMemo(
-    () => ({ ...searchParams, category_id: categoryId || undefined }),
+    () => ({
+      ...searchParams,
+      category_id: categoryId || undefined,
+      scope: "product",
+    }),
     [searchParams, categoryId]
   )
 
   const { product_attributes, count, isLoading, isError, error } =
     useProductAttributes(attributesQuery, {
       placeholderData: keepPreviousData,
+      enabled: !!product,
     })
 
-=======
-  const {
-    product,
-    isLoading: isProductLoading,
-    isError: isProductError,
-    error: productError,
-  } = useProduct(productId, PRODUCT_DETAIL_QUERY)
-  const categoryId = product?.categories?.[0]?.id
-
-  const {
-    product_attributes,
-    count,
-    isLoading: isAttributesLoading,
-    isError: isAttributesError,
-    error: attributesError,
-  } = useProductAttributes(
-    {
-      ...searchParams,
-      category_id: categoryId || undefined,
-      scope: "product",
-    },
-    { placeholderData: keepPreviousData, enabled: !!product }
-  )
-
-  const isLoading = isProductLoading || isAttributesLoading
-  const isError = isProductError || isAttributesError
-  const error = productError ?? attributesError
-
->>>>>>> origin/upstream/2.5.0-pin
   const assignedIds = useMemo(
     () =>
       new Set(

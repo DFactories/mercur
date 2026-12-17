@@ -32,20 +32,14 @@ import {
 } from "../events"
 import {
   createProductAttributeValuesStep,
-<<<<<<< HEAD
   renameScopedAttributesStep,
   type ScopedAxisValuesPlan,
-  syncScopedAxisValuesStep,
-  updateProductAttributeValuesStep,
-  validateProductAttributeValueRefsStep,
-=======
-  detachProductOptionValuesFromProductStep,
   SCALAR_VALUE_TYPES,
+  syncScopedAxisValuesStep,
   updateProductAttributeValuesStep,
   validateProductAttributesScopeStep,
   validateProductAttributeValueRefsStep,
   validateProductAttributeValuesStep,
->>>>>>> origin/upstream/2.5.0-pin
 } from "../steps"
 
 export type UpdateProductAttributesOnProductWorkflowInput = {
@@ -86,9 +80,6 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
       ],
     }).config({ name: "upd-pa-attributes" })
 
-<<<<<<< HEAD
-    validateProductAttributeValueRefsStep(
-=======
     validateProductAttributesScopeStep(
       transform({ attributesQuery }, ({ attributesQuery }) => {
         const attributes = (attributesQuery.data ?? []) as ProductAttributeDTO[]
@@ -105,7 +96,6 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
     )
 
     validateProductAttributeValuesStep(
->>>>>>> origin/upstream/2.5.0-pin
       transform({ input, attributesQuery }, ({ input, attributesQuery }) => {
         const attrsById = new Map(
           ((attributesQuery.data ?? []) as ProductAttributeDTO[]).map((a) => [
@@ -115,25 +105,6 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
         )
         return input.update.flatMap((ref) => {
           const attr = attrsById.get(ref.id)
-<<<<<<< HEAD
-          return attr
-            ? [
-                {
-                  product_id: input.product_id,
-                  attribute: {
-                    id: attr.id,
-                    name: attr.name,
-                    type: attr.type,
-                    product_id: attr.product_id,
-                    value_ids: (attr.values ?? []).map((v) => v.id),
-                  },
-                  value_ids: (ref.add ?? []).filter(
-                    (a): a is string => typeof a === "string",
-                  ),
-                },
-              ]
-            : []
-=======
           if (
             ref.value === undefined ||
             !attr ||
@@ -149,7 +120,6 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
               value: ref.value,
             },
           ]
->>>>>>> origin/upstream/2.5.0-pin
         })
       }),
     )
@@ -473,85 +443,20 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
       plans: scopedPlans,
     })
 
-<<<<<<< HEAD
     const scopedLinks = transform(
       { input, scopedSync },
       ({ input, scopedSync }) => {
         const link = (vid: string): LinkDefinition => ({
-=======
-    const removeValueInput = transform(
-      { exclusivePlan, detached },
-      ({ exclusivePlan }) => ({ ids: exclusivePlan.removeIds }),
-    )
-
-    const exclusiveDismissLinks = transform(
-      { input, exclusivePlan },
-      ({ input, exclusivePlan }) =>
-        exclusivePlan.removeIds.map((vid) => ({
->>>>>>> origin/upstream/2.5.0-pin
           [Modules.PRODUCT]: { product_id: input.product_id },
           [MercurModules.PRODUCT_ATTRIBUTE]: {
             product_attribute_value_id: vid,
           },
-<<<<<<< HEAD
         })
         return {
           add: scopedSync.created_value_ids.map(link),
           dismiss: scopedSync.removed_value_ids.map(link),
           created: scopedSync.created_value_ids.map((id) => ({ id })),
           deleted: scopedSync.removed_value_ids.map((id) => ({ id })),
-=======
-        })),
-    )
-
-    when(
-      { exclusiveDismissLinks },
-      ({ exclusiveDismissLinks }) => exclusiveDismissLinks.length > 0,
-    ).then(() =>
-      dismissRemoteLinkStep(exclusiveDismissLinks).config({
-        name: "upd-pa-exclusive-dismiss-links",
-      }),
-    )
-
-    when(
-      { exclusivePlan },
-      ({ exclusivePlan }) => exclusivePlan.shouldRemove,
-    ).then(() =>
-      deleteProductAttributeValuesWorkflow.runAsStep({
-        input: removeValueInput,
-      }),
-    )
-
-    const createdExclusiveValues = when(
-      { exclusivePlan },
-      ({ exclusivePlan }) => exclusivePlan.shouldAdd,
-    ).then(() =>
-      createProductAttributeValuesWorkflow.runAsStep({
-        input: {
-          attribute_id: exclusivePlan.attribute_id,
-          values: exclusivePlan.addValues,
-        },
-      }),
-    )
-
-    const optionValueUpdates = transform(
-      { input, subsetPlan, exclusivePlan, createdExclusiveValues },
-      ({ input, subsetPlan, exclusivePlan, createdExclusiveValues }) => {
-        const updates = [...subsetPlan.updates]
-        const add = (
-          (createdExclusiveValues ?? []) as {
-            product_option_value_id?: string | null
-          }[]
-        )
-          .map((v) => v.product_option_value_id)
-          .filter((id): id is string => !!id)
-        if (add.length) {
-          updates.push({
-            product_id: input.product_id,
-            product_option_id: exclusivePlan.product_option_id,
-            add,
-          })
->>>>>>> origin/upstream/2.5.0-pin
         }
       },
     )
@@ -570,7 +475,6 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
       }).config({ name: "upd-pa-exclusive-values-deleted" })
     })
 
-<<<<<<< HEAD
     createRemoteLinkStep(scopedLinks.add).config({
       name: "upd-pa-exclusive-add-links",
     })
@@ -586,9 +490,6 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
     })
 
     const renames = transform(
-=======
-    const renamePlan = transform(
->>>>>>> origin/upstream/2.5.0-pin
       { input, attributesQuery, resolvedUpdate },
       ({ input, attributesQuery, resolvedUpdate }) => {
         const attrsById = new Map(
@@ -597,7 +498,6 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
             a,
           ]),
         )
-<<<<<<< HEAD
         return resolvedUpdate
           .filter((ref) => {
             const attr = attrsById.get(ref.id)
@@ -614,23 +514,6 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
             product_option_id:
               attrsById.get(ref.id)?.product_option_id ?? null,
           }))
-=======
-        const renames = resolvedUpdate.filter((ref) => {
-          const attr = attrsById.get(ref.id)
-          return (
-            ref.title !== undefined &&
-            ref.title.trim().length > 0 &&
-            !!attr?.product_id &&
-            attr.product_id === input.product_id
-          )
-        })
-        const target = renames.length === 1 ? renames[0] : undefined
-        return {
-          should: !!target,
-          id: target?.id ?? "",
-          name: target?.title ?? "",
-        }
->>>>>>> origin/upstream/2.5.0-pin
       },
     )
 

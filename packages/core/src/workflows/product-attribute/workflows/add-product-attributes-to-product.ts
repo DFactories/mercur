@@ -29,14 +29,10 @@ import {
 import {
   createProductAttributesStep,
   createProductAttributeValuesStep,
-<<<<<<< HEAD
-  validateProductAttributeValueRefsStep,
-=======
   SCALAR_VALUE_TYPES,
   validateProductAttributesScopeStep,
   validateProductAttributeValueRefsStep,
   validateProductAttributeValuesStep,
->>>>>>> origin/upstream/2.5.0-pin
 } from "../steps"
 
 export type AddProductAttributesToProductWorkflowInput = {
@@ -86,8 +82,6 @@ export const addProductAttributesToProductWorkflow = createWorkflow(
       ],
     }).config({ name: "add-pa-attributes" })
 
-<<<<<<< HEAD
-=======
     validateProductAttributesScopeStep(
       transform({ attributesQuery }, ({ attributesQuery }) => {
         const attributes = (attributesQuery.data ?? []) as ProductAttributeDTO[]
@@ -103,7 +97,6 @@ export const addProductAttributesToProductWorkflow = createWorkflow(
       }),
     )
 
->>>>>>> origin/upstream/2.5.0-pin
     validateProductAttributeValueRefsStep(
       transform({ items, attributesQuery }, ({ items, attributesQuery }) => {
         const attrsById = new Map(
@@ -135,8 +128,6 @@ export const addProductAttributesToProductWorkflow = createWorkflow(
       }),
     )
 
-<<<<<<< HEAD
-=======
     validateProductAttributeValuesStep(
       transform({ items, attributesQuery }, ({ items, attributesQuery }) => {
         const attrsById = new Map(
@@ -171,7 +162,6 @@ export const addProductAttributesToProductWorkflow = createWorkflow(
       }),
     )
 
->>>>>>> origin/upstream/2.5.0-pin
     const optionsPlan = transform({ items }, ({ items }) => {
       const inlineAxisOptions: ProductTypes.CreateProductOptionDTO[] = []
       const optionIdxByKey: Record<string, number> = {}

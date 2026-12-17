@@ -5,17 +5,13 @@ import {
   when,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-<<<<<<< HEAD
+import { z } from "@medusajs/framework/zod"
 import {
   acquireLockStep,
   emitEventStep,
   releaseLockStep,
   useQueryGraphStep,
 } from "@medusajs/medusa/core-flows"
-=======
-import { z } from "@medusajs/framework/zod"
-import { emitEventStep, useQueryGraphStep } from "@medusajs/medusa/core-flows"
->>>>>>> origin/upstream/2.5.0-pin
 import {
   CreateProductChangeActionDTO,
   ProductChangeDTO,
@@ -45,36 +41,29 @@ export type StageProductChangeWorkflowInput = {
   internal_note?: string
   external_note?: string
   auto_confirm?: boolean
-<<<<<<< HEAD
   /**
    * The actor's open request on this product. When set the actions are added
    * to it instead of opening a second request.
    */
   existing_change_id?: string | null
-=======
   no_notification?: boolean
->>>>>>> origin/upstream/2.5.0-pin
 }
 
 export const stageProductChangeWorkflowId = "stage-product-change"
 
-<<<<<<< HEAD
-=======
 const autoConfirmResult = z
   .object({ auto_confirm: z.boolean().optional() })
   .optional()
 
-// Unpublished products are reviewed as a whole when they go live, so edits
-// to them never wait for a separate approval.
-const UNREVIEWED_STATUSES: string[] = [
-  ProductStatus.DRAFT,
-  ProductStatus.PROPOSED,
-]
-
->>>>>>> origin/upstream/2.5.0-pin
 export const stageProductChangeWorkflow = createWorkflow(
   stageProductChangeWorkflowId,
   function (input: StageProductChangeWorkflowInput) {
+    const { data: products } = useQueryGraphStep({
+      entity: "product",
+      fields: ["id", "status"],
+      filters: transform({ input }, ({ input }) => ({ id: input.product_id })),
+    }).config({ name: "stage-product-change-load-product" })
+
     const createdChangeId = when(
       "stage-create-product-change",
       { input },
@@ -110,8 +99,9 @@ export const stageProductChangeWorkflow = createWorkflow(
 
       emitEventStep({
         eventName: ProductChangeWorkflowEvents.CREATED,
-        data: transform({ changes }, ({ changes }) => ({
+        data: transform({ input, changes }, ({ input, changes }) => ({
           id: changes[0]?.id,
+          no_notification: input.no_notification,
         })),
       }).config({ name: "emit-product-change-created" })
 
@@ -174,13 +164,49 @@ export const stageProductChangeWorkflow = createWorkflow(
         (input.existing_change_id ?? createdChangeId) as string,
     )
 
-<<<<<<< HEAD
+    const { data: stagedChanges } = useQueryGraphStep({
+      entity: "product_change",
+      fields: ["*"],
+      filters: transform({ changeId }, ({ changeId }) => ({ id: changeId })),
+    }).config({ name: "stage-load-change-for-hook" })
+
+    const setAutoConfirm = createHook(
+      "setAutoConfirm",
+      {
+        product: transform({ products }, ({ products }) => products[0]),
+        product_change: transform(
+          { stagedChanges },
+          ({ stagedChanges }) => stagedChanges[0],
+        ),
+        actions: transform({ input, changeId }, ({ input, changeId }) =>
+          input.actions.map(
+            (a) =>
+              ({
+                ...a,
+                product_change_id: changeId,
+              }) as CreateProductChangeActionDTO,
+          ),
+        ),
+        created_by: input.created_by,
+      },
+      { resultValidator: autoConfirmResult },
+    )
+    const setAutoConfirmResult = setAutoConfirm.getResult()
+
+    // A save joining an open request never forces it through: the request is
+    // confirmed only if everything in it is low risk.
     autoConfirmProductChangeWorkflow.runAsStep({
-      input: transform({ changeId, input }, ({ changeId, input }) => ({
-        change_id: changeId,
-        confirmed_by: input.created_by,
-        force: !input.existing_change_id && !!input.auto_confirm,
-      })),
+      input: transform(
+        { changeId, input, setAutoConfirmResult },
+        ({ changeId, input, setAutoConfirmResult }) => ({
+          change_id: changeId,
+          confirmed_by: input.created_by,
+          no_notification: input.no_notification,
+          force:
+            !input.existing_change_id &&
+            (setAutoConfirmResult?.auto_confirm ?? !!input.auto_confirm),
+        }),
+      ),
     })
 
     // Held while deciding, so a save appending at the same moment is either
@@ -196,57 +222,6 @@ export const stageProductChangeWorkflow = createWorkflow(
       executeOnSubWorkflow: true,
     }).config({
       name: "stage-lock-staged-change",
-=======
-    const stampedActions = transform(
-      { input, changes },
-      ({ input, changes }) => {
-        const product_change_id = changes[0]?.id as string
-        return input.actions.map(
-          (a) =>
-            ({
-              ...a,
-              product_change_id,
-            }) as CreateProductChangeActionDTO,
-        )
-      },
-    )
-
-    createProductChangeActionsStep(stampedActions)
-
-    emitEventStep({
-      eventName: ProductChangeWorkflowEvents.CREATED,
-      data: transform({ input, changes }, ({ input, changes }) => ({
-        id: changes[0]?.id,
-        no_notification: input.no_notification,
-      })),
-    })
-
-    const setAutoConfirm = createHook(
-      "setAutoConfirm",
-      {
-        product: transform({ products }, ({ products }) => products[0]),
-        product_change: transform({ changes }, ({ changes }) => changes[0]),
-        actions: stampedActions,
-        created_by: input.created_by,
-      },
-      { resultValidator: autoConfirmResult },
-    )
-    const setAutoConfirmResult = setAutoConfirm.getResult()
-
-    autoConfirmProductChangeWorkflow.runAsStep({
-      input: transform(
-        { changes, input, products, setAutoConfirmResult },
-        ({ changes, input, products, setAutoConfirmResult }) => ({
-          change_id: changes[0]?.id as string,
-          confirmed_by: input.created_by,
-          no_notification: input.no_notification,
-          force:
-            input.auto_confirm ??
-            setAutoConfirmResult?.auto_confirm ??
-            UNREVIEWED_STATUSES.includes(products[0]?.status as string),
-        }),
-      ),
->>>>>>> origin/upstream/2.5.0-pin
     })
 
     const { data: staged } = useQueryGraphStep({

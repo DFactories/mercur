@@ -2840,12 +2840,9 @@
               },
               "additionalProperties": false
             },
-<<<<<<< HEAD
             "pricesPagination": {
               "type": "string"
-            }
-          },
-=======
+            },
             "attributes": {
               "type": "object",
               "properties": {
@@ -2868,29 +2865,9 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "header",
-                "description",
-                "editHint",
-                "addSuccessToast",
-                "updateSuccessToast",
-                "deleteSuccessToast"
-              ],
               "additionalProperties": false
             }
           },
-          "required": [
-            "validation",
-            "edit",
-            "create",
-            "deleteWarning",
-            "tableItemAvailable",
-            "tableItem_one",
-            "tableItem_other",
-            "inventory",
-            "attributes"
-          ],
->>>>>>> origin/upstream/2.5.0-pin
           "additionalProperties": false
         },
         "options": {
@@ -4324,11 +4301,10 @@
             "shippingProfileRequired": {
               "type": "string"
             },
-<<<<<<< HEAD
             "priceRequired": {
-=======
+              "type": "string"
+            },
             "defaultShippingProfileMissing": {
->>>>>>> origin/upstream/2.5.0-pin
               "type": "string"
             },
             "duplicateSku": {
@@ -4356,23 +4332,6 @@
               "type": "string"
             }
           },
-<<<<<<< HEAD
-=======
-          "required": [
-            "skuRequired",
-            "shippingProfileRequired",
-            "defaultShippingProfileMissing",
-            "duplicateSku",
-            "duplicatePriceRule",
-            "duplicateInventoryItem",
-            "selectAtLeastOneVariant",
-            "noPublishableRows",
-            "priceRequired",
-            "noPricedRows",
-            "duplicateBatchEntry",
-            "noCurrencies"
-          ],
->>>>>>> origin/upstream/2.5.0-pin
           "additionalProperties": false
         },
         "regionPrices": {
@@ -5345,35 +5304,6 @@
               "type": "string"
             }
           },
-<<<<<<< HEAD
-=======
-          "required": [
-            "title",
-            "confirm",
-            "confirmText",
-            "cancel",
-            "currentItems",
-            "currentItemsDescription",
-            "addItemsDescription",
-            "addItems",
-            "offerNoPriceTooltip",
-            "offerOutOfStockTooltip",
-            "amountPaid",
-            "newTotal",
-            "differenceDue",
-            "create",
-            "currentTotal",
-            "noteHint",
-            "sendNotification",
-            "sendNotificationHint",
-            "cancelSuccessToast",
-            "createSuccessToast",
-            "activeChangeError",
-            "panel",
-            "toast",
-            "validation"
-          ],
->>>>>>> origin/upstream/2.5.0-pin
           "additionalProperties": false
         },
         "edit": {
@@ -5854,38 +5784,9 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "title",
-                "inboundDescription",
-                "outboundDescription"
-              ],
               "additionalProperties": false
             }
           },
-<<<<<<< HEAD
-=======
-          "required": [
-            "create",
-            "confirm",
-            "confirmText",
-            "manage",
-            "outbound",
-            "outboundItemAdded",
-            "outboundTotal",
-            "outboundShipping",
-            "outboundShippingHint",
-            "refundAmount",
-            "activeChangeError",
-            "actions",
-            "cancel",
-            "tooltips",
-            "toast",
-            "panel",
-            "confirmTitle",
-            "emptyItemsError",
-            "emptyState"
-          ],
->>>>>>> origin/upstream/2.5.0-pin
           "additionalProperties": false
         },
         "exchanges": {
@@ -6005,6 +5906,9 @@
             "carryOverPromotionTooltip": {
               "type": "string"
             },
+            "activeChangeError": {
+              "type": "string"
+            },
             "emptyOutboundItemsError": {
               "type": "string"
             },
@@ -6018,14 +5922,7 @@
                   "type": "string"
                 }
               },
-              "required": [
-                "inboundDescription",
-                "outboundDescription"
-              ],
               "additionalProperties": false
-            },
-            "activeChangeError": {
-              "type": "string"
             },
             "actions": {
               "type": "object",
@@ -6076,32 +5973,6 @@
               "additionalProperties": false
             }
           },
-<<<<<<< HEAD
-=======
-          "required": [
-            "create",
-            "manage",
-            "confirm",
-            "confirmText",
-            "outbound",
-            "outboundItemAdded",
-            "outboundTotal",
-            "outboundShipping",
-            "outboundShippingHint",
-            "refundAmount",
-            "carryOverPromotion",
-            "carryOverPromotionHint",
-            "carryOverPromotionTooltip",
-            "activeChangeError",
-            "emptyOutboundItemsError",
-            "emptyState",
-            "actions",
-            "cancel",
-            "tooltips",
-            "toast",
-            "panel"
-          ],
->>>>>>> origin/upstream/2.5.0-pin
           "additionalProperties": false
         },
         "reservations": {
@@ -6312,17 +6183,6 @@
                   "type": "string"
                 }
               },
-<<<<<<< HEAD
-=======
-              "required": [
-                "wrongQuantity",
-                "wrongQuantity_other",
-                "noItems",
-                "noShippingOption",
-                "noLocation",
-                "noInventoryLevelAtLocation"
-              ],
->>>>>>> origin/upstream/2.5.0-pin
               "additionalProperties": false
             },
             "status": {
@@ -10477,32 +10337,6 @@
           "additionalProperties": false
         }
       },
-<<<<<<< HEAD
-=======
-      "required": [
-        "domain",
-        "editUser",
-        "inviteUser",
-        "inviteUserHint",
-        "sendInvite",
-        "inviteSentToast",
-        "selectRole",
-        "pendingInvites",
-        "deleteInviteWarning",
-        "resendInvite",
-        "copyInviteLink",
-        "expiredOnDate",
-        "validFromUntil",
-        "acceptedOnDate",
-        "inviteStatus",
-        "roles",
-        "list",
-        "deleteUserWarning",
-        "deleteUserSuccess",
-        "invite",
-        "inviteForm"
-      ],
->>>>>>> origin/upstream/2.5.0-pin
       "additionalProperties": false
     },
     "translations": {
@@ -14079,202 +13913,6 @@
           "type": "string"
         }
       },
-<<<<<<< HEAD
-=======
-      "required": [
-        "amount",
-        "reference",
-        "reference_id",
-        "refundAmount",
-        "name",
-        "default",
-        "lastName",
-        "firstName",
-        "images",
-        "title",
-        "customTitle",
-        "manageInventory",
-        "inventoryKit",
-        "inventoryItems",
-        "inventoryItem",
-        "requiredQuantity",
-        "description",
-        "email",
-        "password",
-        "repeatPassword",
-        "confirmPassword",
-        "newPassword",
-        "repeatNewPassword",
-        "categories",
-        "type_id",
-        "collection_id",
-        "shippingMethod",
-        "configurations",
-        "enabledInStore",
-        "isReturn",
-        "conditions",
-        "category",
-        "collection",
-        "discountable",
-        "promotionCode",
-        "handle",
-        "website",
-        "subtitle",
-        "by",
-        "item",
-        "qty",
-        "limit",
-        "tags",
-        "type",
-        "reason",
-        "none",
-        "all",
-        "search",
-        "percentage",
-        "sales_channels",
-        "customer_groups",
-        "product_tags",
-        "product_types",
-        "product_collections",
-        "status",
-        "code",
-        "value",
-        "disabled",
-        "dynamic",
-        "normal",
-        "years",
-        "months",
-        "days",
-        "hours",
-        "minutes",
-        "totalRedemptions",
-        "countries",
-        "serviceZone",
-        "paymentProviders",
-        "refundReason",
-        "fulfillmentProviders",
-        "fulfillmentProvider",
-        "providers",
-        "availability",
-        "inventory",
-        "optional",
-        "commission",
-        "note",
-        "automaticTaxes",
-        "taxInclusivePricing",
-        "currency",
-        "address",
-        "address2",
-        "city",
-        "postalCode",
-        "country",
-        "state",
-        "province",
-        "company",
-        "phone",
-        "metadata",
-        "selectCountry",
-        "products",
-        "variants",
-        "orders",
-        "account",
-        "total",
-        "paidTotal",
-        "creditTotal",
-        "totalExclTax",
-        "subtotal",
-        "shipping",
-        "outboundShipping",
-        "returnShipping",
-        "tax",
-        "created",
-        "key",
-        "customer",
-        "date",
-        "order",
-        "fulfillment",
-        "provider",
-        "payment",
-        "items",
-        "salesChannel",
-        "region",
-        "discount",
-        "role",
-        "sent",
-        "salesChannels",
-        "product",
-        "createdAt",
-        "updatedAt",
-        "revokedAt",
-        "true",
-        "false",
-        "giftCard",
-        "tag",
-        "dateIssued",
-        "issuedDate",
-        "expiryDate",
-        "price",
-        "priceTemplate",
-        "height",
-        "width",
-        "length",
-        "weight",
-        "midCode",
-        "hsCode",
-        "ean",
-        "upc",
-        "inventoryQuantity",
-        "barcode",
-        "countryOfOrigin",
-        "material",
-        "thumbnail",
-        "sku",
-        "managedInventory",
-        "allowBackorder",
-        "inStock",
-        "location",
-        "quantity",
-        "variant",
-        "offer",
-        "variantTitle",
-        "id",
-        "parent",
-        "minSubtotal",
-        "maxSubtotal",
-        "shippingProfile",
-        "summary",
-        "details",
-        "label",
-        "rate",
-        "requiresShipping",
-        "unitPrice",
-        "startDate",
-        "endDate",
-        "draft",
-        "values",
-        "premium",
-        "professional",
-        "is_giftcard",
-        "origin_country",
-        "hs_code",
-        "mid_code",
-        "external_id",
-        "is_restricted",
-        "tag_ids",
-        "category_ids",
-        "allow_backorder",
-        "manage_inventory",
-        "variant_rank",
-        "attribute_values",
-        "isbn",
-        "asin",
-        "gtin",
-        "inventory_quantity",
-        "requires_shipping",
-        "variant_attributes",
-        "product_attributes"
-      ],
->>>>>>> origin/upstream/2.5.0-pin
       "additionalProperties": false
     },
     "dateTime": {
@@ -14482,20 +14120,6 @@
               "type": "string"
             }
           },
-<<<<<<< HEAD
-=======
-          "required": [
-            "name",
-            "handle",
-            "required",
-            "type",
-            "values",
-            "variantAxis",
-            "filterable",
-            "scope",
-            "scopeHint"
-          ],
->>>>>>> origin/upstream/2.5.0-pin
           "additionalProperties": false
         },
         "type": {
@@ -14515,6 +14139,9 @@
             },
             "text_area": {
               "type": "string"
+            },
+            "date": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -14529,10 +14156,6 @@
               "type": "string"
             }
           },
-          "required": [
-            "product",
-            "variant"
-          ],
           "additionalProperties": false
         },
         "scopeDescription": {
@@ -14545,22 +14168,9 @@
               "type": "string"
             }
           },
-          "required": [
-            "product",
-            "variant"
-          ],
           "additionalProperties": false
         }
       },
-<<<<<<< HEAD
-=======
-      "required": [
-        "fields",
-        "type",
-        "scope",
-        "scopeDescription"
-      ],
->>>>>>> origin/upstream/2.5.0-pin
       "additionalProperties": false
     },
     "apiErrors": {

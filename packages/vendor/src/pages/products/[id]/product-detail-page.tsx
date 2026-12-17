@@ -35,70 +35,44 @@ export const ProductDetailPage = () => {
   }
 
   return (
-<<<<<<< HEAD
     <ProductChangeGate product={product}>
-      {Children.count(children) > 0 ? (
-        <TwoColumnPage data={product} data-testid="product-detail-page">
-          {children}
-        </TwoColumnPage>
-      ) : (
-        <TwoColumnPage data={product} data-testid="product-detail-page">
-          <TwoColumnPage.Main data-testid="product-detail-main">
-            <WidgetZone id="product.detail.main" data={product}>
-              <ProductChangeRequestSection product={product} />
-              <ProductActiveEditSection product={product} />
-              <ProductGeneralSection product={product} />
-              <ProductMediaSection product={product} />
-              <ProductVariantSection product={product} />
-            </WidgetZone>
-          </TwoColumnPage.Main>
-          <TwoColumnPage.Sidebar data-testid="product-detail-sidebar">
-            <WidgetZone id="product.detail.side" data={product}>
-              <ProductOrganizationSection product={product} />
-              <ProductAttributeSection product={product} />
-            </WidgetZone>
-          </TwoColumnPage.Sidebar>
-        </TwoColumnPage>
-      )}
+      <LayoutComposer
+        widgetsZonePrefix="product.detail"
+        preferredLayoutId={CORE_LAYOUT_IDS.TWO_COLUMN}
+        data={product}
+        data-testid="product-detail-page"
+        sections={{
+          main: (
+            <>
+              <LayoutComposer.Entry id="ProductChangeRequestSection">
+                <ProductChangeRequestSection product={product} />
+              </LayoutComposer.Entry>
+              <LayoutComposer.Entry id="ProductActiveEditSection">
+                <ProductActiveEditSection product={product} />
+              </LayoutComposer.Entry>
+              <LayoutComposer.Entry id="ProductGeneralSection">
+                <ProductGeneralSection product={product} />
+              </LayoutComposer.Entry>
+              <LayoutComposer.Entry id="ProductMediaSection">
+                <ProductMediaSection product={product} />
+              </LayoutComposer.Entry>
+              <LayoutComposer.Entry id="ProductVariantSection">
+                <ProductVariantSection product={product} />
+              </LayoutComposer.Entry>
+            </>
+          ),
+          side: (
+            <>
+              <LayoutComposer.Entry id="ProductOrganizationSection">
+                <ProductOrganizationSection product={product} />
+              </LayoutComposer.Entry>
+              <LayoutComposer.Entry id="ProductAttributeSection">
+                <ProductAttributeSection product={product} />
+              </LayoutComposer.Entry>
+            </>
+          ),
+        }}
+      />
     </ProductChangeGate>
-=======
-    <LayoutComposer
-      widgetsZonePrefix="product.detail"
-      preferredLayoutId={CORE_LAYOUT_IDS.TWO_COLUMN}
-      data={product}
-      data-testid="product-detail-page"
-      sections={{
-        main: (
-          <>
-            <LayoutComposer.Entry id="ProductChangeRequestSection">
-              <ProductChangeRequestSection product={product} />
-            </LayoutComposer.Entry>
-            <LayoutComposer.Entry id="ProductActiveEditSection">
-              <ProductActiveEditSection product={product} />
-            </LayoutComposer.Entry>
-            <LayoutComposer.Entry id="ProductGeneralSection">
-              <ProductGeneralSection product={product} />
-            </LayoutComposer.Entry>
-            <LayoutComposer.Entry id="ProductMediaSection">
-              <ProductMediaSection product={product} />
-            </LayoutComposer.Entry>
-            <LayoutComposer.Entry id="ProductVariantSection">
-              <ProductVariantSection product={product} />
-            </LayoutComposer.Entry>
-          </>
-        ),
-        side: (
-          <>
-            <LayoutComposer.Entry id="ProductOrganizationSection">
-              <ProductOrganizationSection product={product} />
-            </LayoutComposer.Entry>
-            <LayoutComposer.Entry id="ProductAttributeSection">
-              <ProductAttributeSection product={product} />
-            </LayoutComposer.Entry>
-          </>
-        ),
-      }}
-    />
->>>>>>> origin/upstream/2.5.0-pin
   );
 };

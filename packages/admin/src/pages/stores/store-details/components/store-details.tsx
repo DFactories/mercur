@@ -154,42 +154,6 @@ export const StoreDetailPage = () => {
   const activeTab = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
 
   return (
-<<<<<<< HEAD
-    <TwoColumnPage data={seller} hasOutlet data-testid="store-detail-page">
-      <TwoColumnPage.Main>
-        <WidgetZone id="stores.detail.main" data={seller}>
-        {seller.status === SellerStatus.PENDING_APPROVAL &&
-          !seller.approved_at &&
-          !seller.rejected_at && (
-            <StoreRequestSection seller={seller} />
-          )}
-        <StoreGeneralSection seller={seller} />
-        <TabBar tabs={tabs} activeTab={activeTab.id} onTabChange={setActiveTab} />
-        <div
-          key={activeTab.id}
-          role="tabpanel"
-          id={`store-detail-tab-panel-${activeTab.id}`}
-          aria-labelledby={`store-detail-tab-${activeTab.id}`}
-        >
-          {activeTab.content}
-        </div>
-        </WidgetZone>
-      </TwoColumnPage.Main>
-      <TwoColumnPage.Sidebar>
-        <WidgetZone id="stores.detail.side" data={seller}>
-          <StoreAddressSection seller={seller} />
-          <StoreRegionsSection seller={seller} />
-          <StoreCompanyDetailsSection seller={seller} />
-          <StorePaymentDetailsSection seller={seller} />
-          <StoreDocumentsSection seller={seller} />
-          {/* It reads /admin/payout-accounts, which asks `payouts:view`. */}
-          {can("payouts") && (
-            <StorePayoutAccountSection sellerId={seller.id} />
-          )}
-        </WidgetZone>
-      </TwoColumnPage.Sidebar>
-    </TwoColumnPage>
-=======
     <LayoutComposer
       widgetsZonePrefix="stores.detail"
       preferredLayoutId={CORE_LAYOUT_IDS.TWO_COLUMN}
@@ -239,13 +203,18 @@ export const StoreDetailPage = () => {
             <LayoutComposer.Entry id="StorePaymentDetailsSection">
               <StorePaymentDetailsSection seller={seller} />
             </LayoutComposer.Entry>
-            <LayoutComposer.Entry id="StorePayoutAccountSection">
-              <StorePayoutAccountSection sellerId={seller.id} />
+            <LayoutComposer.Entry id="StoreDocumentsSection">
+              <StoreDocumentsSection seller={seller} />
             </LayoutComposer.Entry>
+            {/* It reads /admin/payout-accounts, which asks `payouts:view`. */}
+            {can("payouts") && (
+              <LayoutComposer.Entry id="StorePayoutAccountSection">
+                <StorePayoutAccountSection sellerId={seller.id} />
+              </LayoutComposer.Entry>
+            )}
           </>
         ),
       }}
     />
->>>>>>> origin/upstream/2.5.0-pin
   );
 };

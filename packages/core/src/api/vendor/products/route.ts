@@ -11,11 +11,8 @@ import {
   type CreateProductsWorkflowInput,
 } from "../../../workflows/product/workflows/create-products"
 import {
-<<<<<<< HEAD
   annotatePendingChanges,
-=======
   assertProductAttributesNotInternal,
->>>>>>> origin/upstream/2.5.0-pin
   enrichProductAttributes,
   listProducts,
   withoutLinkedAttributeValues,
@@ -52,14 +49,10 @@ export const GET = async (
     exactCount: true,
   })
 
-<<<<<<< HEAD
-  await enrichProductAttributes(req.scope, products as any[])
   await annotatePendingChanges(req.scope, products as { id: string }[], sellerId)
-=======
   await enrichProductAttributes(req.scope, products as any[], {
     hideInternal: true,
   })
->>>>>>> origin/upstream/2.5.0-pin
   await enrichProductChangeRequests(
     req.scope,
     products as Parameters<typeof enrichProductChangeRequests>[1]
@@ -86,18 +79,15 @@ export const POST = async (
 
   const { additional_data, ...payload } = req.validatedBody
 
-<<<<<<< HEAD
   // A created product is a shared master product. No `product_seller` row is
   // written: that link names the store an operator made a product for. The
   // creator is recorded by `created_by` in the change history, which is what
   // keeps an unpublished submission visible to it alone.
-=======
   await assertProductAttributesNotInternal(
     req.scope,
     (payload.attributes ?? []).flatMap((ref) => ("id" in ref ? [ref.id] : []))
   )
 
->>>>>>> origin/upstream/2.5.0-pin
   const productInput = {
     ...payload,
     status: payload.status ?? ProductStatus.PROPOSED,

@@ -12,17 +12,12 @@ import {
   useNavigation,
 } from "react-router-dom"
 
-<<<<<<< HEAD
 import components from "virtual:mercur/components"
+import config from "virtual:mercur/config"
 import {
   TopbarActions as FeedbackActions,
   WidgetZone,
 } from "@mercurjs/dashboard-shared"
-=======
-import config from "virtual:mercur/config"
-
-import { TopbarActions, WidgetZone } from "@mercurjs/dashboard-shared"
->>>>>>> origin/upstream/2.5.0-pin
 import { KeybindProvider } from "../../../providers/keybind-provider"
 import { useGlobalShortcuts } from "../../../providers/keybind-provider/hooks"
 import { useSidebar } from "../../../providers/sidebar-provider"
@@ -229,24 +224,17 @@ const Topbar = () => {
       </div>
       <div className="flex items-center justify-end gap-x-3">
         <WidgetZone id="topbar" />
-<<<<<<< HEAD
         {TopbarActions ? <TopbarActions /> : null}
         {/* Upstream's version label and feedback box. The box posts to
             upstream's server, so it shows only where the project asked. */}
         {isFeedbackEnabled() ? (
           <FeedbackActions
-            version={version}
-            onSubmitFeedback={submitFeedback}
+            version={config.topbar?.version !== false ? version : undefined}
+            onSubmitFeedback={
+              config.topbar?.feedback !== false ? submitFeedback : undefined
+            }
           />
         ) : null}
-=======
-        <TopbarActions
-          version={config.topbar?.version !== false ? version : undefined}
-          onSubmitFeedback={
-            config.topbar?.feedback !== false ? submitFeedback : undefined
-          }
-        />
->>>>>>> origin/upstream/2.5.0-pin
       </div>
     </div>
   )

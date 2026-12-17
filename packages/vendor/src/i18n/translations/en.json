@@ -916,7 +916,6 @@
       "tableItemAvailable": "{{availableCount}} available",
       "tableItem_one": "{{availableCount}} available at {{locationCount}} location",
       "tableItem_other": "{{availableCount}} available at {{locationCount}} locations",
-<<<<<<< HEAD
       "inventory": {
         "notManaged": "Not managed",
         "manageItems": "Manage inventory items",
@@ -946,9 +945,7 @@
           "itemsManageSuccess": "Inventory items successfully updated."
         }
       },
-      "pricesPagination": "1 - {{current}} of {{total}} prices"
-=======
-      "inventory": {},
+      "pricesPagination": "1 - {{current}} of {{total}} prices",
       "attributes": {
         "header": "Variant attributes",
         "description": "Attributes that describe this variant only",
@@ -957,7 +954,6 @@
         "updateSuccessToast": "Variant attribute updated successfully.",
         "deleteSuccessToast": "Variant attribute removed successfully."
       }
->>>>>>> origin/upstream/2.5.0-pin
     },
     "options": {
       "header": "Options",
@@ -1436,11 +1432,8 @@
     "validation": {
       "skuRequired": "SKU is required to publish this row.",
       "shippingProfileRequired": "Select a shipping profile to publish this row.",
-<<<<<<< HEAD
       "priceRequired": "A price is required to publish this row.",
-=======
       "defaultShippingProfileMissing": "No default shipping profile is available for this store. Contact the marketplace operator.",
->>>>>>> origin/upstream/2.5.0-pin
       "duplicateSku": "Another row in this submission already uses this SKU.",
       "duplicatePriceRule": "Another price row already has this combination of currency, region, customer group, and quantity bounds.",
       "duplicateInventoryItem": "This inventory item is already attached.",
