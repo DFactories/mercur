@@ -351,6 +351,7 @@ declare module "@mercurjs/dashboard-sdk" {
     "core:ShippingProfileGeneralSection": true
     "core:StoreAddressSection": true
     "core:StoreCompanyDetailsSection": true
+    "core:StoreDocumentsSection": true
     "core:StoreGeneralSection": true
     "core:StorePaymentDetailsSection": true
     "core:StorePayoutAccountSection": true

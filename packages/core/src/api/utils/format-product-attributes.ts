@@ -175,9 +175,6 @@ export const withoutLinkedAttributeValues = (fields: string[]): string[] =>
  * A global (non-scoped) attribute's full value set is resolved here, for every
  * product in the page at once, with one `product_attribute_value` read.
  */
-// The attribute catalog changes with configuration, not with traffic.
-const ATTRIBUTE_VALUES_CACHE_TTL = 3600
-
 export async function enrichProductAttributes(
   scope: MedusaContainer,
   products: any[],
