@@ -66,6 +66,18 @@ medusaIntegrationTestRunner({
           adminHeaders
         )
 
+      /** A master the maker store made, published by the operator. */
+      const makerProduct = async (title: string): Promise<Product> => {
+        const product = await createVendorProduct(api, maker.headers, {
+          title,
+          status: "proposed",
+        })
+        await container
+          .resolve(Modules.PRODUCT)
+          .updateProducts(product.id, { status: "published" })
+        return product
+      }
+
       const operatorProduct = async (
         title: string,
         status: string,
@@ -232,9 +244,7 @@ medusaIntegrationTestRunner({
       }
 
       it("keeps a product's links with its maker, even from a store the operator lets change it", async () => {
-        const product = await createVendorProduct(api, maker.headers, {
-          title: "Maker's cup",
-        })
+        const product = await makerProduct("Maker's cup")
         await allowlist(product.id, [maker, other])
         const before = await snapshot(product.id)
 
@@ -255,9 +265,7 @@ medusaIntegrationTestRunner({
       it("keeps the links of a product with no allowlist, the shape every store-made product has, with its maker", async () => {
         // A store-made product gets no allowlist, so every store sees it,
         // offers on it and may ask for a change, which waits for the operator.
-        const product = await createVendorProduct(api, maker.headers, {
-          title: "Unrestricted cup",
-        })
+        const product = await makerProduct("Unrestricted cup")
         const before = await snapshot(product.id)
 
         const linkCalls = links(product)
@@ -302,9 +310,7 @@ medusaIntegrationTestRunner({
       })
 
       it("lets the maker link its product, and the one store an operator product is assigned to", async () => {
-        const own = await createVendorProduct(api, maker.headers, {
-          title: "Maker's own cup",
-        })
+        const own = await makerProduct("Maker's own cup")
         await allowlist(own.id, [maker, other])
         const assigned = await operatorProduct("Assigned cup", "published", [maker])
 
@@ -333,16 +339,13 @@ medusaIntegrationTestRunner({
           expect(
             after.sales_channels.map((c: { id: string }) => c.id)
           ).toContain(salesChannel.id)
-          const filed = await filedBy(product.id, maker)
-          expect(filed.length).toBeGreaterThan(0)
-          expect(filed.every((status) => status === "pending")).toBe(true)
+          // Beside the maker's own product submission, its edit waits.
+          expect(await filedBy(product.id, maker)).toContain("pending")
         }
       })
 
       it("still lets a store offer on a product it may not change", async () => {
-        const product = await createVendorProduct(api, maker.headers, {
-          title: "Offered cup",
-        })
+        const product = await makerProduct("Offered cup")
         await allowlist(product.id, [maker, other])
         const shared = await operatorProduct("Offered shared cup", "published", [
           maker,
@@ -376,9 +379,7 @@ medusaIntegrationTestRunner({
       })
 
       it("tells the panel which products a store may change", async () => {
-        const own = await createVendorProduct(api, maker.headers, {
-          title: "Flagged cup",
-        })
+        const own = await makerProduct("Flagged cup")
         await allowlist(own.id, [maker, other])
         const shared = await operatorProduct("Flagged shared cup", "published", [
           maker,
