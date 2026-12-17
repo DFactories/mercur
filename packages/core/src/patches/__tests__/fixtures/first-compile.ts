@@ -8,10 +8,15 @@ import { parseUnifiedDiff } from "../../unified-diff"
 
 type Compilable = { _compile(source: string, filename: string): unknown }
 
-const targets = PATCHES.flatMap((entry) =>
-  parseUnifiedDiff(
-    readFileSync(join(__dirname, "..", "..", "patches", entry.file), "utf8")
-  ).map((file) => `${entry.package}/${file.path}`)
+// The files applyMercurPatches loads: @medusajs/index's patched file is a
+// migration the migrator requires by path, and a .d.ts is never compiled.
+const targets = PATCHES.filter((entry) => entry.package !== "@medusajs/index").flatMap(
+  (entry) =>
+    parseUnifiedDiff(
+      readFileSync(join(__dirname, "..", "..", "patches", entry.file), "utf8")
+    )
+      .filter((file) => file.path.endsWith(".js"))
+      .map((file) => `${entry.package}/${file.path}`)
 )
 
 // Per patched file, every compile of it in load order: did it carry the patch?
@@ -27,6 +32,6 @@ prototype._compile = function (source: string, filename: string) {
   return compile.call(this, source, filename)
 }
 
-applyMercurPatches({ logger: { info: () => {}, warn: () => {} } })
+applyMercurPatches({ logger: { debug: () => {}, warn: () => {} } })
 
 process.stdout.write(JSON.stringify({ targets, compiles }))

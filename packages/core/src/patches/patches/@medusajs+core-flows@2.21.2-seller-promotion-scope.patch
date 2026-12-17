@@ -1,5 +1,5 @@
 diff --git a/dist/cart/steps/prepare-adjustments-from-promotion-actions.js b/dist/cart/steps/prepare-adjustments-from-promotion-actions.js
-index cf494cc..b2be9fc 100644
+index cf494cc..8d0cf79 100644
 --- a/dist/cart/steps/prepare-adjustments-from-promotion-actions.js
 +++ b/dist/cart/steps/prepare-adjustments-from-promotion-actions.js
 @@ -33,13 +33,13 @@ exports.prepareAdjustmentsFromPromotionActionsStep = (0, workflows_sdk_1.createS
@@ -19,7 +19,7 @@ index cf494cc..b2be9fc 100644
      const shippingMethodAdjustmentIdsToRemove = [];
      const skippedPromoCodes = [];
      for (const action of actions) {
-@@ -83,6 +83,40 @@ exports.prepareAdjustmentsFromPromotionActionsStep = (0, workflows_sdk_1.createS
+@@ -83,6 +83,60 @@ exports.prepareAdjustmentsFromPromotionActionsStep = (0, workflows_sdk_1.createS
                  break;
          }
      }
@@ -36,10 +36,30 @@ index cf494cc..b2be9fc 100644
 +    if (lineItemAdjustmentsToCreate.length) {
 +        const { data: lineItems } = await query.graph({
 +            entity: "line_item",
-+            fields: ["id", "offer.seller_id"],
++            fields: ["id", "offer.seller_id", "metadata"],
 +            filters: { id: [...new Set(lineItemAdjustmentsToCreate.map((a) => a.item_id))] },
 +        }, { cache: { enable: true } });
-+        const sellerOfLineItem = new Map(lineItems.map((item) => [item.id, item.offer?.seller_id ?? null]));
++        // MERCUR: a line is linked to its offer only at the end of the refresh
++        // that adds it (the beforeRefreshingPaymentCollection hook), after this
++        // step. Until then its offer is the metadata.offer_id the store's
++        // add-to-cart route wrote, which is what that hook links.
++        const unlinkedOfferIds = [...new Set(lineItems
++            .filter((item) => !item.offer && typeof item.metadata?.offer_id === "string")
++            .map((item) => item.metadata.offer_id))];
++        const { data: unlinkedOffers } = unlinkedOfferIds.length
++            ? await query.graph({
++                entity: "offer",
++                fields: ["id", "seller_id"],
++                filters: { id: unlinkedOfferIds },
++            })
++            : { data: [] };
++        const sellerOfOffer = new Map(unlinkedOffers.map((offer) => [offer.id, offer.seller_id ?? null]));
++        const sellerOfLineItem = new Map(lineItems.map((item) => [
++            item.id,
++            item.offer
++                ? (item.offer.seller_id ?? null)
++                : (sellerOfOffer.get(item.metadata?.offer_id) ?? null),
++        ]));
 +        lineItemAdjustmentsToCreate = lineItemAdjustmentsToCreate.filter((adjustment) => inSellerScope(adjustment.promotion_id, sellerOfLineItem.get(adjustment.item_id)));
 +    }
 +    if (shippingMethodAdjustmentsToCreate.length) {

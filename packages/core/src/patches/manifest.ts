@@ -28,7 +28,6 @@ export const PATCHES: PatchEntry[] = [
       "See mercurjs/mercur#1442.",
   },
   {
-<<<<<<< HEAD
     file: "@medusajs+core-flows@2.22.0-payment-hooks.patch",
     package: "@medusajs/core-flows",
     // 2.22.0 made refundPaymentWorkflow replay-safe (medusajs/medusa#16964),
@@ -69,11 +68,6 @@ export const PATCHES: PatchEntry[] = [
     file: "@medusajs+core-flows@2.22.3-line-offer-price.patch",
     package: "@medusajs/core-flows",
     compatible: { from: "2.22.3", to: "2.23.0" },
-=======
-    file: "@medusajs+core-flows@2.18.0-line-offer-price.patch",
-    package: "@medusajs/core-flows",
-    compatible: { from: "2.18.0", to: "2.19.0" },
->>>>>>> origin/dfactories/2.3.1
     reason:
       "getVariantsAndItemsWithPrices builds every line's pricing context from one " +
       "base, and the cart refresh's setPricingContext hook puts every offer of the " +
@@ -82,7 +76,6 @@ export const PATCHES: PatchEntry[] = [
       "offers took the cheaper offer's price. Each line is priced with its own offer.",
   },
   {
-<<<<<<< HEAD
     file: "@medusajs+index@2.22.3.patch",
     package: "@medusajs/index",
     compatible: { from: "2.22.0", to: "2.23.0" },
@@ -92,17 +85,5 @@ export const PATCHES: PatchEntry[] = [
       "receives 'cat_%' and drops, CASCADE, every public table whose name starts " +
       "with \"cat\" and one more character (a project's category_* tables) the " +
       "first time a database meets the index module.",
-=======
-    file: "@medusajs+core-flows@2.18.0-seller-promotion-scope.patch",
-    package: "@medusajs/core-flows",
-    // The targeted step is byte-identical from 2.18.0 through 2.22.3.
-    compatible: { from: "2.18.0", to: "2.19.0" },
-    reason:
-      "prepareAdjustmentsFromPromotionActionsStep hands back every adjustment the " +
-      "promotion module computes for the whole cart, and every cart refresh runs it " +
-      "through updateCartPromotionsWorkflow. Without the seller scope applied in the " +
-      "step itself, a seller's promotion lands on other sellers' line items and " +
-      "shipping methods as soon as the cart is touched. See GHSA-w4vq-6jvh-cfpg.",
->>>>>>> origin/dfactories/2.3.1
   },
 ]

@@ -257,24 +257,10 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                 }
             )
 
-<<<<<<< HEAD
             const orderStatusResult = setOrderStatus.getResult()
 
-            const { ordersToCreate, sellerOrdersMap, offerIdsByOrderId } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, orderStatusResult, promotionSellerIds }, ({ cart, shippingOptionsData, orderStatusResult, promotionSellerIds }) => {
+            const { ordersToCreate, sellerOrdersMap, orderLineOfferPairs } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, orderStatusResult, promotionSellerIds }, ({ cart, shippingOptionsData, orderStatusResult, promotionSellerIds }) => {
                 const statusResult = orderStatusResult as SetOrderStatusHookResult
-=======
-            const cartPromotionIds = transform({ cart: cartData.data }, ({ cart }) => {
-                const adjustments = [
-                    ...(cart.items ?? []).flatMap((item) => item.adjustments ?? []),
-                    ...(cart.shipping_methods ?? []).flatMap((sm) => sm.adjustments ?? []),
-                ]
-                return { promotion_ids: adjustments.map((adjustment) => adjustment.promotion_id) }
-            })
-
-            const promotionSellerIds = getPromotionSellerIdsStep(cartPromotionIds)
-
-            const { ordersToCreate, sellerOrdersMap, orderLineOfferPairs } = transform({ cart: cartData.data, shippingOptionsData: shippingOptionsData.data, promotionSellerIds }, ({ cart, shippingOptionsData, promotionSellerIds }) => {
->>>>>>> origin/dfactories/2.3.1
                 const sellerIdOfPromotion = (promotionId?: string | null) =>
                     promotionId ? ((promotionSellerIds as PromotionSellerIds)[promotionId] ?? null) : null
                 const sellerAdjustments = <T extends { promotion_id?: string | null }>(
@@ -469,35 +455,6 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
 
             const createdOrders = createOrdersStep(ordersToCreate)
 
-<<<<<<< HEAD
-            const orderLineOfferPairs = transform(
-                { createdOrders, offerIdsByOrderId },
-                ({ createdOrders, offerIdsByOrderId }) => {
-                    const pairs: Array<{
-                        order_line_item_id: string
-                        offer_id: string
-                    }> = []
-                    for (const order of createdOrders) {
-                        const offerIds = offerIdsByOrderId[order.id] ?? []
-                        const items = order.items ?? []
-                        for (let i = 0; i < items.length; i++) {
-                            const offerId = offerIds[i]
-                            if (offerId) {
-                                pairs.push({
-                                    order_line_item_id: items[i].id,
-                                    offer_id: offerId,
-                                })
-                            }
-                        }
-                    }
-                    return pairs
-                }
-            )
-=======
-            mirrorLineItemOfferLinksToOrderStep({
-                pairs: orderLineOfferPairs,
-            })
->>>>>>> origin/dfactories/2.3.1
 
             const offerReservationItems = transform(
                 { createdOrders, orderLineOfferPairs },

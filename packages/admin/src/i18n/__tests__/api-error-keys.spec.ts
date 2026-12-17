@@ -63,8 +63,6 @@ describe("localizeApiErrorKey", () => {
   ] as const)("words a refund beyond the order's share: «%s»", (message, key) => {
     expect(localizeApiErrorKey(message)).toBe(fa.apiErrors.refund[key])
   })
-<<<<<<< HEAD
-=======
 
   // Medusa's wording for a price-list (or offer) price of 0 or below.
   it.each([
@@ -80,5 +78,4 @@ describe("localizeApiErrorKey", () => {
       "Invalid request: Value for field 'amount' too small, expected at least: '0'"
     expect(localizeApiErrorKey(message)).toBe(message)
   })
->>>>>>> origin/dfactories/2.3.1
 })

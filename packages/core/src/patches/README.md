@@ -171,7 +171,6 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   (`validateSellerCartShippingStep`). Both are pinned in
   `integration-tests/http/offer/cart/multi-seller-shipping-methods.spec.ts`.
 
-<<<<<<< HEAD
 - **`@medusajs+core-flows@2.22.0-payment-hooks.patch`** — adds the
   `paymentCaptured` and `paymentRefunded` hooks to `capturePaymentWorkflow` and
   `refundPaymentWorkflow`, which end in an event and expose no hook, unlike
@@ -194,9 +193,22 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
 - **`@medusajs+core-flows@2.21.2-seller-promotion-scope.patch`** — scopes
   `prepareAdjustmentsFromPromotionActionsStep` to the promotion's seller. The
   promotion module computes adjustments for the whole cart and every cart refresh
-  goes through this step, so without it a seller's promotion lands on other
-  sellers' line items and shipping methods. A promotion with no seller link is
-  the platform's and still discounts anything. See GHSA-w4vq-6jvh-cfpg.
+  goes through this step (`refreshCartItemsWorkflow` → `updateCartPromotionsWorkflow`),
+  so without it a seller's promotion lands on other sellers' line items and
+  shipping methods: on any cart change for a promotion code, and from the start
+  for an automatic promotion. A promotion with no seller link is the platform's
+  and still discounts anything. A line is linked to its offer only at the end of
+  the refresh that adds it (`hooks/before-refreshing-payment-collection.ts`), so
+  until then its seller is read from the `metadata.offer_id` the store's
+  add-to-cart route wrote, which is what that hook links; without it a store's
+  automatic promotion skipped the line just added until the next cart change.
+  A target the step cannot tie to a store gets no store promotion: an order line
+  of an order edit, claim or exchange carrying promotions over, or of a draft
+  order, is not a cart `line_item`. The split checkout drops any other store's
+  adjustment a line or shipping method still carries
+  (`complete-cart-with-split-orders.ts`). Pinned in
+  `integration-tests/http/dfactories/seller-promotion-scope.spec.ts`. See
+  GHSA-w4vq-6jvh-cfpg.
 
 - **`@medusajs+core-flows@2.20.1-delivery-hook.patch`** — adds the
   `fulfillmentDelivered` hook to `markOrderFulfillmentAsDeliveredWorkflow`.
@@ -205,23 +217,20 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   compensation.
 
 - **`@medusajs+core-flows@2.22.3-line-offer-price.patch`** — prices each cart
-=======
-- **`@medusajs+core-flows@2.18.0-line-offer-price.patch`** — prices each cart
->>>>>>> origin/dfactories/2.3.1
   line with its own offer. The offers of a variant share its price set and are
   told apart by an `offer_id` rule; `getVariantsAndItemsWithPrices` builds every
   line's context from one base, and the refresh's `setPricingContext` hook
   (`workflows/cart/hooks/set-pricing-context.ts`) puts every offer of the cart in
   it, so on each refresh all lines of a variant sold by two offers took the
   cheaper offer's price (the pricing module orders matching prices by amount).
-<<<<<<< HEAD
   The line's offer comes from `offer_id` or `metadata.offer_id`,
   both set by the store's add-to-cart route; a line with neither keeps the
   shared context. Medusa's line update replaces the metadata with the client's,
   so the store's line update writes the line's own offer back into it
   (`api/store/carts/middlewares.ts`). The patch covers a forced refresh only: a
   quantity change is priced by the update hook, which names the line's own
-  offer. Pinned in `integration-tests/http/offer/cart/cart.spec.ts`.
+  offer. Pinned in `integration-tests/http/offer/cart/cart.spec.ts` and
+  `integration-tests/http/dfactories/cart-shared-variant-prices.spec.ts`.
 
 - **`@medusajs+index@2.22.3.patch`** — `Migration20250515161913` means to drop
   the index module's own old tables, `LIKE 'cat\_%'`, but in its JS template
@@ -232,34 +241,3 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   has no marker and Jest does not see it (both above).
 
 Each is removable once Medusa ships the equivalent fix or hook.
-=======
-  The line's offer comes from `offer_id` or `metadata.offer_id`, both set by the
-  store's add-to-cart route; a line with neither keeps the shared context.
-  Medusa's line update replaces the metadata with the client's, so the store's
-  line update writes the line's own offer back into it
-  (`api/store/carts/middlewares.ts`). The patch covers a forced refresh only: a
-  quantity change is priced by the update hook, which names the line's own
-  offer. Pinned in `integration-tests/http/dfactories/cart-shared-variant-prices.spec.ts`.
-
-- **`@medusajs+core-flows@2.18.0-seller-promotion-scope.patch`** — scopes
-  `prepareAdjustmentsFromPromotionActionsStep` to the promotion's seller. The
-  promotion module computes adjustments for the whole cart and every cart refresh
-  goes through this step (`refreshCartItemsWorkflow` → `updateCartPromotionsWorkflow`),
-  so without it a seller's promotion lands on other sellers' line items and
-  shipping methods: on any cart change for a promotion code, and from the start
-  for an automatic promotion. A promotion with no seller link is the platform's
-  and still discounts anything. A line is linked to its offer only at the end of
-  the refresh that adds it (`hooks/before-refreshing-payment-collection.ts`), so
-  until then its seller is read from the `metadata.offer_id` the store's
-  add-to-cart route wrote, which is what that hook links; without it a store's
-  automatic promotion skipped the line just added until the next cart change.
-  The hunks of dfactories/2.4.1's 2.21.2 patch plus that fallback. A target the
-  step cannot tie to a store gets no store promotion: an order line of an order
-  edit, claim or exchange carrying promotions over, or of a draft order, is not
-  a cart `line_item`. The split checkout drops any other store's adjustment a
-  line or shipping method still carries (`complete-cart-with-split-orders.ts`).
-  Pinned in `integration-tests/http/dfactories/seller-promotion-scope.spec.ts`.
-  See GHSA-w4vq-6jvh-cfpg.
-
-Removable once the equivalent fixes land upstream in Medusa.
->>>>>>> origin/dfactories/2.3.1

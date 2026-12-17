@@ -4790,16 +4790,12 @@
       "variantOptionsTaken": "Variant \"{{detail}}\" already has these attribute values. To add a new variant, first add the new value to the product's variant attribute."
     },
     "shippingProviderNotEnabled": "No shipping provider is enabled for this location. Enable one under the location's fulfillment providers.",
-<<<<<<< HEAD
-=======
     "amountPositive": "A price must be greater than zero.",
->>>>>>> origin/dfactories/2.3.1
     "refund": {
       "overOrder": "The refund is more than what is left of this order's payment. Enter a smaller amount.",
       "nothingLeft": "Nothing is left of this order's payment to refund.",
       "changeOpen": "This order has a change in progress (a return, claim, exchange or edit). Complete or cancel it before refunding."
     }
-<<<<<<< HEAD
   },
   "permissions": {
     "noAccess": "You don't have permission to view this.",
@@ -4872,7 +4868,5 @@
     "imageUploadFailed": "Failed to upload image",
     "undo": "Undo",
     "redo": "Redo"
-=======
->>>>>>> origin/dfactories/2.3.1
   }
 }

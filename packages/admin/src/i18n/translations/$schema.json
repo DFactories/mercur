@@ -14377,12 +14377,9 @@
         "shippingProviderNotEnabled": {
           "type": "string"
         },
-<<<<<<< HEAD
-=======
         "amountPositive": {
           "type": "string"
         },
->>>>>>> origin/dfactories/2.3.1
         "refund": {
           "type": "object",
           "properties": {
@@ -14397,7 +14394,6 @@
             }
           },
           "additionalProperties": false
-<<<<<<< HEAD
         }
       },
       "additionalProperties": false
@@ -14614,8 +14610,6 @@
         },
         "redo": {
           "type": "string"
-=======
->>>>>>> origin/dfactories/2.3.1
         }
       },
       "additionalProperties": false

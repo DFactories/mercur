@@ -20,29 +20,11 @@ export const loadPromotionSellerIds = async (
         return {}
     }
 
-<<<<<<< HEAD
-    const { data: promotions } = await query.graph(
-        {
-            entity: "promotion",
-            fields: ["id", "seller.id"],
-            filters: { id: ids },
-        },
-        {
-            cache: {
-                enable: true,
-                // Scoping a promotion to a seller only clears this link tag.
-                tags: ["LinkPromotionPromotionSellerSeller:list:*"],
-                computeAutomaticTags: true,
-            },
-        }
-    )
-=======
     const { data: promotions } = await query.graph({
         entity: "promotion",
         fields: ["id", "seller.id"],
         filters: { id: ids },
     })
->>>>>>> origin/dfactories/2.3.1
 
     const result: PromotionSellerIds = {}
     for (const promotion of promotions as Array<{
