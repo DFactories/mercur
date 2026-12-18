@@ -356,6 +356,8 @@ medusaIntegrationTestRunner({
           ).headers,
           { title: "Other Product", sku: "V-OTHER-1" }
         )
+        // The caller's own offer, on another variant: refused as invalid, as
+        // vendor-price-list-offer-scope expects.
         expect(
           (
             await create({
@@ -363,7 +365,7 @@ medusaIntegrationTestRunner({
               rules: { offer_id: offerA.id },
             })
           ).status
-        ).toEqual(404)
+        ).toEqual(400)
 
         const priceListId = (
           await api.post(
