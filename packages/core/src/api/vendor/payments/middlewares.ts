@@ -1,8 +1,11 @@
-import { MiddlewareRoute } from "@medusajs/framework/http"
+import { validateAndTransformVendorQuery } from "../../utils/vendor-query-fields"
 import {
-  validateAndTransformBody,
-  validateAndTransformQuery,
-} from "@medusajs/framework"
+  requirePermission,
+  restrictVendorFields,
+  VENDOR_SELLER_PRIVATE_FIELD_SEGMENTS,
+} from "../../utils"
+import { MiddlewareRoute } from "@medusajs/framework/http"
+import { validateAndTransformBody } from "@medusajs/framework"
 
 import {
   vendorPaymentQueryConfig,
@@ -14,7 +17,13 @@ import {
   VendorGetPaymentProvidersParams,
   VendorGetPaymentsParams,
 } from "./validators"
-import { requirePermission } from "../../utils"
+
+// Provider data holds the buyer's payment-page tokens and secrets.
+const restrictVendorPaymentFields = restrictVendorFields([
+  ...VENDOR_SELLER_PRIVATE_FIELD_SEGMENTS,
+  "data",
+  "context",
+])
 
 export const vendorPaymentsMiddlewares: MiddlewareRoute[] = [
   {
@@ -22,7 +31,8 @@ export const vendorPaymentsMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/payments",
     middlewares: [
       requirePermission("payments", "view"),
-      validateAndTransformQuery(
+      restrictVendorPaymentFields,
+      validateAndTransformVendorQuery(
         VendorGetPaymentsParams,
         vendorPaymentQueryConfig.list
       ),
@@ -33,7 +43,7 @@ export const vendorPaymentsMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/payments/payment-providers",
     middlewares: [
       requirePermission("payments", "view"),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetPaymentProvidersParams,
         vendorPaymentProviderQueryConfig.list
       ),
@@ -44,7 +54,8 @@ export const vendorPaymentsMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/payments/:id",
     middlewares: [
       requirePermission("payments", "view"),
-      validateAndTransformQuery(
+      restrictVendorPaymentFields,
+      validateAndTransformVendorQuery(
         VendorGetPaymentParams,
         vendorPaymentQueryConfig.retrieve
       ),
@@ -55,8 +66,9 @@ export const vendorPaymentsMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/payments/:id/capture",
     middlewares: [
       requirePermission("payments", "edit"),
+      restrictVendorPaymentFields,
       validateAndTransformBody(VendorCreatePaymentCapture),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetPaymentParams,
         vendorPaymentQueryConfig.retrieve
       ),

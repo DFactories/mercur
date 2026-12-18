@@ -12,6 +12,7 @@ import {
 } from "../../../workflows/product/workflows/create-products"
 import {
   annotatePendingChanges,
+  assertProductAttributesNotInternal,
   enrichProductAttributes,
   listProducts,
   withoutLinkedAttributeValues,
@@ -48,8 +49,10 @@ export const GET = async (
     exactCount: true,
   })
 
-  await enrichProductAttributes(req.scope, products as any[])
   await annotatePendingChanges(req.scope, products as { id: string }[], sellerId)
+  await enrichProductAttributes(req.scope, products as any[], {
+    hideInternal: true,
+  })
   await enrichProductChangeRequests(
     req.scope,
     products as Parameters<typeof enrichProductChangeRequests>[1]
@@ -80,6 +83,11 @@ export const POST = async (
   // written: that link names the store an operator made a product for. The
   // creator is recorded by `created_by` in the change history, which is what
   // keeps an unpublished submission visible to it alone.
+  await assertProductAttributesNotInternal(
+    req.scope,
+    (payload.attributes ?? []).flatMap((ref) => ("id" in ref ? [ref.id] : []))
+  )
+
   const productInput = {
     ...payload,
     status: payload.status ?? ProductStatus.PROPOSED,
@@ -103,7 +111,9 @@ export const POST = async (
     filters: { id: createdId },
   })
 
-  await enrichProductAttributes(req.scope, [product])
+  await enrichProductAttributes(req.scope, [product], {
+    hideInternal: true,
+  })
 
   res.status(201).json({ product })
 }

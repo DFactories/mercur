@@ -11,6 +11,7 @@ import {
   StatusBadge,
   Text,
   Tooltip,
+  toast,
   usePrompt,
 } from "@medusajs/ui";
 import { createColumnHelper } from "@tanstack/react-table";
@@ -115,6 +116,7 @@ export const InviteUserForm = () => {
         metadata: { roles: [values.role_id] },
       });
       form.reset();
+      toast.success(t("users.inviteSentToast", { email: values.email }));
     } catch (error) {
       if (isFetchError(error) && error.status === 400) {
         form.setError("root", {
@@ -123,6 +125,8 @@ export const InviteUserForm = () => {
         });
         return;
       }
+
+      toast.error((error as Error).message);
     }
   });
 
@@ -295,11 +299,20 @@ const InviteActions = ({ invite }: { invite: HttpTypes.AdminInvite }) => {
       return;
     }
 
-    await revokeAsync();
+    try {
+      await revokeAsync();
+    } catch (error) {
+      toast.error((error as Error).message);
+    }
   };
 
   const handleResend = async () => {
-    await resendAsync();
+    try {
+      await resendAsync();
+      toast.success(t("users.inviteResentToast", { email: invite.email }));
+    } catch (error) {
+      toast.error((error as Error).message);
+    }
   };
 
   const handleCopyInviteLink = () => {

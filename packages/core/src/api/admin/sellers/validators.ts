@@ -11,6 +11,7 @@ import { SellerRole } from "@mercurjs/types"
 
 import { iranMobileField, optionalIranMobileField } from "../../utils/phone"
 import { httpUrl } from "../../utils/http-url"
+import { sanitizeNullableRichText } from "../../../utils/sanitize-rich-text"
 
 export type AdminGetSellerParamsType = z.infer<typeof AdminGetSellerParams>
 export const AdminGetSellerParams = createSelectParams()
@@ -63,7 +64,7 @@ export const CreateSeller = z.object({
   // Same rule as the vendor side: the store phone is OTP-verified, so an
   // operator cannot save a number that can never receive the code.
   phone: optionalIranMobileField(),
-  description: z.string().nullable().optional(),
+  description: z.string().nullish().transform(sanitizeNullableRichText),
   logo: httpUrl.nullable().optional(),
   banner: httpUrl.nullable().optional(),
   website_url: httpUrl.nullable().optional(),
@@ -109,7 +110,7 @@ export const UpdateSeller = z.object({
   handle: z.string().optional(),
   email: z.string().email().optional(),
   phone: optionalIranMobileField(),
-  description: z.string().nullable().optional(),
+  description: z.string().nullish().transform(sanitizeNullableRichText),
   logo: httpUrl.nullable().optional(),
   banner: httpUrl.nullable().optional(),
   website_url: httpUrl.nullable().optional(),

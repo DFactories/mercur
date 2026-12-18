@@ -13,8 +13,11 @@ export const defaultVendorCollectionFields = [
   "media_images.rank",
 ]
 
+// The routes swap a collection's products for the ones the store's product
+// list shows (wrapCollectionsWithProducts); the panel's list counts them.
 export const retrieveTransformQueryConfig = {
   defaults: defaultVendorCollectionFields,
+  allowedRelations: ["products"],
   isList: false,
 }
 

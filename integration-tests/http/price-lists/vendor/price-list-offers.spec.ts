@@ -304,6 +304,92 @@ medusaIntegrationTestRunner({
         expect(await calc(offerA.id)).toEqual(500)
         expect(await calc(offerB.id)).toEqual(1000)
       })
+
+      it("pins unscoped prices to the caller's offer of that variant and rejects the rest", async () => {
+        const create = (price: Record<string, unknown>) =>
+          api
+            .post(
+              "/vendor/price-lists",
+              {
+                title: "Unscoped",
+                description: "unscoped",
+                type: "override",
+                status: "active",
+                prices: [
+                  { variant_id: variantId, currency_code: "usd", amount: 1, ...price },
+                ],
+              },
+              seller1Headers
+            )
+            .catch((e) => e.response)
+
+        // An unscoped price is pinned to the caller's single offer on the
+        // variant (the fork's contract); it must never reach offerB.
+        const pinned = await create({})
+        expect(pinned.status).toEqual(201)
+        expect(await calc(offerA.id)).toEqual(1)
+        expect(await calc(offerB.id)).toEqual(1000)
+        await api.delete(
+          `/vendor/price-lists/${pinned.data.price_list.id}`,
+          seller1Headers
+        )
+        expect(await calc(offerA.id)).toEqual(1000)
+
+        expect(
+          (await create({ rules: { offer_id: offerB.id } })).status
+        ).toEqual(404)
+        expect(
+          (
+            await create({
+              rules: { offer_id: offerA.id, customer_group_id: "cusgroup_x" },
+            })
+          ).status
+        ).toEqual(400)
+
+        const other = await createVendorProduct(
+          api,
+          (
+            await createSellerUser(appContainer, {
+              email: "pl-vendor-other-variant@test.com",
+              name: "OtherVariantOwner",
+            })
+          ).headers,
+          { title: "Other Product", sku: "V-OTHER-1" }
+        )
+        // The caller's own offer, on another variant: refused as invalid, as
+        // vendor-price-list-offer-scope expects.
+        expect(
+          (
+            await create({
+              variant_id: other.variants[0].id,
+              rules: { offer_id: offerA.id },
+            })
+          ).status
+        ).toEqual(400)
+
+        const priceListId = (
+          await api.post(
+            "/vendor/price-lists",
+            { title: "Batch", description: "batch", type: "override", status: "active" },
+            seller1Headers
+          )
+        ).data.price_list.id
+
+        const unscopedBatch = await api
+          .post(
+            `/vendor/price-lists/${priceListId}/prices/batch`,
+            {
+              create: [
+                { variant_id: variantId, currency_code: "usd", amount: 1 },
+              ],
+            },
+            seller1Headers
+          )
+          .catch((e) => e.response)
+        expect(unscopedBatch.status).toEqual(200)
+        expect(await calc(offerA.id)).toEqual(1)
+        expect(await calc(offerB.id)).toEqual(1000)
+      })
     })
   },
 })

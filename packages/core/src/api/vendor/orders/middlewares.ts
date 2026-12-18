@@ -1,10 +1,10 @@
+import { validateAndTransformVendorQuery } from "../../utils/vendor-query-fields"
 import { applySellerLinkFilter, requirePermission } from "../../utils"
 import {
   MiddlewareRoute,
 } from "@medusajs/framework/http"
 import {
   validateAndTransformBody,
-  validateAndTransformQuery,
 } from "@medusajs/framework"
 
 import {
@@ -34,7 +34,7 @@ export const vendorOrdersMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/orders",
     middlewares: [
       requirePermission("orders", "view"),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetOrdersParams,
         vendorOrderQueryConfig.list
       ),
@@ -47,7 +47,7 @@ export const vendorOrdersMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/orders/:id",
     middlewares: [
       requirePermission("orders", "view"),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetOrderParams,
         vendorOrderQueryConfig.retrieve
       ),
@@ -65,7 +65,7 @@ export const vendorOrdersMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/orders/:id/cancel",
     middlewares: [
       requirePermission("orders", "edit"),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetOrderParams,
         vendorOrderQueryConfig.retrieve
       ),
@@ -76,7 +76,7 @@ export const vendorOrdersMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/orders/:id/complete",
     middlewares: [
       requirePermission("orders", "edit"),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetOrderParams,
         vendorOrderQueryConfig.retrieve
       ),
@@ -87,7 +87,7 @@ export const vendorOrdersMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/orders/:id/changes",
     middlewares: [
       requirePermission("orders", "view"),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetOrderChangesParams,
         vendorOrderChangesQueryConfig.list
       ),
@@ -107,7 +107,7 @@ export const vendorOrdersMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("orders", "edit"),
       validateAndTransformBody(VendorCancelFulfillment),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetOrderParams,
         vendorOrderQueryConfig.retrieve
       ),
@@ -118,7 +118,7 @@ export const vendorOrdersMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/orders/:id/fulfillments/:fulfillment_id/mark-as-delivered",
     middlewares: [
       requirePermission("orders", "edit"),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetOrderParams,
         vendorOrderQueryConfig.retrieve
       ),
@@ -130,7 +130,7 @@ export const vendorOrdersMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("orders", "edit"),
       validateAndTransformBody(VendorCreateShipment),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetOrderParams,
         vendorOrderQueryConfig.retrieve
       ),

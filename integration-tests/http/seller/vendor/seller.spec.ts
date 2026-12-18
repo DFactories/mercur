@@ -115,6 +115,64 @@ medusaIntegrationTestRunner({
           )
         })
 
+        it("should refuse to create a seller when seller registration is disabled", async () => {
+          const { headers } = await createUnregisteredToken()
+          const featureFlagRouter = appContainer.resolve(
+            ContainerRegistrationKeys.FEATURE_FLAG_ROUTER
+          )
+
+          featureFlagRouter.setFlag("seller_registration", false)
+
+          try {
+            const response = await api
+              .post(
+                `/vendor/sellers`,
+                {
+                  name: "Disabled Vendor",
+                  email: "disabled-vendor@test.com",
+                  member_email: "disabled-vendor-member@test.com",
+                  currency_code: "usd",
+                },
+                headers
+              )
+              .catch((e) => e.response)
+
+            expect(response.status).toEqual(400)
+            expect(response.data.message).toEqual(
+              "Seller registration is disabled"
+            )
+          } finally {
+            featureFlagRouter.setFlag("seller_registration", true)
+          }
+
+          const query = appContainer.resolve(ContainerRegistrationKeys.QUERY)
+          const { data: sellers } = await query.graph({
+            entity: "seller",
+            fields: ["id"],
+            filters: { email: "disabled-vendor@test.com" },
+          })
+          expect(sellers).toEqual([])
+        })
+
+        it("should sanitize the description on create", async () => {
+          const { headers } = await createUnregisteredToken()
+
+          const response = await api.post(
+            `/vendor/sellers`,
+            {
+              name: "Rich Vendor",
+              email: "richvendor@test.com",
+              member_email: "richvendor-member@test.com",
+              currency_code: "usd",
+              description: '<p>Hello</p><img src=x onerror="alert(1)">',
+            },
+            headers
+          )
+
+          expect(response.status).toEqual(201)
+          expect(response.data.seller.description).toEqual('<p>Hello</p><img src="x" />')
+        })
+
         it("should auto-generate handle from name", async () => {
           const { headers } = await createUnregisteredToken()
 
@@ -554,6 +612,30 @@ medusaIntegrationTestRunner({
             .catch((e: any) => e.response)
 
           expect(response.status).toEqual(400)
+        })
+
+        it("strips scripts and event handlers from the description", async () => {
+          const response = await api.post(
+            `/vendor/sellers/${sellerA.id}`,
+            {
+              description:
+                '<p>Nice shop</p><img src=x onerror="alert(1)"><script>alert(2)</script>',
+            },
+            headersA
+          )
+
+          expect(response.status).toEqual(200)
+          expect(response.data.seller.description).toEqual('<p>Nice shop</p><img src="x" />')
+        })
+
+        it("keeps a plain-text description unchanged", async () => {
+          const response = await api.post(
+            `/vendor/sellers/${sellerA.id}`,
+            { description: "Tom & Jerry\n5 < 6" },
+            headersA
+          )
+
+          expect(response.data.seller.description).toEqual("Tom & Jerry\n5 < 6")
         })
 
         it("accepts http(s) website urls", async () => {

@@ -1,8 +1,14 @@
-@import "@medusajs/dashboard/css";
+@import "tailwindcss";
+@import "@medusajs/ui-preset/theme.css";
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@source "../../dashboard-shared/src";
+@source "../node_modules/@medusajs/ui/dist";
+
+@theme {
+  /* Strong ease-out; the built-in curves are too weak to read as
+     intentional on the sidebar collapse. */
+  --ease-sidebar: cubic-bezier(0.2, 0, 0, 1);
+}
 
 /*
  * StatusBadge, in RTL.
@@ -27,22 +33,4 @@ span.txt-compact-xsmall-plus.rounded-md.border.pl-0.pr-1 {
   padding-right: 0;
   padding-inline-start: 0;
   padding-inline-end: 0.25rem;
-}
-
-/*
- * …and the gap NEXT to it.
- *
- * Tailwind's `space-x-*` builds the gap out of `margin-left` on every child but
- * the first — physical again. Under `dir="rtl"` the margin lands on the side
- * the previous sibling already occupies, so the gap collapses to 0 and a status
- * badge ends up touching whatever sits beside it. Tailwind ships the switch for
- * exactly this (`--tw-space-x-reverse`), it just has to be turned on.
- *
- * Matched by class prefix rather than by listing every size: an enumerated list
- * silently misses the first size a future component introduces, and this file
- * cannot see which sizes the bundle uses. Setting the variable where no
- * `space-x-*` margin is active does nothing — nothing reads it.
- */
-[dir="rtl"] [class*="space-x-"] > :not([hidden]) ~ :not([hidden]) {
-  --tw-space-x-reverse: 1;
 }

@@ -119,10 +119,9 @@ clearer message than a failed hunk.
 4. Mark each change with a `// MERCUR:` comment saying *why*. Someone reading the
    patched file in `node_modules` while debugging needs that. The marker goes on
    the hunk that carries the change; a hunk that only serves it has none: the
-   `.d.ts` hunks that type a new hook (delivery, payment hooks), and the first
-   hunk of the seller-promotion-scope patch (the `seller.id` field and the two
-   `let`s that the marked hunk below it uses). The `@medusajs/index` hunk has
-   none either: the line it changes is SQL inside a template literal, where `//`
+   `.d.ts` hunks that type a new hook (delivery, payment hooks). The
+   `@medusajs/index` hunk has none either: the line it changes is SQL inside a
+   template literal, where `//`
    is not a comment but part of the statement sent to Postgres. Its why is the
    manifest's `reason`, which the boot error and the skip warning print.
 
@@ -190,25 +189,12 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   keeps one patched source per file: a second patch on `refund-payment.js` would
   drop the first.
 
-- **`@medusajs+core-flows@2.21.2-seller-promotion-scope.patch`** — scopes
-  `prepareAdjustmentsFromPromotionActionsStep` to the promotion's seller. The
-  promotion module computes adjustments for the whole cart and every cart refresh
-  goes through this step (`refreshCartItemsWorkflow` → `updateCartPromotionsWorkflow`),
-  so without it a seller's promotion lands on other sellers' line items and
-  shipping methods: on any cart change for a promotion code, and from the start
-  for an automatic promotion. A promotion with no seller link is the platform's
-  and still discounts anything. A line is linked to its offer only at the end of
-  the refresh that adds it (`hooks/before-refreshing-payment-collection.ts`), so
-  until then its seller is read from the `metadata.offer_id` the store's
-  add-to-cart route wrote, which is what that hook links; without it a store's
-  automatic promotion skipped the line just added until the next cart change.
-  A target the step cannot tie to a store gets no store promotion: an order line
-  of an order edit, claim or exchange carrying promotions over, or of a draft
-  order, is not a cart `line_item`. The split checkout drops any other store's
-  adjustment a line or shipping method still carries
-  (`complete-cart-with-split-orders.ts`). Pinned in
-  `integration-tests/http/dfactories/seller-promotion-scope.spec.ts`. See
-  GHSA-w4vq-6jvh-cfpg.
+- The seller-promotion-scope patch is gone. A seller's promotion is now scoped
+  by a target rule on `items.offer.seller_id` that Mercur adds to every seller
+  promotion (`sync-seller-promotion-scope`, and the `scope-seller-promotions`
+  migration script for promotions made before it), fed from the line ↔ offer
+  link rather than line metadata. Pinned in
+  `integration-tests/http/dfactories/seller-promotion-scope.spec.ts`.
 
 - **`@medusajs+core-flows@2.20.1-delivery-hook.patch`** — adds the
   `fulfillmentDelivered` hook to `markOrderFulfillmentAsDeliveredWorkflow`.

@@ -1281,7 +1281,8 @@
       "priceRequired": "Enter a price to publish this row, or clear its stock and shipping profile to skip it.",
       "noPricedRows": "Enter a price for at least one variant. Variants without a price are skipped.",
       "duplicateBatchEntry": "Pozycja magazynowa może występować tylko w jednym koszyku (utwórz, aktualizuj lub usuń).",
-      "shippingProfileRequired": "Wybierz profil wysyłki, aby opublikować ten wiersz."
+      "shippingProfileRequired": "Wybierz profil wysyłki, aby opublikować ten wiersz.",
+      "defaultShippingProfileMissing": "Ten sklep nie ma domyślnego profilu wysyłki. Skontaktuj się z operatorem marketplace."
     },
     "variant": {
       "edit": {
@@ -1781,7 +1782,14 @@
         "production_failure": "Wada produkcyjna",
         "other": "Inne"
       },
-      "noteHint": "Dodaj wewnętrzną notatkę do tej reklamacji (widoczną tylko dla Twojego zespołu)."
+      "noteHint": "Dodaj wewnętrzną notatkę do tej reklamacji (widoczną tylko dla Twojego zespołu).",
+      "confirmTitle": "Potwierdź reklamację",
+      "emptyItemsError": "Dodaj co najmniej jedną pozycję z zamówienia",
+      "emptyState": {
+        "title": "Brak rekordów",
+        "inboundDescription": "Dodaj co najmniej jedną pozycję z zamówienia, aby utworzyć reklamację",
+        "outboundDescription": "Opcjonalnie możesz dodać pozycje, które chcesz wysłać jako zamienniki"
+      }
     },
     "exchanges": {
       "create": "Utwórz wymianę",
@@ -1795,6 +1803,11 @@
       "outboundShippingHint": "Wybierz metodę, której chcesz użyć.",
       "refundAmount": "Oszacowana różnica",
       "activeChangeError": "Na tym zamówieniu jest aktywna zmiana. Zakończ lub anuluj poprzednią zmianę.",
+      "emptyOutboundItemsError": "Dodaj co najmniej jeden produkt do wysłania w ramach wymiany",
+      "emptyState": {
+        "inboundDescription": "Dodaj co najmniej jeden produkt z zamówienia, aby utworzyć wymianę",
+        "outboundDescription": "Dodaj co najmniej jeden produkt, który chcesz wysłać w ramach wymiany"
+      },
       "actions": {
         "cancelExchange": {
           "successToast": "Wymiana została pomyślnie anulowana."
@@ -3061,6 +3074,7 @@
     "inviteUser": "Zaproś użytkownika",
     "inviteUserHint": "Zaproś nowego użytkownika do swojego sklepu.",
     "sendInvite": "Wyślij zaproszenie",
+    "inviteSentToast": "Wysłano zaproszenie do {{email}}",
     "selectRole": "Wybierz rolę",
     "pendingInvites": "Oczekujące zaproszenia",
     "deleteInviteWarning": "Zamierzasz usunąć zaproszenie dla użytkownika {{email}}. Tej akcji nie można cofnąć.",

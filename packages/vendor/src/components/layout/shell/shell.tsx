@@ -14,6 +14,7 @@ import {
 } from "react-router-dom"
 
 import components from "virtual:mercur/components"
+import config from "virtual:mercur/config"
 import {
   TopbarActions as FeedbackActions,
   WidgetZone,
@@ -229,7 +230,12 @@ const Topbar = () => {
       <div className="flex items-center justify-end gap-x-3">
         <WidgetZone id="topbar" />
         {feedbackEnabled && (
-          <FeedbackActions version={version} onSubmitFeedback={submitFeedback} />
+          <FeedbackActions
+            version={config.topbar?.version !== false ? version : undefined}
+            onSubmitFeedback={
+              config.topbar?.feedback !== false ? submitFeedback : undefined
+            }
+          />
         )}
         {TopbarActions && <TopbarActions />}
       </div>

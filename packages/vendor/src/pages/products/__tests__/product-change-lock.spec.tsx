@@ -202,7 +202,8 @@ const controls = (node: ReactNode) => {
   const html = renderToStaticMarkup(<TooltipProvider>{node}</TooltipProvider>)
   return [
     ...[...html.matchAll(/<li>([^<]*)<\/li>/g)].map((match) => match[1]),
-    ...[...html.matchAll(/href="([^"]*)"/g)].map((match) => `link ${match[1]}`),
+    // Anchors only: React 19 adds a `<link rel="preload">` for every image.
+    ...[...html.matchAll(/<a [^>]*href="([^"]*)"/g)].map((match) => `link ${match[1]}`),
     ...[...html.matchAll(/<button[^>]*role="checkbox"[^>]*>/g)].map(
       (match) => `select ${/ disabled=""/.test(match[0]) ? "off" : "on"}`
     ),

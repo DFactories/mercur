@@ -51,6 +51,7 @@ export const GRID_COLUMN_IDS = [
   "shipping_profile",
   "condition",
   "leadtime_to_ship",
+  "stock_locations",
 ]
 
 /** `CreateOfferSchema` with each row's custom-field `additional_data` shape. */

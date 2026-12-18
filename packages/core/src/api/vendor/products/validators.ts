@@ -128,6 +128,7 @@ const AttributeTypeEnum = z.enum([
   "text",
   "toggle",
   "unit",
+  "date",
 ])
 
 const AttributeScalar = matchScalar()
@@ -158,7 +159,7 @@ export type VendorCreateProductType = z.infer<typeof CreateProduct> &
   AdditionalData
 const CreateProduct = z
   .object({
-    title: z.string(),
+    title: z.string().trim().min(1),
     subtitle: z.string().optional(),
     description: z.string().optional().transform(sanitizeNullableRichText),
     status: statusEnum.optional(),
@@ -219,7 +220,7 @@ export type VendorUpdateProductType = z.infer<typeof UpdateProduct> &
   AdditionalData
 const UpdateProduct = z
   .object({
-    title: z.string().optional(),
+    title: z.string().trim().min(1).optional(),
     subtitle: z.string().nullish(),
     // Optional outside the transform too: zod 4 types a transform's output
     // key as required, and the panels type this route's body from the output.
@@ -423,6 +424,25 @@ export type VendorBatchProductAttributesType = z.infer<
 export const VendorBatchProductAttributes = z
   .object({
     add: z.array(VendorBatchAttributeAdd).optional(),
+    remove: z.array(z.string()).optional(),
+    update: z.array(VendorBatchAttributeUpdate).optional(),
+  })
+  .strict()
+
+const VendorBatchVariantAttributeAdd = z
+  .object({
+    id: z.string(),
+    value_ids: z.array(z.string()).optional(),
+    value: VendorBatchAttributeScalar.optional(),
+  })
+  .strict()
+
+export type VendorBatchVariantAttributesType = z.infer<
+  typeof VendorBatchVariantAttributes
+>
+export const VendorBatchVariantAttributes = z
+  .object({
+    add: z.array(VendorBatchVariantAttributeAdd).optional(),
     remove: z.array(z.string()).optional(),
     update: z.array(VendorBatchAttributeUpdate).optional(),
   })

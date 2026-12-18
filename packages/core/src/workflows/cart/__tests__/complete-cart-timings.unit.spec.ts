@@ -8,12 +8,12 @@ import {
 // milliseconds, a stored cart completion was kept for 8 years, a second
 // completion waited 8 hours for the lock, and a crashed one held it 33 hours.
 describe("complete-cart-with-split-orders", () => {
-  it("keeps its stored executions for three days", () => {
+  it("keeps its stored executions for an hour", () => {
     const { WorkflowManager } = require("@medusajs/framework/orchestration")
     const { options } = WorkflowManager.getWorkflow(
       completeCartWithSplitOrdersWorkflow.getName()
     )
-    expect(options.retentionTime).toBe(3 * 24 * 60 * 60)
+    expect(options.retentionTime).toBe(60 * 60)
   })
 
   it("waits 30 seconds for the cart lock and holds it 2 minutes", () => {

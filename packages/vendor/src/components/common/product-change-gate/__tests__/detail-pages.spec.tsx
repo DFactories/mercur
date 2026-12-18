@@ -3,7 +3,7 @@ import { TooltipProvider } from "@medusajs/ui"
 import { renderToStaticMarkup } from "react-dom/server"
 import { describe, expect, it, vi } from "vitest"
 
-import { PermissionsProvider, usePermissionGate } from "@mercurjs/dashboard-shared"
+import { PermissionsProvider } from "@mercurjs/dashboard-shared"
 
 const seen = vi.hoisted(() => ({
   product: null as null | { id: string; is_editable?: boolean },
@@ -17,11 +17,21 @@ const Pass = vi.hoisted(
 
 // Vite's virtual module, which dashboard-shared reads and only a panel build has.
 vi.mock("virtual:mercur/config", () => ({ default: {} }))
-vi.mock("@mercurjs/dashboard-shared", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@mercurjs/dashboard-shared")>()),
-  WidgetZone: Pass,
-  useLinkQuery: () => ({}),
-}))
+// Every section either page shows, core or a host's widget, is laid out by
+// the composer, so a probe in its place sees what each of them would.
+vi.mock("@mercurjs/dashboard-shared", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@mercurjs/dashboard-shared")>()
+  const Probe = () => {
+    const gate = actual.usePermissionGate("products:edit")
+    return <span>{`products:edit ${gate.allowed ? "on" : "off"}`}</span>
+  }
+  return {
+    ...actual,
+    WidgetZone: Pass,
+    useLinkQuery: () => ({}),
+    LayoutComposer: Object.assign(Probe, { Entry: Pass }),
+  }
+})
 vi.mock("react-router-dom", async (importOriginal) => ({
   ...(await importOriginal<typeof import("react-router-dom")>()),
   useLoaderData: () => undefined,
@@ -46,12 +56,6 @@ vi.mock("@pages/product-variants/product-variant-detail/loader", () => ({
 import { ProductDetailPage } from "@pages/products/[id]/product-detail-page"
 import { ProductVariantDetail } from "@pages/product-variants/product-variant-detail/product-variant-detail"
 
-/** What a product action inside the page would be allowed to do. */
-const Probe = () => {
-  const gate = usePermissionGate("products:edit")
-  return <span>{`products:edit ${gate.allowed ? "on" : "off"}`}</span>
-}
-
 const render = (page: ReactNode) =>
   renderToStaticMarkup(
     <TooltipProvider>
@@ -65,12 +69,12 @@ const render = (page: ReactNode) =>
  * A store the operator lets sell another store's product, or one of several
  * stores an operator-made product is shared by, only offers on it (owner's
  * decision 13). The API refuses its every product write, so neither detail
- * page may offer one: everything they render, a host's own sections included,
+ * page may offer one: everything they render, a host's own widgets included,
  * sits inside the product's gate.
  */
 describe.each([
-  ["product", () => <ProductDetailPage><Probe /></ProductDetailPage>],
-  ["variant", () => <ProductVariantDetail><Probe /></ProductVariantDetail>],
+  ["product", () => <ProductDetailPage />],
+  ["variant", () => <ProductVariantDetail />],
 ] as const)("the %s detail page", (_name, page) => {
   it("turns product actions off where the API says the store may not change it", () => {
     seen.product = { id: "prod_01", is_editable: false }

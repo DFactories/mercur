@@ -8,8 +8,8 @@ import { HttpTypes } from "@mercurjs/types"
 
 import {
   keepOwnOfferPrices,
-  normalizeOrderPaymentCollections,
-  withCartPaymentCollectionFields,
+  normalizeVendorOrderPayments,
+  withVendorOrderPaymentFields,
 } from "./helpers"
 
 export const GET = async (
@@ -27,7 +27,7 @@ export const GET = async (
   const workflow = getOrdersListWorkflow(req.scope)
   const { result } = await workflow.run({
     input: {
-      fields: withCartPaymentCollectionFields(req.queryConfig.fields),
+      fields: withVendorOrderPaymentFields(req.queryConfig.fields),
       variables,
     },
   })
@@ -38,7 +38,7 @@ export const GET = async (
   }
 
   rows.forEach((order) => {
-    normalizeOrderPaymentCollections(order as never)
+    normalizeVendorOrderPayments(order as never)
     keepOwnOfferPrices(order)
   })
 

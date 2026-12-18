@@ -33,6 +33,7 @@ export type ConfirmProductChangeWorkflowInput = {
   external_note?: string
   /** The number of actions each request held when the operator reviewed it. */
   revisions?: Record<string, number>
+  no_notification?: boolean
 } & AdditionalData
 
 export type ConfirmProductChangeWorkflowHooks = [
@@ -137,7 +138,7 @@ export const confirmProductChangeWorkflow: ReturnWorkflow<
     emitEventStep({
       eventName: ProductChangeWorkflowEvents.CONFIRMED,
       data: transform({ input }, ({ input }) =>
-        input.ids.map((id) => ({ id })),
+        input.ids.map((id) => ({ id, no_notification: input.no_notification })),
       ),
     })
 

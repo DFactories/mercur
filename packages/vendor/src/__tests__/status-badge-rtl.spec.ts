@@ -62,8 +62,18 @@ describe("the RTL status-badge override still applies", () => {
     expect(block).not.toMatch(/padding-inline-start:\s*0\.25rem/)
   })
 
-  test("space-x-* gaps are flipped for RTL rather than collapsing", () => {
-    expect(css).toContain('[dir="rtl"] [class*="space-x-"]')
-    expect(css).toContain("--tw-space-x-reverse: 1")
+  test("space-x-* gaps follow the direction without an override", () => {
+    // Tailwind 4 writes the gap as margin-inline-start/end, which already
+    // flips in RTL. The Tailwind 3 override that set `--tw-space-x-reverse: 1`
+    // under `[dir="rtl"]` would now move every gap to the wrong side.
+    const require = createRequire(import.meta.url)
+    const tailwind = fs.readFileSync(
+      path.join(path.dirname(require.resolve("tailwindcss/package.json")), "dist", "lib.js"),
+      "utf-8"
+    )
+    const spaceX = tailwind.slice(tailwind.indexOf('"space-x"'))
+    expect(spaceX.slice(0, 600)).toContain("margin-inline-start")
+    expect(css).not.toContain('[dir="rtl"] [class*="space-x-"]')
+    expect(css).not.toContain("--tw-space-x-reverse: 1")
   })
 })

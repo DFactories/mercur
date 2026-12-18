@@ -1586,7 +1586,14 @@
         "production_failure": "產品瑕疵",
         "other": "其他"
       },
-      "noteHint": "為此索賠新增內部備註（僅您的團隊可見）。"
+      "noteHint": "為此索賠新增內部備註（僅您的團隊可見）。",
+      "confirmTitle": "確認索賠",
+      "emptyItemsError": "請從訂單中至少新增一項商品",
+      "emptyState": {
+        "title": "尚無記錄",
+        "inboundDescription": "請至少從訂單中新增一件商品以建立索賠",
+        "outboundDescription": "您可以選擇新增要作為替換品寄送的商品"
+      }
     },
     "exchanges": {
       "create": "建立換貨",
@@ -1603,6 +1610,11 @@
       "carryOverPromotionHint": "將原訂單的促銷套用至換貨商品",
       "carryOverPromotionTooltip": "僅有採「每個」的定額促銷，以及採「每個」或「跨越」的百分比促銷，可延續套用到換貨商品上。",
       "activeChangeError": "此訂單有活躍的訂單變更。請完成或放棄之前的變更。",
+      "emptyOutboundItemsError": "請至少新增一件要在換貨中寄送的商品",
+      "emptyState": {
+        "inboundDescription": "請從訂單中至少新增一件商品以建立換貨",
+        "outboundDescription": "請至少新增一件您要在換貨中寄送的商品"
+      },
       "actions": {
         "cancelExchange": {
           "successToast": "換貨已成功取消。"

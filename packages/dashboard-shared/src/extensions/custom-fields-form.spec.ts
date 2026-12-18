@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest"
 import { z } from "zod"
 
 import {
+  buildAdditionalDataSchema,
   buildScopedAdditionalData,
   refineAdditionalData,
 } from "./custom-fields-form"
@@ -63,6 +64,16 @@ describe("buildScopedAdditionalData", () => {
     expect(defaults).toEqual({ barcode: "SKU-1" })
   })
 
+  test("a grid without a tab takes the zone's untabbed fields", () => {
+    const { schema } = buildScopedAdditionalData(registry, {
+      model: "product",
+      zone: "create",
+      exactTab: true,
+      builtInFieldIds: ["title"],
+    })
+    expect(Object.keys(schema.shape)).toEqual(["erp_id"])
+  })
+
   test("refineAdditionalData reports form and row errors in place", () => {
     const base = z
       .object({ title: z.string(), variants: z.array(z.object({ create: z.boolean() }).passthrough()) })
@@ -86,5 +97,32 @@ describe("buildScopedAdditionalData", () => {
       "additional_data.erp_id",
       "variants.0.additional_data.barcode",
     ])
+  })
+})
+
+describe("buildAdditionalDataSchema", () => {
+  test("keeps fields of every tab when the form spans the whole zone", () => {
+    const registry = new ExtensionRegistry({
+      customFields: {
+        configs: [
+          {
+            model: "commission_rate",
+            forms: [
+              {
+                zone: "create",
+                tab: "commission",
+                fields: { reason: { validation: z.string().min(1) } },
+              },
+            ],
+          },
+        ],
+      },
+    })
+
+    const schema = buildAdditionalDataSchema(registry, "commission_rate", "create")
+
+    expect(schema.parse({ reason: "Price change" })).toEqual({
+      reason: "Price change",
+    })
   })
 })

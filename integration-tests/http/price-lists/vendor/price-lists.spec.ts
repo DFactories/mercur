@@ -1,8 +1,8 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
 import { createSellerUser } from "../../../helpers/create-seller-user"
-import { createVendorProduct } from "../../../helpers/create-product"
 import { createShippingProfile } from "../../../helpers/create-shipping-profile"
+import { createVendorProduct } from "../../../helpers/create-product"
 
 jest.setTimeout(50000)
 
@@ -414,7 +414,7 @@ medusaIntegrationTestRunner({
 
                     const productId = product.id
                     const variantId = product.variants[0].id
-                    await createOwnOffer(seller1Headers, variantId)
+                    const offer = await createOwnOffer(seller1Headers, variantId)
 
                     const priceListResponse = await api.post(
                         `/vendor/price-lists`,
@@ -426,6 +426,7 @@ medusaIntegrationTestRunner({
                                     variant_id: variantId,
                                     currency_code: "usd",
                                     amount: 800,
+                                    rules: { offer_id: offer.id },
                                 },
                             ],
                         },
@@ -478,7 +479,7 @@ medusaIntegrationTestRunner({
 
                     const productId = product.id
                     const variantId = product.variants[0].id
-                    await createOwnOffer(seller1Headers, variantId)
+                    const offer = await createOwnOffer(seller1Headers, variantId)
 
                     const priceListResponse = await api.post(
                         `/vendor/price-lists`,
@@ -490,6 +491,7 @@ medusaIntegrationTestRunner({
                                     variant_id: variantId,
                                     currency_code: "usd",
                                     amount: 800,
+                                    rules: { offer_id: offer.id },
                                 },
                             ],
                         },

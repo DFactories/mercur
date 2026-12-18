@@ -12,13 +12,13 @@ export type ReceivedWebhook = {
 export type WebhookReceiver = {
   url: string
   received: ReceivedWebhook[]
-  respondWith: { status: number }
+  respondWith: { status: number; location?: string }
   close: () => Promise<void>
 }
 
 export const startWebhookReceiver = async (): Promise<WebhookReceiver> => {
   const received: ReceivedWebhook[] = []
-  const respondWith = { status: 200 }
+  const respondWith: WebhookReceiver["respondWith"] = { status: 200 }
 
   const server: Server = createServer((req, res) => {
     let body = ""
@@ -28,6 +28,9 @@ export const startWebhookReceiver = async (): Promise<WebhookReceiver> => {
     req.on("end", () => {
       received.push({ headers: req.headers, body })
       res.statusCode = respondWith.status
+      if (respondWith.location) {
+        res.setHeader("location", respondWith.location)
+      }
       res.end("ok")
     })
   })
@@ -56,6 +59,22 @@ export const waitFor = async (
   }
   throw new Error("Timed out waiting for condition")
 }
+
+// Checkout returns before the `payment.captured` subscriber gives each order
+// a payment of its own; until then the order only reads as captured through
+// the cart's payment, which refunds cannot be recorded against.
+export const waitForOrderPayment = (container: MedusaContainer, orderId: string) =>
+  waitFor(async () => {
+    const query = container.resolve(ContainerRegistrationKeys.QUERY)
+    const { data } = await query.graph({
+      entity: "order",
+      fields: ["id", "payment_collections.payments.captured_at"],
+      filters: { id: orderId },
+    })
+    return (data[0]?.payment_collections ?? []).some((collection) =>
+      (collection?.payments ?? []).some((payment) => !!payment?.captured_at)
+    )
+  })
 
 const address = {
   first_name: "Buyer",

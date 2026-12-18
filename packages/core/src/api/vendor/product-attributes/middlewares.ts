@@ -1,3 +1,4 @@
+import { validateAndTransformVendorQuery } from "../../utils/vendor-query-fields"
 import { requirePermission } from "../../utils"
 import {
   MedusaNextFunction,
@@ -5,9 +6,6 @@ import {
   MedusaResponse,
   MiddlewareRoute,
 } from "@medusajs/framework/http"
-import {
-  validateAndTransformQuery,
-} from "@medusajs/framework"
 
 import { filterAttributesByCategoryLinkOrGlobal } from "../../utils"
 import { vendorProductAttributeQueryConfig } from "./query-config"
@@ -32,16 +30,27 @@ const renameCategoryIdFilter = (
   return next()
 }
 
+const hideInternalAttributes = (
+  req: MedusaRequest,
+  _: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  req.filterableFields = req.filterableFields ?? {}
+  req.filterableFields.is_internal = false
+  return next()
+}
+
 export const vendorProductAttributesMiddlewares: MiddlewareRoute[] = [
   {
     method: ["GET"],
     matcher: "/vendor/product-attributes",
     middlewares: [
       requirePermission("product_attributes", "view"),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetProductAttributesParams,
         vendorProductAttributeQueryConfig.list
       ),
+      hideInternalAttributes,
       renameCategoryIdFilter,
       filterAttributesByCategoryLinkOrGlobal,
     ],
@@ -51,10 +60,11 @@ export const vendorProductAttributesMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/product-attributes/:id",
     middlewares: [
       requirePermission("product_attributes", "view"),
-      validateAndTransformQuery(
+      validateAndTransformVendorQuery(
         VendorGetProductAttributeParams,
         vendorProductAttributeQueryConfig.retrieve
       ),
+      hideInternalAttributes,
     ],
   },
 ]
