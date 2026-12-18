@@ -613,7 +613,7 @@ medusaIntegrationTestRunner({
                     expect(listResponse.data.order_groups[0].orders[0].items).toEqual([expectedItem])
                 })
 
-                it("should let guests read an order group by id while keeping customers scoped", async () => {
+                it("should read an order group only for the customer who placed it", async () => {
                     const cartResponse = await api.post(
                         `/store/carts`,
                         {
@@ -665,13 +665,19 @@ medusaIntegrationTestRunner({
                     )
                     const orderGroupId = completeResponse.data.order_group.id
 
-                    const guestResponse = await api.get(
+                    const ownerResponse = await api.get(
                         `/store/order-groups/${orderGroupId}`,
-                        guestHeaders
+                        storeHeaders
                     )
-                    expect(guestResponse.status).toEqual(200)
-                    expect(guestResponse.data.order_group.id).toEqual(orderGroupId)
-                    expect(guestResponse.data.order_group.orders).toHaveLength(1)
+                    expect(ownerResponse.status).toEqual(200)
+                    expect(ownerResponse.data.order_group.id).toEqual(orderGroupId)
+                    expect(ownerResponse.data.order_group.orders).toHaveLength(1)
+
+                    const guestResponse = await api
+                        .get(`/store/order-groups/${orderGroupId}`, guestHeaders)
+                        .catch((e: any) => e.response)
+                    expect(guestResponse.status).toEqual(401)
+                    expect(guestResponse.data.order_group).toBeUndefined()
 
                     const otherCustomer = await createCustomerUser(appContainer, {
                         email: "othercustomer@test.com",
