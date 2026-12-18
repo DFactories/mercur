@@ -1,6 +1,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import {
   IOrderModuleService,
+  IPricingModuleService,
   IRegionModuleService,
   MedusaContainer,
 } from "@medusajs/framework/types"
@@ -17,6 +18,19 @@ jest.setTimeout(180000)
 type SellerService = {
   createSellers: (
     data: { name: string; handle: string; currency_code: string }[]
+  ) => Promise<{ id: string }[]>
+}
+
+type OfferService = {
+  createOffers: (
+    data: {
+      seller_id: string
+      variant_id: string
+      product_id: string
+      shipping_profile_id: string
+      sku: string
+      created_by: string
+    }[]
   ) => Promise<{ id: string }[]>
 }
 
@@ -37,7 +51,7 @@ medusaIntegrationTestRunner({
         container = getContainer()
       })
 
-      it("links each seller without a region to the live regions of its own currency", async () => {
+      it("links each seller without a region to the live regions of the currencies it uses", async () => {
         const regionModule: IRegionModuleService = container.resolve(
           Modules.REGION
         )
@@ -56,11 +70,40 @@ medusaIntegrationTestRunner({
         ])
         await regionModule.softDeleteRegions([euroGone.id])
 
-        const [unlinked, chosen, orphan] = await sellerModule.createSellers([
+        const [unlinked, chosen, orphan, priced] = await sellerModule.createSellers([
           { name: `Unlinked ${tag}`, handle: `unlinked-${tag}`, currency_code: "EUR" },
           { name: `Chosen ${tag}`, handle: `chosen-${tag}`, currency_code: "usd" },
           { name: `Orphan ${tag}`, handle: `orphan-${tag}`, currency_code: "jpy" },
+          { name: `Priced ${tag}`, handle: `priced-${tag}`, currency_code: "jpy" },
         ])
+
+        // A store whose own currency has no region but whose offer sells in
+        // euro keeps that price editable.
+        const [offer] = await container
+          .resolve<OfferService>(MercurModules.OFFER)
+          .createOffers([
+            {
+              seller_id: priced.id,
+              variant_id: `variant_${tag}`,
+              product_id: `prod_${tag}`,
+              shipping_profile_id: `sp_${tag}`,
+              sku: `PRICED-${tag}`,
+              created_by: `mem_${tag}`,
+            },
+          ])
+        const pricingModule: IPricingModuleService = container.resolve(
+          Modules.PRICING
+        )
+        const [priceSet] = await pricingModule.createPriceSets([
+          { prices: [{ amount: 10, currency_code: "EUR" }] },
+        ])
+        const [price] = await pricingModule.listPrices({
+          price_set_id: [priceSet.id],
+        })
+        await link.create({
+          [MercurModules.OFFER]: { offer_id: offer.id },
+          [Modules.PRICING]: { price_id: price.id },
+        })
 
         await link.create({
           [Modules.REGION]: { region_id: euroA.id },
@@ -72,7 +115,7 @@ medusaIntegrationTestRunner({
         const { data: links } = await query.graph({
           entity: "region_seller",
           fields: ["region_id", "seller_id"],
-          filters: { seller_id: [unlinked.id, chosen.id, orphan.id] },
+          filters: { seller_id: [unlinked.id, chosen.id, orphan.id, priced.id] },
         })
         const regionsOf = (sellerId: string) =>
           links
@@ -83,6 +126,7 @@ medusaIntegrationTestRunner({
         expect(regionsOf(unlinked.id)).toEqual([euroA.id, euroB.id].sort())
         expect(regionsOf(chosen.id)).toEqual([euroA.id])
         expect(regionsOf(orphan.id)).toEqual([])
+        expect(regionsOf(priced.id)).toEqual([euroA.id, euroB.id].sort())
         expect(regionsOf(unlinked.id)).not.toContain(dollar.id)
       })
 
