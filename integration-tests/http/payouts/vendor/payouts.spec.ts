@@ -457,6 +457,42 @@ medusaIntegrationTestRunner({
           expect(await payoutService.listPayouts({ order_id: order.id })).toHaveLength(1)
         })
 
+        // The 2.3 line's system provider stored no order on a payout, so the
+        // upgrade cannot tell which order such a paid payout settled.
+        it("skips the orders a pre-upgrade payout naming no order may have settled", async () => {
+          const before = await capture(await placeOrder(1))
+          const {
+            data: [withAccount],
+          } = await query.graph({
+            entity: "seller",
+            fields: ["payout_account.id"],
+            filters: { id: seller.id },
+          })
+          const legacy = await payoutService.createPayouts({
+            account_id: withAccount.payout_account.id,
+            amount: 1,
+            currency_code: before.currency_code,
+            status: PayoutStatus.PAID,
+            data: {},
+          })
+          await appContainer.resolve(ContainerRegistrationKeys.LINK).create({
+            [MercurModules.PAYOUT]: { payout_id: legacy.id },
+            [MercurModules.SELLER]: { seller_id: seller.id },
+          })
+          const after = await capture(await placeOrder(1))
+
+          const { result } = await payOut([before.id, after.id])
+
+          expect(result.counts).toEqual({ unattributed_payout: 1, [PayoutStatus.PENDING]: 1 })
+          expect(result.payouts.map((payout: any) => payout.order_id)).toEqual([after.id])
+          expect(await payoutService.listPayouts({ order_id: before.id })).toHaveLength(0)
+
+          await payoutService.updatePayouts({ id: legacy.id, order_id: before.id })
+          const again = await payOut([before.id])
+          expect(again.result.payouts).toHaveLength(0)
+          expect(await payoutService.listPayouts({ order_id: before.id })).toHaveLength(1)
+        })
+
         it("reverses the refunded share net of its commission", async () => {
           const order = await capture(await placeOrder(1))
           const commission = await commissionOf(order)

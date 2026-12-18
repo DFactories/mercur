@@ -130,7 +130,7 @@ export default async function backfillPayoutOrders({ container }: ExecArgs) {
 
   if (unattributed.length) {
     logger.warn(
-      `backfill-payout-orders: ${unattributed.length} payout(s) name no order. createOrderPayoutsWorkflow cannot see them and would pay their orders again, so set their order_id before it runs on orders placed before the upgrade: ${unattributed
+      `backfill-payout-orders: ${unattributed.length} payout(s) name no order. Until each names its order, createOrderPayoutsWorkflow skips its seller's orders placed before it (counted as unattributed_payout): ${unattributed
         .slice(0, UNATTRIBUTED_LOG_LIMIT)
         .join(", ")}${unattributed.length > UNATTRIBUTED_LOG_LIMIT ? ", …" : ""}`
     )

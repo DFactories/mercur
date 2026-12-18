@@ -31,6 +31,7 @@ export type PayoutOrder = FulfillableOrder & {
   id: string
   status: string
   canceled_at: Date | string | null
+  created_at?: Date | string | null
   total: BigNumberInput
   currency_code: string
   credit_lines?: { amount: BigNumberInput; reference?: string | null }[] | null
@@ -67,6 +68,7 @@ export const PAYOUT_ORDER_FIELDS = [
   "id",
   "status",
   "canceled_at",
+  "created_at",
   "total",
   "currency_code",
   ...ORDER_FULFILLMENT_FIELDS,
@@ -103,6 +105,51 @@ export const REVERSAL_ORDER_FIELDS = [
 ]
 
 const RETRIABLE = [PayoutStatus.FAILED, PayoutStatus.ON_HOLD]
+
+/**
+ * Payouts made before `payout.order_id` existed that the upgrade could not tie
+ * to an order. The system provider of the 2.3 line stored no order on them, so
+ * a paid one is invisible to `planOrderPayouts` and its order would be paid
+ * again. Only the statuses that may have moved money count.
+ */
+export const UNATTRIBUTED_PAYOUT_STATUSES = [PayoutStatus.PAID, PayoutStatus.PROCESSING, PayoutStatus.PENDING]
+
+export const UNATTRIBUTED_PAYOUT_FIELDS = ["id", "status", "account_id", "created_at", "seller.id"]
+
+export type UnattributedPayout = {
+  id: string
+  account_id?: string | null
+  created_at?: Date | string | null
+  seller?: { id: string } | null
+}
+
+/**
+ * A payout cannot settle an order placed after it, so only orders the seller
+ * placed before its latest unattributed payout are in doubt. An order with no
+ * known creation time is in doubt too.
+ */
+export function coveredByUnattributedPayout(
+  order: Pick<PayoutOrder, "created_at" | "seller">,
+  unattributed: UnattributedPayout[]
+): boolean {
+  const seller = order.seller
+  if (!seller) {
+    return false
+  }
+
+  const placedAt = order.created_at ? new Date(order.created_at).getTime() : null
+
+  return unattributed.some((payout) => {
+    const sameSeller =
+      payout.seller?.id === seller.id ||
+      (!!payout.account_id && payout.account_id === seller.payout_account?.id)
+    if (!sameSeller) {
+      return false
+    }
+    const paidAt = payout.created_at ? new Date(payout.created_at).getTime() : null
+    return placedAt === null || paidAt === null || paidAt >= placedAt
+  })
+}
 
 const sum = (rows: AmountRow[] | null | undefined) =>
   (rows ?? []).reduce<BigNumberInput>((acc, row) => MathBN.add(acc, row.raw_amount ?? row.amount), 0)
@@ -346,11 +393,14 @@ export type OrderPayoutsPlan = {
  * A payout that is paid, processing or aborted is left alone; one on hold or
  * failed is re-decided. A refund that landed before the payout cannot be
  * reversed later, so the payout is built net of it and carries its commission share.
+ * An order an unattributed payout may already have settled is skipped and
+ * counted as `unattributed_payout` until that payout names its order.
  */
 export function planOrderPayouts(input: {
   orders: PayoutOrder[]
   commission_lines: CommissionLine[]
   payouts: PayoutDTO[]
+  unattributed_payouts?: UnattributedPayout[]
   required_fulfillment_status: FulfillmentStatus
 }): OrderPayoutsPlan {
   const commissions = commissionTotalsOf(input.orders, input.commission_lines)
@@ -361,6 +411,11 @@ export function planOrderPayouts(input: {
   for (const order of input.orders) {
     const current = existing.get(order.id)
     if (current && !RETRIABLE.includes(current.status)) {
+      continue
+    }
+
+    if (coveredByUnattributedPayout(order, input.unattributed_payouts ?? [])) {
+      statuses.push("unattributed_payout")
       continue
     }
 

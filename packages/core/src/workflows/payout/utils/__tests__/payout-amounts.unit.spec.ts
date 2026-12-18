@@ -1,7 +1,14 @@
 import { PayoutStatus, PayoutStatusReason } from "@mercurjs/types"
 
 import { fulfillmentReached } from "../fulfillment-status"
-import { capturedNetOf, decideOrderPayout, decideReversal, grossTotalOf, planOrderPayouts } from "../payout-amounts"
+import {
+  capturedNetOf,
+  coveredByUnattributedPayout,
+  decideOrderPayout,
+  decideReversal,
+  grossTotalOf,
+  planOrderPayouts,
+} from "../payout-amounts"
 import { sentToProvider } from "../sent-to-provider"
 
 const order = (overrides: Partial<Parameters<typeof decideOrderPayout>[0]["order"]> = {}) => ({
@@ -184,6 +191,64 @@ describe("planOrderPayouts", () => {
     expect(plan.create).toHaveLength(1)
     expect(plan.create[0].status).toBe(PayoutStatus.PENDING)
     expect(plan.create[0].amount).toBe(162)
+  })
+
+  describe("a payout from before the upgrade that names no order", () => {
+    const placed = (createdAt: string) =>
+      ({ ...payoutOrder(180), created_at: new Date(createdAt) }) as unknown as Parameters<
+        typeof planOrderPayouts
+      >[0]["orders"][number]
+    const legacy = { id: "po_legacy", account_id: "pacc_old", created_at: new Date("2026-11-01T00:00:00Z"), seller: { id: "sel_1" } }
+    const plan = (orders: ReturnType<typeof placed>[], unattributed = [legacy]) =>
+      planOrderPayouts({
+        orders,
+        commission_lines: [{ amount: 18, item_id: "item_1" }],
+        payouts: [],
+        unattributed_payouts: unattributed,
+        required_fulfillment_status: "fulfilled",
+      })
+
+    it("skips an order of the same seller placed before it", () => {
+      const result = plan([placed("2026-10-20T00:00:00Z")])
+      expect(result.create).toHaveLength(0)
+      expect(result.update).toHaveLength(0)
+      expect(result.counts).toEqual({ unattributed_payout: 1 })
+    })
+
+    it("does not re-decide an on-hold payout of such an order", () => {
+      const result = planOrderPayouts({
+        orders: [placed("2026-10-20T00:00:00Z")],
+        commission_lines: [{ amount: 18, item_id: "item_1" }],
+        payouts: [{ id: "po_hold", order_id: "order_1", status: PayoutStatus.ON_HOLD } as never],
+        unattributed_payouts: [legacy],
+        required_fulfillment_status: "fulfilled",
+      })
+      expect(result.update).toHaveLength(0)
+    })
+
+    it("pays an order placed after it", () => {
+      const result = plan([placed("2026-11-02T00:00:00Z")])
+      expect(result.create).toHaveLength(1)
+      expect(result.create[0].amount).toBe(162)
+    })
+
+    it("pays another seller's order", () => {
+      const result = plan([placed("2026-10-20T00:00:00Z")], [{ ...legacy, seller: { id: "sel_2" } }])
+      expect(result.create).toHaveLength(1)
+    })
+
+    it("matches the seller's payout account when the payout has no seller link", () => {
+      expect(
+        coveredByUnattributedPayout(placed("2026-10-20T00:00:00Z"), [{ ...legacy, seller: null, account_id: "pacc_1" }])
+      ).toBe(true)
+      expect(
+        coveredByUnattributedPayout(placed("2026-10-20T00:00:00Z"), [{ ...legacy, seller: null, account_id: "pacc_9" }])
+      ).toBe(false)
+    })
+
+    it("counts an order with no known creation time as covered", () => {
+      expect(coveredByUnattributedPayout({ seller: { id: "sel_1" }, created_at: null }, [legacy])).toBe(true)
+    })
   })
 })
 
