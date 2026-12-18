@@ -120,3 +120,14 @@ test("the attribute features added in 2.5.0 stay off unless the host turns them 
     valuePattern: false,
   })
 })
+
+test("the offer conditions and lead time added in 2.5.0 stay off unless the host turns them on", async () => {
+  expect((await dashboardConfig()).offers).toEqual({
+    conditions: false,
+    leadtime: false,
+  })
+  expect((await dashboardConfig({ offers: { leadtime: true } })).offers).toEqual({
+    conditions: false,
+    leadtime: true,
+  })
+})

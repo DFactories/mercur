@@ -103,6 +103,24 @@ export interface MercurConfig {
          */
         valuePattern?: boolean
     }
+    /**
+     * Offer features added in Mercur 2.5.0. Each one stays hidden in both
+     * panels until the marketplace turns it on.
+     */
+    offers?: {
+        /**
+         * Offer conditions: the condition a seller gives each offer, and the
+         * operator's Offer conditions settings page.
+         * @default false
+         */
+        conditions?: boolean
+        /**
+         * The lead time in business days on offers, and its store and
+         * marketplace defaults.
+         * @default false
+         */
+        leadtime?: boolean
+    }
 }
 
 export interface BuiltMercurConfig extends MercurConfig {
@@ -128,6 +146,10 @@ export interface BuiltMercurConfig extends MercurConfig {
         variantLevel: boolean
         dateType: boolean
         valuePattern: boolean
+    }
+    offers: {
+        conditions: boolean
+        leadtime: boolean
     }
 }
 

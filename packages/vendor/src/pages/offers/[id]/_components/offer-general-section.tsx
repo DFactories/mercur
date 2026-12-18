@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { ActionMenu } from "../../../../components/common/action-menu";
 import { SectionRow } from "../../../../components/common/section";
+import { offerFeatures } from "../../../../lib/offer-features";
 import { useDeleteOfferAction } from "../../common/hooks/use-delete-offer-action";
 import { OfferDetail } from "../../common/types";
 
@@ -73,14 +74,16 @@ export const OfferGeneralSection = ({ offer }: Props) => {
       <SectionRow title={t("offers.fields.sku")} value={offer.sku ?? "-"} />
       <SectionRow title={t("offers.fields.ean")} value={offer.ean ?? "-"} />
       <SectionRow title={t("offers.fields.upc")} value={offer.upc ?? "-"} />
-      <SectionRow
-        title={t("offers.fields.leadtime")}
-        value={
-          offer.leadtime_to_ship === null || offer.leadtime_to_ship === undefined
-            ? t("offers.fields.storeDefault")
-            : t("store.leadtime.days", { count: offer.leadtime_to_ship })
-        }
-      />
+      {offerFeatures.leadtime && (
+        <SectionRow
+          title={t("offers.fields.leadtime")}
+          value={
+            offer.leadtime_to_ship === null || offer.leadtime_to_ship === undefined
+              ? t("offers.fields.storeDefault")
+              : t("store.leadtime.days", { count: offer.leadtime_to_ship })
+          }
+        />
+      )}
       <SectionRow
         title={t("shippingProfile.domain")}
         value={offer.shipping_profile?.name ?? "-"}

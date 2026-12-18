@@ -658,6 +658,10 @@ export function mercurDashboardPlugin(pluginConfig: MercurConfig): Vite.Plugin {
                 dateType: pluginConfig.attributes?.dateType ?? false,
                 valuePattern: pluginConfig.attributes?.valuePattern ?? false,
             };
+            const offers = {
+                conditions: pluginConfig.offers?.conditions ?? false,
+                leadtime: pluginConfig.offers?.leadtime ?? false,
+            };
 
             config = {
                 ...pluginConfig,
@@ -671,6 +675,7 @@ export function mercurDashboardPlugin(pluginConfig: MercurConfig): Vite.Plugin {
                 imageFormats: pluginConfig.imageFormats ?? DEFAULT_IMAGE_FORMATS,
                 topbar,
                 attributes,
+                offers,
             };
 
             return {
