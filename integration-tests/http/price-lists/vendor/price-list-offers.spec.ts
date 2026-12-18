@@ -326,7 +326,7 @@ medusaIntegrationTestRunner({
         // An unscoped price is pinned to the caller's single offer on the
         // variant (the fork's contract); it must never reach offerB.
         const pinned = await create({})
-        expect(pinned.status).toEqual(200)
+        expect(pinned.status).toEqual(201)
         expect(await calc(offerA.id)).toEqual(1)
         expect(await calc(offerB.id)).toEqual(1000)
         await api.delete(

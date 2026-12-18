@@ -1,5 +1,6 @@
 export const vendorReturnAllowedRelations = [
   "items.item.variant.product",
+  "items.reason",
 ]
 
 export const vendorReturnFields = [

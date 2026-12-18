@@ -59,6 +59,13 @@ const SHARED_RECORDS = new Set([
 ])
 
 /**
+ * An attribute value's `variant_links` (2.5.0) are every variant that uses it,
+ * other stores' drafts included. The catalogue's `translations` (Medusa 2.23)
+ * are a feature the vendor panel does not have. No panel reads either.
+ */
+const NOT_ON_VENDOR_ROUTES = new Set(["variant_links", "translations"])
+
+/**
  * Every link is also walkable through its pivot, `<alias>_link`, past the
  * names refused here: `line_item_link.line_item` is a buyer's cart line,
  * `seller_link.seller_id` every store of a shared buyer or product. The one
@@ -200,6 +207,7 @@ const isRefused = (
       CART.test(segment) ||
       OTHER_STORES.has(segment) ||
       SHARED_RECORDS.has(segment) ||
+      NOT_ON_VENDOR_ROUTES.has(segment) ||
       isPivot(segment)
     ) {
       return true

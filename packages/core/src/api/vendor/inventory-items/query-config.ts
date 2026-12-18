@@ -1,4 +1,6 @@
 export const vendorInventoryItemAllowedRelations = [
+  // the stock page lists the item's warehouses
+  "stock_locations",
   "variants.product",
   "variants.options",
   "offers.product",

@@ -2,6 +2,10 @@ export const vendorProductAllowedRelations = [
   "sales_channels",
   "tags",
   "type",
+  // the operator's profile a producer picks for its product (its page reads it)
+  "shipping_profile",
+  // an attribute's values, for the product page's attribute editor
+  "product_attribute_values.attribute.values",
   "variants.options.option",
   "variants.offers.prices.price_rules",
   "variants.offers.shipping_profile",

@@ -87,13 +87,10 @@ medusaIntegrationTestRunner({
         })
       })
 
-      const getSalesChannel = async (fields: string) => {
-        const { data } = await api.get(
-          `/vendor/sales-channels/${salesChannel.id}?fields=${fields}`,
-          sellerHeaders
-        )
-        return data.sales_channel
-      }
+      // These paths never reach the allowlist here: the vendor field guard
+      // (guard-vendor-fields.ts) refuses them first, with a 400.
+      const getRefused = (url: string) =>
+        api.get(url, sellerHeaders).catch((e) => e.response)
 
       it("does not traverse from a sales channel to orders or carts", async () => {
         for (const fields of [
@@ -104,25 +101,31 @@ medusaIntegrationTestRunner({
           encodeURIComponent("+ orders.*,+\torders.email"),
           "id,stock_locations.fulfillment_sets.service_zones.shipping_options.fulfillments.delivery_address.*",
         ]) {
-          const channel = await getSalesChannel(fields)
+          const res = await getRefused(
+            `/vendor/sales-channels/${salesChannel.id}?fields=${fields}`
+          )
 
-          expect(channel.id).toEqual(salesChannel.id)
-          expect(JSON.stringify(channel)).not.toContain("buyer@test.com")
-          expect(channel.orders).toBeUndefined()
-          expect(channel.carts).toBeUndefined()
-          expect(channel.stock_locations).toBeUndefined()
+          expect(res.status).toEqual(400)
+          expect(JSON.stringify(res.data)).not.toContain("buyer@test.com")
+          expect(res.data.sales_channel).toBeUndefined()
         }
       })
 
       it("does not traverse from a customer to orders, carts or other group members", async () => {
-        const { data } = await api.get(
-          `/vendor/customers/${customer.id}?fields=id,email,orders.*,orders.items.*,carts.*,groups.customers.email,groups.customers.addresses.*`,
-          sellerHeaders
+        const res = await getRefused(
+          `/vendor/customers/${customer.id}?fields=id,email,orders.*,orders.items.*,carts.*,groups.customers.email,groups.customers.addresses.*`
         )
 
+        expect(res.status).toEqual(400)
+        expect(res.data.customer).toBeUndefined()
+        expect(JSON.stringify(res.data)).not.toContain("other-buyer@test.com")
+
+        // Without the refused paths, another store's group is still not shown.
+        const { data } = await api.get(
+          `/vendor/customers/${customer.id}?fields=id,email,groups.customers.email,groups.customers.addresses.*`,
+          sellerHeaders
+        )
         expect(data.customer.id).toEqual(customer.id)
-        expect(data.customer.orders).toBeUndefined()
-        expect(data.customer.carts).toBeUndefined()
         expect(JSON.stringify(data.customer)).not.toContain(
           "other-buyer@test.com"
         )
@@ -144,18 +147,12 @@ medusaIntegrationTestRunner({
           title: "Shared product",
         })
 
-        const { data } = await api.get(
-          `/vendor/products/${product.id}?fields=id,title,offers.*,offers.prices.amount,changes.internal_note,changes.actions.details,reviews.customer.email,variants.prices.amount`,
-          sellerHeaders
+        const res = await getRefused(
+          `/vendor/products/${product.id}?fields=id,title,offers.*,offers.prices.amount,changes.internal_note,changes.actions.details,reviews.customer.email,variants.prices.amount`
         )
 
-        expect(data.product.title).toEqual("Shared product")
-        expect(data.product.offers).toBeUndefined()
-        expect(data.product.changes).toBeUndefined()
-        expect(data.product.reviews).toBeUndefined()
-        for (const variant of data.product.variants ?? []) {
-          expect(variant.prices).toBeUndefined()
-        }
+        expect(res.status).toEqual(400)
+        expect(res.data.product).toBeUndefined()
       })
 
       it("does not load a relation requested by its bare name", async () => {
@@ -184,14 +181,12 @@ medusaIntegrationTestRunner({
       })
 
       it("does not traverse from a shipping profile to fulfillments or sellers", async () => {
-        const { data } = await api.get(
-          `/vendor/shipping-profiles?fields=id,shipping_options.fulfillments.delivery_address.*,shipping_options.seller.*`,
-          sellerHeaders
+        const res = await getRefused(
+          `/vendor/shipping-profiles?fields=id,shipping_options.fulfillments.delivery_address.*,shipping_options.seller.*`
         )
 
-        for (const profile of data.shipping_profiles) {
-          expect(profile.shipping_options).toBeUndefined()
-        }
+        expect(res.status).toEqual(400)
+        expect(res.data.shipping_profiles).toBeUndefined()
       })
     })
   },

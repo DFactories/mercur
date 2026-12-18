@@ -4,6 +4,7 @@ export const vendorStockLocationAllowedRelations = [
   "fulfillment_sets.service_zones.geo_zones",
   "fulfillment_sets.service_zones.shipping_options.rules",
   "fulfillment_sets.service_zones.shipping_options.shipping_profile",
+  "fulfillment_sets.service_zones.shipping_options.type",
 ]
 
 export const vendorStockLocationFields = [

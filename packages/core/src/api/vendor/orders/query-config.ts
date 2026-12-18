@@ -5,6 +5,8 @@ export const vendorOrderAllowedRelations = [
   "region",
   "items.variant.options",
   "items.variant.inventory_items.inventory",
+  // the fulfillment form groups a line by its product's shipping profile
+  "items.variant.product.shipping_profile",
   "fulfillments.items",
   "fulfillments.labels",
   "fulfillments.shipping_option.service_zone.fulfillment_set",

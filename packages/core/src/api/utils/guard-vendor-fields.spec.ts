@@ -1,3 +1,8 @@
+import type {
+  MedusaNextFunction,
+  MedusaRequest,
+  MedusaResponse,
+} from "@medusajs/framework/http"
 import { describe, expect, it, vi } from "vitest"
 
 import { CAMPAIGN_DETAIL_FIELDS } from "../../../../vendor/src/pages/campaigns/[id]/constants"
@@ -22,6 +27,7 @@ import {
   guardVendorFields,
   vendorFieldRefusal,
 } from "./guard-vendor-fields"
+import { vendorMiddlewares } from "../vendor/middlewares"
 
 /**
  * Every `fields` and `order` value the vendor panels send must pass the guard:
@@ -190,6 +196,63 @@ describe("the vendor panels' requests pass the field guard", () => {
   })
 })
 
+/**
+ * Mercur 2.5.0 drops, silently, every relation a vendor route's query config
+ * does not list (validateAndTransformVendorQuery). A panel field it drops is
+ * a column or a form that stays empty.
+ */
+describe("the vendor panels' requests keep their fields through the route's allowlist", () => {
+  const matches = (matcher: string, route: string) =>
+    new RegExp(`^${matcher.replace(/:[^/]+/g, "[^/]+").replace(/\*/g, ".*")}$`).test(route)
+
+  const validatorOf = (route: string) =>
+    vendorMiddlewares
+      .filter(
+        (entry) =>
+          typeof entry.matcher === "string" &&
+          matches(entry.matcher, route) &&
+          (!entry.method || [entry.method].flat().includes("GET"))
+      )
+      .flatMap((entry) => entry.middlewares ?? [])
+      .find((middleware) => middleware.name === "validateVendorQuery")
+
+  const relationOf = (field: string) => {
+    const path = field.replace(/^[+\s]+/, "")
+    if (path.startsWith("*")) {
+      return path.slice(1)
+    }
+    if (path.endsWith(".*")) {
+      return path.slice(0, -2)
+    }
+    return path
+  }
+
+  // The store route's own `allowed` list drops it on Medusa 2.20+, before the
+  // allowlist; the host app reads it from elsewhere.
+  const KNOWN = new Set(["/vendor/stores supported_currencies.currency_code"])
+
+  it.each(PANEL_REQUESTS.filter(([route]) => validatorOf(route)))(
+    "GET %s (row %#)",
+    async (route, fields, source) => {
+      const req = { query: { fields }, method: "GET", params: {}, allowed: [] } as unknown as MedusaRequest & {
+        queryConfig: { fields: string[] }
+      }
+      const error = await new Promise((resolve) =>
+        validatorOf(route)!(req, {} as MedusaResponse, resolve as MedusaNextFunction)
+      )
+      expect(error, source).toBeUndefined()
+
+      const kept = new Set(req.queryConfig.fields.map(relationOf))
+      const dropped = fields
+        .split(",")
+        .map((field) => field.trim())
+        .filter((field) => field && !field.startsWith("-"))
+        .filter((field) => !kept.has(relationOf(field)) && !KNOWN.has(`${route} ${field}`))
+      expect(dropped, source).toEqual([])
+    }
+  )
+})
+
 describe("vendorFieldRefusal", () => {
   it.each([
     // R2-31 / R2-02: another store's bank and tax details, team and invites
@@ -342,6 +405,11 @@ describe("vendorFieldRefusal", () => {
     ["/vendor/orders/order_1", "items.variant.options.variants.title"],
     ["/vendor/product-attributes/pattr_1", "product_option.values.variants.title"],
     ["/vendor/product-attributes/pattr_1", "values.product_option_value.variants.title"],
+    // every variant on an attribute value, and the catalogue's translations
+    ["/vendor/product-attributes/pattr_1", "values.variant_links.variant_id"],
+    ["/vendor/products/prod_1", "product_attribute_values.variant_links.*"],
+    ["/vendor/products/prod_1", "translations.*"],
+    ["/vendor/product-categories", "*translations"],
   ])("GET %s refuses %s", (route, path) => {
     expect(vendorFieldRefusal(route, "GET", ["id", path])).toEqual(path)
   })

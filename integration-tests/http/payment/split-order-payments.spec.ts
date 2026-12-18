@@ -329,7 +329,8 @@ medusaIntegrationTestRunner({
                         )
                         .catch((e) => e.response)
 
-                    expect(response.status).toEqual(400)
+                    // Refunds are the operator's: no vendor refund route answers.
+                    expect(response.status).toEqual(404)
                     expect(
                         transactionsOf(await getOrder(orderA), "refund")
                     ).toEqual([])
@@ -364,27 +365,31 @@ medusaIntegrationTestRunner({
                     const { orderA } = await checkoutBothSellers()
                     expect(orderA).toBeDefined()
 
-                    const response = await api.get(
-                        `/vendor/offers/${sellerA.offer.id}?fields=id,line_items.id,line_items.cart_id,line_items.cart.payment_collection.amount,line_items.cart.payment_collection_link.payment_collection.amount`,
-                        sellerA.headers
-                    )
+                    // The vendor field guard refuses the path before the allowlist would drop it.
+                    const response = await api
+                        .get(
+                            `/vendor/offers/${sellerA.offer.id}?fields=id,line_items.id,line_items.cart_id,line_items.cart.payment_collection.amount,line_items.cart.payment_collection_link.payment_collection.amount`,
+                            sellerA.headers
+                        )
+                        .catch((e) => e.response)
 
-                    expect(response.status).toEqual(200)
-                    expect(response.data.offer.id).toEqual(sellerA.offer.id)
-                    expect(response.data.offer.line_items).toBeUndefined()
+                    expect(response.status).toEqual(400)
+                    expect(response.data.offer).toBeUndefined()
                     expect(JSON.stringify(response.data)).not.toMatch(/"cart(_id)?":/)
                 })
 
                 it("does not expose the cart or its id on the seller's order", async () => {
                     const { orderA } = await checkoutBothSellers()
 
-                    const response = await api.get(
-                        `/vendor/orders/${orderA}?fields=+cart.id,+cart.email,+cart.payment_collection.amount`,
-                        sellerA.headers
-                    )
+                    const response = await api
+                        .get(
+                            `/vendor/orders/${orderA}?fields=+cart.id,+cart.email,+cart.payment_collection.amount`,
+                            sellerA.headers
+                        )
+                        .catch((e) => e.response)
 
-                    expect(response.status).toEqual(200)
-                    expect(response.data.order.cart).toBeUndefined()
+                    expect(response.status).toEqual(400)
+                    expect(response.data.order).toBeUndefined()
                     expect(JSON.stringify(response.data)).not.toMatch(/"cart(_id)?":/)
                 })
 
@@ -435,27 +440,30 @@ medusaIntegrationTestRunner({
                 it("does not reach a sibling order through the order group", async () => {
                     const { orderA, orderB } = await checkoutBothSellers()
 
-                    const response = await api.get(
-                        `/vendor/orders/${orderA}?fields=id,order_group.total,order_group.orders.id,order_group.orders.email,order_group.orders.shipping_address.address_1`,
-                        sellerA.headers
-                    )
+                    const response = await api
+                        .get(
+                            `/vendor/orders/${orderA}?fields=id,order_group.total,order_group.orders.id,order_group.orders.email,order_group.orders.shipping_address.address_1`,
+                            sellerA.headers
+                        )
+                        .catch((e) => e.response)
 
-                    expect(response.status).toEqual(200)
-                    expect(response.data.order.id).toEqual(orderA)
-                    expect(response.data.order.order_group).toBeUndefined()
+                    expect(response.status).toEqual(400)
+                    expect(response.data.order).toBeUndefined()
                     expectNoOrderOf(response.data, orderB)
                 })
 
                 it("does not reach other orders through the shared region, sales channel or buyer", async () => {
                     const { orderA, orderB } = await checkoutBothSellers()
 
-                    const response = await api.get(
-                        `/vendor/orders/${orderA}?fields=id,region.orders.id,sales_channel.orders.id,customer.orders.id,items.offer.order_line_items.order.id`,
-                        sellerA.headers
-                    )
+                    const response = await api
+                        .get(
+                            `/vendor/orders/${orderA}?fields=id,region.orders.id,sales_channel.orders.id,customer.orders.id,items.offer.order_line_items.order.id`,
+                            sellerA.headers
+                        )
+                        .catch((e) => e.response)
 
-                    expect(response.status).toEqual(200)
-                    expect(response.data.order.id).toEqual(orderA)
+                    expect(response.status).toEqual(400)
+                    expect(response.data.order).toBeUndefined()
                     expectNoOrderOf(response.data, orderB)
                 })
 
@@ -479,7 +487,7 @@ medusaIntegrationTestRunner({
                             .get(route, pending.headers)
                             .catch((e) => e.response)
 
-                        expect(response.status).toEqual(200)
+                        expect(response.status).toEqual(400)
                         expectNoOrderOf(response.data, orderA)
                         expectNoOrderOf(response.data, orderB)
                         expect(JSON.stringify(response.data)).not.toContain(
@@ -488,13 +496,15 @@ medusaIntegrationTestRunner({
                     }
                 })
 
-                it("answers a shipping option query that walks from the shipping profile onto the offer's seller", async () => {
-                    const response = await api.get(
-                        `/vendor/shipping-options?fields=id,shipping_profile.offers.seller.id`,
-                        { ...sellerA.headers, timeout: 15000 }
-                    )
+                it("refuses at once a shipping option query that walks from the shipping profile onto the offer's seller", async () => {
+                    const response = await api
+                        .get(
+                            `/vendor/shipping-options?fields=id,shipping_profile.offers.seller.id`,
+                            { ...sellerA.headers, timeout: 15000 }
+                        )
+                        .catch((e) => e.response)
 
-                    expect(response.status).toEqual(200)
+                    expect(response.status).toEqual(400)
                     expect(JSON.stringify(response.data)).not.toContain(
                         sellerB.sellerId
                     )

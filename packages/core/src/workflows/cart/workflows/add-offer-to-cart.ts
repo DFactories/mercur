@@ -178,11 +178,15 @@ export const addOfferToCartWorkflow = createWorkflow(
                     customer_id: cart.customer_id,
                 }
 
+                // The hook names every offer in the cart, and the offers of a
+                // variant share its price set: a line is priced by its own offer,
+                // or a second offer on a variant takes the first one's price.
                 return items.map((item, index) => ({
                     id: simpleHash(JSON.stringify(item)),
                     variantId: item.variant_id,
                     context: {
                         ...baseContext,
+                        ...(item.offer_id ? { offer_id: [item.offer_id] } : {}),
                         quantity: pricingQuantities[index] ?? item.quantity,
                         is_custom_price: isDefined(item.unit_price),
                     },

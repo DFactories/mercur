@@ -5,7 +5,7 @@ process.env.MEDUSA_FF_PRODUCT_REQUEST = "true"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
-import { AttributeType, ProductChangeActionType } from "@mercurjs/types"
+import { AttributeType, MercurModules, ProductChangeActionType } from "@mercurjs/types"
 import {
   applyProductAttributeChangeActionsWorkflow,
   createProductAttributesWorkflow,
@@ -966,12 +966,13 @@ medusaIntegrationTestRunner({
         })
         const store = await storeHeaders([own])
 
-        // The value goes and the products' links to it stay.
-        const deleted = await api.delete(
-          `/admin/product-attributes/${grade}/values/${gradeA}`,
-          adminHeaders,
-        )
-        expect(deleted.status).toBe(200)
+        // Mercur 2.5.0 refuses to delete a value a product uses, but a value
+        // deleted before that left its products' links behind.
+        await container
+          .resolve<{ softDeleteProductAttributeValues: (ids: string[]) => Promise<unknown> }>(
+            MercurModules.PRODUCT_ATTRIBUTE,
+          )
+          .softDeleteProductAttributeValues([gradeA])
         expect(await danglingLinks(pa)).toBe(1)
 
         const reads: [string, string, Headers][] = [

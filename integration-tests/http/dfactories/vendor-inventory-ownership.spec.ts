@@ -513,9 +513,10 @@ medusaIntegrationTestRunner({
                 })
 
                 // Medusa resolves the level from item and location, then lets a
-                // body `id` override it. The update lands on the caller's own
-                // level at that warehouse, whatever level the id names.
-                it("updates the caller's level at its warehouse, whatever level id the row names", async () => {
+                // body `id` override it. The 2.5.0 schema takes no level id, so a
+                // row naming one is refused and no level moves.
+                it("refuses a row that names a level id, and moves no level", async () => {
+                    const before = await stockedAt(intruder.itemId, intruder.locationId)
                     const response = await send(
                         path(intruder.itemId),
                         {
@@ -541,8 +542,8 @@ medusaIntegrationTestRunner({
                     )
                     expect(
                         await stockedAt(intruder.itemId, intruder.locationId)
-                    ).toEqual(0)
-                    expect(response.status).toEqual(200)
+                    ).toEqual(before)
+                    expect(response.status).toEqual(400)
                 })
 
                 // Deleting the caller's own level in the same batch frees the
