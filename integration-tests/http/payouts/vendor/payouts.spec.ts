@@ -5,6 +5,7 @@ import {
   MedusaContainer,
 } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { WorkflowResponse, createStep, createWorkflow } from "@medusajs/framework/workflows-sdk"
 import {
   CommissionRateType,
   MercurModules,
@@ -28,6 +29,20 @@ import {
 } from "@mercurjs/core/workflows"
 
 jest.setTimeout(120000)
+
+const failAfterNamingStep = createStep("test-fail-after-naming", async () => {
+  throw new Error("fails after the payout named its order")
+})
+
+const nameThenFailWorkflow = createWorkflow(
+  "test-name-legacy-payout-then-fail",
+  function (input: { payout_id: string; order_id: string }) {
+    const named = linkLegacyPayoutOrderWorkflow.runAsStep({ input })
+    failAfterNamingStep()
+
+    return new WorkflowResponse(named)
+  }
+)
 
 medusaIntegrationTestRunner({
   testSuite: ({ getContainer, api, dbConnection }) => {
@@ -562,9 +577,42 @@ medusaIntegrationTestRunner({
             expect(await name(large.id, otherCurrency.id, true)).toContain("is in eur")
 
             expect(await name(small.id, legacy.id)).toEqual("named")
+            expect((await payoutService.retrievePayout(legacy.id)).metadata).not.toHaveProperty("order_named_with_force")
 
             const odd = await legacyPayout(large.currency_code, 1)
             expect(await name(large.id, odd.id, true)).toEqual("named")
+            expect((await payoutService.retrievePayout(odd.id)).metadata).toEqual(
+              expect.objectContaining({
+                order_named_with_force: true,
+                expected_amount: (await paidOnOldLine(large)).toFixed(2),
+              })
+            )
+          })
+
+          it("leaves the payout naming no order when a parent workflow rolls back", async () => {
+            const order = await capture(await placeOrder(1))
+            const legacy = await legacyPayout(order.currency_code, await paidOnOldLine(order))
+
+            const failure = await nameThenFailWorkflow(appContainer)
+              .run({ input: { payout_id: legacy.id, order_id: order.id } })
+              .then(
+                () => "ran",
+                (error: Error) => error.message
+              )
+            expect(failure).toContain("fails after the payout named its order")
+
+            const after = await payoutService.retrievePayout(legacy.id)
+            expect(after.order_id).toBeNull()
+            expect(after.status).toEqual(PayoutStatus.PAID)
+            expect(after.metadata).toEqual({ unattributed_at_upgrade: true })
+            const { data: links } = await query.graph({
+              entity: "order_payout",
+              fields: ["order_id"],
+              filters: { payout_id: legacy.id },
+            })
+            expect(links).toHaveLength(0)
+
+            expect(await name(order.id, legacy.id)).toEqual("named")
           })
 
           it("refuses a payout already linked to another order", async () => {

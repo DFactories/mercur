@@ -26,7 +26,7 @@ import {
   UnattributedPayout,
   commissionLineFilters,
   coveredByUnattributedPayout,
-  grossTotalOf,
+  legacyPayoutAmountOf,
 } from "../utils/payout-amounts"
 
 export type LinkLegacyPayoutOrderWorkflowInput = {
@@ -109,18 +109,15 @@ export const validateLegacyPayoutOrderStep = createStep(
       )
     }
 
-    const commission = commission_lines.reduce<BigNumberInput>((acc, line) => MathBN.add(acc, line.amount ?? 0), 0)
-    const expected = [MathBN.sub(order.total, commission), MathBN.sub(grossTotalOf(order), commission)]
-    if (!force && !expected.some((amount) => MathBN.eq(payout.amount, amount))) {
+    const { matches, expected } = legacyPayoutAmountOf(order, commission_lines, payout.amount)
+    if (!matches && force !== true) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
-        `Payout ${payout.id} paid ${MathBN.convert(payout.amount).toString()}, but order ${order.id} comes to ${MathBN.convert(
-          expected[0]
-        ).toString()} after commission; pass force to name it anyway`
+        `Payout ${payout.id} paid ${MathBN.convert(payout.amount).toString()}, but order ${order.id} comes to ${expected} after commission; pass force to name it anyway`
       )
     }
 
-    return new StepResponse(void 0)
+    return new StepResponse({ forced: !matches, expected_amount: expected })
   }
 )
 
@@ -137,7 +134,9 @@ export const linkLegacyPayoutOrderWorkflow = createWorkflow(
   function (input: LinkLegacyPayoutOrderWorkflowInput) {
     const lockKey = transform({ input }, ({ input }) => `legacy-payout-order:${input.payout_id}`)
 
-    acquireLockStep({ key: lockKey, timeout: 10, ttl: 60 }).config({ name: "legacy-payout-acquire-lock" })
+    acquireLockStep({ key: lockKey, timeout: 10, ttl: 60, executeOnSubWorkflow: true }).config({
+      name: "legacy-payout-acquire-lock",
+    })
 
     const { data: payout } = useQueryGraphStep({
       entity: "payout",
@@ -196,7 +195,7 @@ export const linkLegacyPayoutOrderWorkflow = createWorkflow(
       return data
     })
 
-    validateLegacyPayoutOrderStep(
+    const checked = validateLegacyPayoutOrderStep(
       transform(
         { input, payout, order, existing, links, commissionLines },
         ({ input, payout, order, existing, links, commissionLines }) => ({
@@ -218,19 +217,20 @@ export const linkLegacyPayoutOrderWorkflow = createWorkflow(
     ])
 
     const updated = updatePayoutsStep(
-      transform({ input, payout }, ({ input, payout }) => [
+      transform({ input, payout, checked }, ({ input, payout, checked }) => [
         {
           id: input.payout_id,
           order_id: input.order_id,
           metadata: {
             ...((payout as unknown as LegacyPayout).metadata ?? {}),
             order_named_after_upgrade: true,
+            ...(checked.forced ? { order_named_with_force: true, expected_amount: checked.expected_amount } : {}),
           },
         },
       ])
     )
 
-    releaseLockStep({ key: lockKey }).config({ name: "legacy-payout-release-lock" })
+    releaseLockStep({ key: lockKey, executeOnSubWorkflow: true }).config({ name: "legacy-payout-release-lock" })
 
     return new WorkflowResponse(transform({ updated }, ({ updated }) => updated[0] as PayoutDTO))
   }

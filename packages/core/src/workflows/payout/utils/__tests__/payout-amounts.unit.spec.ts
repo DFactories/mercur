@@ -1,3 +1,4 @@
+import { MathBN } from "@medusajs/framework/utils"
 import { PayoutStatus, PayoutStatusReason } from "@mercurjs/types"
 
 import { fulfillmentReached } from "../fulfillment-status"
@@ -7,6 +8,7 @@ import {
   decideOrderPayout,
   decideReversal,
   grossTotalOf,
+  legacyPayoutAmountOf,
   planOrderPayouts,
 } from "../payout-amounts"
 import { sentToProvider } from "../sent-to-provider"
@@ -276,6 +278,37 @@ describe("grossTotalOf", () => {
   it("is the total when nothing was refunded", () => {
     expect(Number(grossTotalOf({ total: 100, credit_lines: [] }))).toBe(100)
     expect(Number(grossTotalOf({ total: 100 }))).toBe(100)
+  })
+})
+
+describe("legacyPayoutAmountOf", () => {
+  it("matches what the 2.3 line paid although Medusa keeps the total at 20 decimal places", () => {
+    const order = { total: MathBN.convert("1234567.000000000000000000004"), currency_code: "irr", credit_lines: [] }
+
+    expect(legacyPayoutAmountOf(order, [{ amount: 61728 }], 1172839)).toEqual({ matches: true, expected: "1172839" })
+    expect(legacyPayoutAmountOf(order, [{ amount: 61728 }], 1172838).matches).toBe(false)
+  })
+
+  it("rounds to the currency's own precision", () => {
+    const order = { total: MathBN.convert("100.004"), currency_code: "eur", credit_lines: [] }
+
+    expect(legacyPayoutAmountOf(order, [{ amount: 10 }], 90)).toEqual({ matches: true, expected: "90.00" })
+    expect(legacyPayoutAmountOf(order, [{ amount: 10 }], 90.01).matches).toBe(false)
+  })
+
+  it("matches the total before a refund booked after the payout, never one with store credit added back", () => {
+    const order = {
+      total: 80,
+      currency_code: "eur",
+      credit_lines: [
+        { amount: 20, reference: "payment_collection" },
+        { amount: 5, reference: "store_credit" },
+      ],
+    }
+
+    expect(legacyPayoutAmountOf(order, [{ amount: 10 }], 70)).toEqual({ matches: true, expected: "70.00" })
+    expect(legacyPayoutAmountOf(order, [{ amount: 10 }], 90).matches).toBe(true)
+    expect(legacyPayoutAmountOf(order, [{ amount: 10 }], 95).matches).toBe(false)
   })
 })
 

@@ -238,6 +238,31 @@ export function grossTotalOf(order: Pick<PayoutOrder, "total" | "credit_lines">)
     .reduce<BigNumberInput>((acc, line) => MathBN.add(acc, line.amount), order.total)
 }
 
+/**
+ * What the 2.3 line paid for an order is `total - commission`, stored as a JS
+ * number, while Medusa keeps totals at 20 decimal places (a tax-inclusive line
+ * leaves a tail like 1234567.000000000000000000004). So both sides are compared
+ * at the currency's precision. The total before refunds counts too, for a
+ * refund booked after that payout.
+ */
+export function legacyPayoutAmountOf(
+  order: Pick<PayoutOrder, "total" | "credit_lines" | "currency_code">,
+  commission_lines: Pick<CommissionLine, "amount">[],
+  paid: BigNumberInput
+): { matches: boolean; expected: string } {
+  const digits = getCurrencyDecimalDigits(order.currency_code)
+  const commission = commission_lines.reduce<BigNumberInput>((acc, line) => MathBN.add(acc, line.amount ?? 0), 0)
+  const expected = [order.total, grossTotalOf(order)].map((total) =>
+    MathBN.convert(MathBN.sub(total, commission), digits)
+  )
+  const paidRounded = MathBN.convert(paid, digits)
+
+  return {
+    matches: expected.some((amount) => MathBN.eq(paidRounded, amount)),
+    expected: expected[0].toFixed(digits),
+  }
+}
+
 export function paymentStateOf(order: Pick<PayoutOrder, "payment_collections">): PaymentState {
   const payments = (order.payment_collections ?? []).flatMap((c) => c.payments ?? [])
   const payment = payments.find((p) => !p.canceled_at) ?? payments[0]
