@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next"
 import { Filter } from "../../../components/table/data-table"
+import { attributeFeatures } from "../../../lib/attribute-features"
 
 export const useAttributeTableFilters = () => {
   const { t } = useTranslation()
@@ -55,5 +56,10 @@ export const useAttributeTableFilters = () => {
     type: "date" as const,
   }))
 
-  return [filterableFilter, internalFilter, scopeFilter, ...dateFilters]
+  return [
+    filterableFilter,
+    internalFilter,
+    ...(attributeFeatures.variantLevel ? [scopeFilter] : []),
+    ...dateFilters,
+  ]
 }

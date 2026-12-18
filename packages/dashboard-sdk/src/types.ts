@@ -81,6 +81,28 @@ export interface MercurConfig {
          */
         version?: boolean
     }
+    /**
+     * Product attribute features added in Mercur 2.5.0. Each one stays hidden
+     * in both panels until the marketplace turns it on.
+     */
+    attributes?: {
+        /**
+         * Variant-level attributes: the Level choice when the operator creates an
+         * attribute, and the variant attributes section on variant pages.
+         * @default false
+         */
+        variantLevel?: boolean
+        /**
+         * The Date attribute type in the operator's type choice.
+         * @default false
+         */
+        dateType?: boolean
+        /**
+         * A validation pattern and message on text and unit attributes.
+         * @default false
+         */
+        valuePattern?: boolean
+    }
 }
 
 export interface BuiltMercurConfig extends MercurConfig {
@@ -101,6 +123,11 @@ export interface BuiltMercurConfig extends MercurConfig {
     topbar: {
         feedback: boolean
         version: boolean
+    }
+    attributes: {
+        variantLevel: boolean
+        dateType: boolean
+        valuePattern: boolean
     }
 }
 

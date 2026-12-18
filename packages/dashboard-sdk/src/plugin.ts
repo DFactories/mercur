@@ -653,6 +653,11 @@ export function mercurDashboardPlugin(pluginConfig: MercurConfig): Vite.Plugin {
                     (telemetryEnabled && !envTelemetryDisabled),
                 version: pluginConfig.topbar?.version ?? true,
             };
+            const attributes = {
+                variantLevel: pluginConfig.attributes?.variantLevel ?? false,
+                dateType: pluginConfig.attributes?.dateType ?? false,
+                valuePattern: pluginConfig.attributes?.valuePattern ?? false,
+            };
 
             config = {
                 ...pluginConfig,
@@ -665,6 +670,7 @@ export function mercurDashboardPlugin(pluginConfig: MercurConfig): Vite.Plugin {
                 imageLimit,
                 imageFormats: pluginConfig.imageFormats ?? DEFAULT_IMAGE_FORMATS,
                 topbar,
+                attributes,
             };
 
             return {

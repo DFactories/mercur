@@ -10,6 +10,7 @@ import {
 } from "@mercurjs/dashboard-shared";
 import { TwoColumnPageSkeleton } from "../../../components/common/skeleton";
 import { VariantAttributeSection } from "./components/variant-attribute-section";
+import { attributeFeatures } from "../../../lib/attribute-features";
 import { VariantGeneralSection } from "./components/variant-general-section";
 import { variantLoader } from "./loader";
 
@@ -58,11 +59,11 @@ export const ProductVariantDetailPage = () => {
             {detailPageDefaultEntries(variant)}
           </>
         ),
-        side: (
+        side: attributeFeatures.variantLevel ? (
           <LayoutComposer.Entry id="VariantAttributeSection">
             <VariantAttributeSection variant={variant} productId={id!} />
           </LayoutComposer.Entry>
-        ),
+        ) : null,
       }}
     />
   );

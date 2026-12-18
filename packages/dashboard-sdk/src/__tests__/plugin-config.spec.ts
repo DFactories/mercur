@@ -107,3 +107,16 @@ test("MERCUR_DISABLE_TELEMETRY and DO_NOT_TRACK hide the topbar feedback button 
   process.env.DO_NOT_TRACK = "1"
   expect((await dashboardConfig()).topbar).toEqual({ feedback: false, version: true })
 })
+
+test("the attribute features added in 2.5.0 stay off unless the host turns them on", async () => {
+  expect((await dashboardConfig()).attributes).toEqual({
+    variantLevel: false,
+    dateType: false,
+    valuePattern: false,
+  })
+  expect((await dashboardConfig({ attributes: { dateType: true } })).attributes).toEqual({
+    variantLevel: false,
+    dateType: true,
+    valuePattern: false,
+  })
+})

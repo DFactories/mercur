@@ -11,6 +11,7 @@ import { useTabbedForm } from "../../../../components/tabbed-form/tabbed-form";
 import { defineTabMeta } from "../../../../components/tabbed-form/types";
 import { useDocumentDirection } from "../../../../hooks/use-document-direction";
 import { ATTRIBUTE_SCOPE_OPTIONS } from "../../attribute-edit/schema";
+import { attributeFeatures } from "../../../../lib/attribute-features";
 
 type AttributeCreateFormValues = {
   name: string;
@@ -94,39 +95,41 @@ const Root = () => {
           )}
         />
 
-        <Form.Field
-          control={form.control}
-          name="scope"
-          render={({ field }) => (
-            <Form.Item data-testid="attribute-create-scope-item">
-              <Form.Label tooltip={t("attributes.fields.scopeHint")}>
-                {t("attributes.fields.scope")}
-              </Form.Label>
-              <Form.Control>
-                <RadioGroup
-                  dir={direction}
-                  className="flex gap-y-3"
-                  {...field}
-                  value={field.value}
-                  onValueChange={field.onChange}
-                  data-testid="attribute-create-scope-radio-group"
-                >
-                  {ATTRIBUTE_SCOPE_OPTIONS.map((option) => (
-                    <RadioGroup.ChoiceBox
-                      key={option}
-                      value={option}
-                      label={t(`attributes.scope.${option}`)}
-                      description={t(`attributes.scopeDescription.${option}`)}
-                      className={clx("basis-1/2")}
-                      data-testid={`attribute-create-scope-option-${option}`}
-                    />
-                  ))}
-                </RadioGroup>
-              </Form.Control>
-              <Form.ErrorMessage />
-            </Form.Item>
-          )}
-        />
+        {attributeFeatures.variantLevel && (
+          <Form.Field
+            control={form.control}
+            name="scope"
+            render={({ field }) => (
+              <Form.Item data-testid="attribute-create-scope-item">
+                <Form.Label tooltip={t("attributes.fields.scopeHint")}>
+                  {t("attributes.fields.scope")}
+                </Form.Label>
+                <Form.Control>
+                  <RadioGroup
+                    dir={direction}
+                    className="flex gap-y-3"
+                    {...field}
+                    value={field.value}
+                    onValueChange={field.onChange}
+                    data-testid="attribute-create-scope-radio-group"
+                  >
+                    {ATTRIBUTE_SCOPE_OPTIONS.map((option) => (
+                      <RadioGroup.ChoiceBox
+                        key={option}
+                        value={option}
+                        label={t(`attributes.scope.${option}`)}
+                        description={t(`attributes.scopeDescription.${option}`)}
+                        className={clx("basis-1/2")}
+                        data-testid={`attribute-create-scope-option-${option}`}
+                      />
+                    ))}
+                  </RadioGroup>
+                </Form.Control>
+                <Form.ErrorMessage />
+              </Form.Item>
+            )}
+          />
+        )}
 
         <div className="flex flex-col gap-y-4">
           <SwitchBox
