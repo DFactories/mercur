@@ -114,12 +114,23 @@ const RETRIABLE = [PayoutStatus.FAILED, PayoutStatus.ON_HOLD]
  */
 export const UNATTRIBUTED_PAYOUT_STATUSES = [PayoutStatus.PAID, PayoutStatus.PROCESSING, PayoutStatus.PENDING]
 
-export const UNATTRIBUTED_PAYOUT_FIELDS = ["id", "status", "account_id", "created_at", "seller.id"]
+export const UNATTRIBUTED_PAYOUT_FIELDS = ["id", "status", "account_id", "created_at", "metadata", "seller.id"]
+
+/**
+ * Set by backfill-payout-orders. `unattributed_at_upgrade` marks a payout it
+ * could not tie to any order; `duplicate_of_order_id` marks a further payout of
+ * an order that already has its settled one, so it covers no other order.
+ */
+export const LegacyPayoutMetadata = {
+  UNATTRIBUTED: "unattributed_at_upgrade",
+  DUPLICATE_OF: "duplicate_of_order_id",
+} as const
 
 export type UnattributedPayout = {
   id: string
   account_id?: string | null
   created_at?: Date | string | null
+  metadata?: Record<string, unknown> | null
   seller?: { id: string } | null
 }
 
@@ -140,6 +151,9 @@ export function coveredByUnattributedPayout(
   const placedAt = order.created_at ? new Date(order.created_at).getTime() : null
 
   return unattributed.some((payout) => {
+    if (payout.metadata?.[LegacyPayoutMetadata.DUPLICATE_OF]) {
+      return false
+    }
     const sameSeller =
       payout.seller?.id === seller.id ||
       (!!payout.account_id && payout.account_id === seller.payout_account?.id)
@@ -387,6 +401,7 @@ export type OrderPayoutsPlan = {
     data: Record<string, unknown>
   }[]
   counts: Record<string, number>
+  unattributed_order_ids: string[]
 }
 
 /**
@@ -405,7 +420,7 @@ export function planOrderPayouts(input: {
 }): OrderPayoutsPlan {
   const commissions = commissionTotalsOf(input.orders, input.commission_lines)
   const existing = new Map(input.payouts.map((payout) => [payout.order_id as string, payout]))
-  const plan: OrderPayoutsPlan = { create: [], update: [], counts: {} }
+  const plan: OrderPayoutsPlan = { create: [], update: [], counts: {}, unattributed_order_ids: [] }
   const statuses: string[] = []
 
   for (const order of input.orders) {
@@ -416,6 +431,7 @@ export function planOrderPayouts(input: {
 
     if (coveredByUnattributedPayout(order, input.unattributed_payouts ?? [])) {
       statuses.push("unattributed_payout")
+      plan.unattributed_order_ids.push(order.id)
       continue
     }
 

@@ -213,6 +213,13 @@ describe("planOrderPayouts", () => {
       expect(result.create).toHaveLength(0)
       expect(result.update).toHaveLength(0)
       expect(result.counts).toEqual({ unattributed_payout: 1 })
+      expect(result.unattributed_order_ids).toEqual(["order_1"])
+    })
+
+    it("ignores a further payout of an order that already has its settled one", () => {
+      const result = plan([placed("2026-10-20T00:00:00Z")], [{ ...legacy, metadata: { duplicate_of_order_id: "order_9" } }])
+      expect(result.create).toHaveLength(1)
+      expect(result.unattributed_order_ids).toEqual([])
     })
 
     it("does not re-decide an on-hold payout of such an order", () => {

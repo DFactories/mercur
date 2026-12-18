@@ -37,6 +37,8 @@ export type CreateOrderPayoutsWorkflowInput = {
 export type CreateOrderPayoutsWorkflowOutput = {
   counts: Record<string, number>
   payouts: PayoutDTO[]
+  /** Orders skipped until a pre-upgrade payout names its order (linkLegacyPayoutOrderWorkflow). */
+  unattributed_order_ids: string[]
 }
 
 export const createOrderPayoutsWorkflowId = "create-order-payouts"
@@ -140,6 +142,7 @@ export const createOrderPayoutsWorkflow: ReturnWorkflow<
   const output = transform({ plan, payouts }, ({ plan, payouts }): CreateOrderPayoutsWorkflowOutput => ({
     counts: plan.counts,
     payouts,
+    unattributed_order_ids: plan.unattributed_order_ids,
   }))
 
   const payoutsCreated = createHook("payoutsCreated", {

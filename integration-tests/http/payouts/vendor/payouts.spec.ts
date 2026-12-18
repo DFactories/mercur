@@ -23,6 +23,7 @@ import { createVendorProduct } from "../../../helpers/create-product"
 import {
   createOrderPayoutsWorkflow,
   createPayoutAccountWorkflow,
+  linkLegacyPayoutOrderWorkflow,
   createPayoutReversalsWorkflow,
 } from "@mercurjs/core/workflows"
 
@@ -459,38 +460,91 @@ medusaIntegrationTestRunner({
 
         // The 2.3 line's system provider stored no order on a payout, so the
         // upgrade cannot tell which order such a paid payout settled.
-        it("skips the orders a pre-upgrade payout naming no order may have settled", async () => {
-          const before = await capture(await placeOrder(1))
-          const {
-            data: [withAccount],
-          } = await query.graph({
-            entity: "seller",
-            fields: ["payout_account.id"],
-            filters: { id: seller.id },
-          })
-          const legacy = await payoutService.createPayouts({
-            account_id: withAccount.payout_account.id,
-            amount: 1,
-            currency_code: before.currency_code,
-            status: PayoutStatus.PAID,
-            data: {},
-          })
-          await appContainer.resolve(ContainerRegistrationKeys.LINK).create({
-            [MercurModules.PAYOUT]: { payout_id: legacy.id },
-            [MercurModules.SELLER]: { seller_id: seller.id },
-          })
-          const after = await capture(await placeOrder(1))
+        describe("a pre-upgrade payout that names no order", () => {
+          const legacyPayout = async (currencyCode: string) => {
+            const {
+              data: [withAccount],
+            } = await query.graph({
+              entity: "seller",
+              fields: ["payout_account.id"],
+              filters: { id: seller.id },
+            })
+            const legacy = await payoutService.createPayouts({
+              account_id: withAccount.payout_account.id,
+              amount: 1,
+              currency_code: currencyCode,
+              status: PayoutStatus.PAID,
+              data: {},
+              metadata: { unattributed_at_upgrade: true },
+            })
+            await appContainer.resolve(ContainerRegistrationKeys.LINK).create({
+              [MercurModules.PAYOUT]: { payout_id: legacy.id },
+              [MercurModules.SELLER]: { seller_id: seller.id },
+            })
+            return legacy
+          }
 
-          const { result } = await payOut([before.id, after.id])
+          it("holds back the seller's orders placed before it", async () => {
+            const before = await capture(await placeOrder(1))
+            await legacyPayout(before.currency_code)
+            const after = await capture(await placeOrder(1))
 
-          expect(result.counts).toEqual({ unattributed_payout: 1, [PayoutStatus.PENDING]: 1 })
-          expect(result.payouts.map((payout: any) => payout.order_id)).toEqual([after.id])
-          expect(await payoutService.listPayouts({ order_id: before.id })).toHaveLength(0)
+            const { result } = await payOut([before.id, after.id])
 
-          await payoutService.updatePayouts({ id: legacy.id, order_id: before.id })
-          const again = await payOut([before.id])
-          expect(again.result.payouts).toHaveLength(0)
-          expect(await payoutService.listPayouts({ order_id: before.id })).toHaveLength(1)
+            expect(result.counts).toEqual({ unattributed_payout: 1, [PayoutStatus.PENDING]: 1 })
+            expect(result.unattributed_order_ids).toEqual([before.id])
+            expect(result.payouts.map((payout: any) => payout.order_id)).toEqual([after.id])
+            expect(await payoutService.listPayouts({ order_id: before.id })).toHaveLength(0)
+          })
+
+          it("releases the other orders once it names its order", async () => {
+            const unpaid = await capture(await placeOrder(1))
+            const paidOnOldLine = await capture(await placeOrder(1))
+            const legacy = await legacyPayout(unpaid.currency_code)
+
+            const held = await payOut([unpaid.id, paidOnOldLine.id])
+            expect(held.result.unattributed_order_ids).toEqual([unpaid.id, paidOnOldLine.id])
+
+            const { result: named } = await linkLegacyPayoutOrderWorkflow(appContainer).run({
+              input: { payout_id: legacy.id, order_id: paidOnOldLine.id },
+            })
+            expect(named.order_id).toEqual(paidOnOldLine.id)
+
+            const { result } = await payOut([unpaid.id, paidOnOldLine.id])
+            expect(result.unattributed_order_ids).toEqual([])
+            expect(result.payouts.map((payout: any) => payout.order_id)).toEqual([unpaid.id])
+            expect(await payoutService.listPayouts({ order_id: paidOnOldLine.id })).toHaveLength(1)
+          })
+
+          it("names only an order of its seller that has no payout and was placed before it", async () => {
+            const order = await capture(await placeOrder(1))
+            const legacy = await legacyPayout(order.currency_code)
+            const later = await capture(await placeOrder(1))
+            const name = (orderId: string, payoutId = legacy.id) =>
+              linkLegacyPayoutOrderWorkflow(appContainer)
+                .run({ input: { payout_id: payoutId, order_id: orderId } })
+                .then(
+                  () => "named",
+                  (error: Error) => error.message
+                )
+
+            expect(await name(later.id)).toContain("was made before the order was placed")
+
+            const aborted = await payoutService.createPayouts({
+              account_id: legacy.account_id,
+              amount: 1,
+              currency_code: order.currency_code,
+              status: PayoutStatus.ABORTED,
+              data: {},
+              metadata: { unattributed_at_upgrade: true },
+            })
+            expect(await name(order.id, aborted.id)).toContain("moved no money")
+
+            const paidOut = await payOut([later.id])
+            expect(await name(later.id, paidOut.result.payouts[0].id)).toContain("already names order")
+            expect(await name(later.id)).toContain("already has payout")
+            expect(await name(order.id)).toEqual("named")
+          })
         })
 
         it("reverses the refunded share net of its commission", async () => {

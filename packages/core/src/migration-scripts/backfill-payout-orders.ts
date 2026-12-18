@@ -6,6 +6,7 @@ import {
   compressName,
 } from "@medusajs/framework/utils"
 import OrderPayoutLink from "../links/order-payout-link"
+import { LegacyPayoutMetadata } from "../workflows/payout/utils/payout-amounts"
 
 type PgConnection = {
   transaction: <T>(
@@ -52,7 +53,7 @@ export default async function backfillPayoutOrders({ container }: ExecArgs) {
   const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
   const linkTable = resolveLinkTableName()
 
-  const { moved, unattributed } = await knex.transaction(async (trx) => {
+  const { moved, duplicated, unattributed } = await knex.transaction(async (trx) => {
     await trx.raw(
       `CREATE TEMP TABLE "payout_order_holder" ON COMMIT DROP AS
        WITH linked AS (
@@ -102,6 +103,16 @@ export default async function backfillPayoutOrders({ container }: ExecArgs) {
        RETURNING p.id`
     )
 
+    const duplicates = await trx.raw<{ id: string }>(
+      `UPDATE "payout" p
+       SET metadata = coalesce(p.metadata, '{}'::jsonb)
+             || jsonb_build_object('${LegacyPayoutMetadata.DUPLICATE_OF}', h.order_id),
+           updated_at = now()
+       FROM "payout_order_holder" h
+       WHERE h.id = p.id AND h.position > 1
+       RETURNING p.id`
+    )
+
     const assigned = await trx.raw<{ id: string }>(
       `UPDATE "payout" p
        SET order_id = h.order_id, updated_at = now()
@@ -112,25 +123,32 @@ export default async function backfillPayoutOrders({ container }: ExecArgs) {
     )
 
     const missing = await trx.raw<{ id: string }>(
-      `SELECT p.id
-       FROM "payout" p
+      `UPDATE "payout" p
+       SET metadata = coalesce(p.metadata, '{}'::jsonb)
+             || jsonb_build_object('${LegacyPayoutMetadata.UNATTRIBUTED}', true),
+           updated_at = now()
        WHERE p.deleted_at IS NULL
          AND p.order_id IS NULL
          AND NOT EXISTS (SELECT 1 FROM "payout_order_holder" h WHERE h.id = p.id)
-       ORDER BY p.created_at, p.id`
+       RETURNING p.id, p.created_at`
     )
 
     return {
       moved: cleared.rows.length + assigned.rows.length,
-      unattributed: missing.rows.map((row) => row.id),
+      duplicated: duplicates.rows.length,
+      unattributed: (missing.rows as Array<{ id: string; created_at: Date }>)
+        .sort((a, b) => +new Date(a.created_at) - +new Date(b.created_at) || a.id.localeCompare(b.id))
+        .map((row) => row.id),
     }
   })
 
-  logger.info(`backfill-payout-orders: updated order_id on ${moved} payout(s)`)
+  logger.info(
+    `backfill-payout-orders: updated order_id on ${moved} payout(s), marked ${duplicated} further payout(s) of an already settled order`
+  )
 
   if (unattributed.length) {
     logger.warn(
-      `backfill-payout-orders: ${unattributed.length} payout(s) name no order. Until each names its order, createOrderPayoutsWorkflow skips its seller's orders placed before it (counted as unattributed_payout): ${unattributed
+      `backfill-payout-orders: ${unattributed.length} payout(s) name no order. Until each names its order (linkLegacyPayoutOrderWorkflow), createOrderPayoutsWorkflow skips its seller's orders placed before it and they cannot be retried: ${unattributed
         .slice(0, UNATTRIBUTED_LOG_LIMIT)
         .join(", ")}${unattributed.length > UNATTRIBUTED_LOG_LIMIT ? ", …" : ""}`
     )
