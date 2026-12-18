@@ -55,8 +55,10 @@ export const PATCHES: PatchEntry[] = [
       "compensation, so it needs fulfillmentDelivered.",
   },
   {
-    file: "@medusajs+core-flows@2.22.3-line-offer-price.patch",
+    file: "@medusajs+core-flows@2.23.2-line-offer-price.patch",
     package: "@medusajs/core-flows",
+    // Regenerated against 2.23.2; the target file is byte-identical in 2.22.3
+    // (blob 4e89285), so the range still starts there.
     compatible: { from: "2.22.3", to: "2.24.0" },
     reason:
       "getVariantsAndItemsWithPrices builds every line's pricing context from one " +
