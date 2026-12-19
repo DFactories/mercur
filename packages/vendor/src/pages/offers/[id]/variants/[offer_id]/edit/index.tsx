@@ -12,6 +12,7 @@ import { RouteDrawer, useRouteModal } from "../../../../../../components/modals"
 import { KeyboundForm } from "../../../../../../components/utilities/keybound-form"
 import { useOfferConditions } from "../../../../../../hooks/api/offer-conditions"
 import { useOffer, useUpdateOffer } from "../../../../../../hooks/api/offers"
+import { offerFeatures } from "../../../../../../lib/offer-features"
 import { useDocumentDirection } from "../../../../../../hooks/use-document-direction"
 import { OFFER_VARIANT_DETAIL_FIELDS } from "../../../../common/constants"
 import { OfferDetail } from "../../../../common/types"
@@ -94,33 +95,35 @@ const EditOfferVariantForm = ({ offer }: { offer: OfferDetail }) => {
             )}
           />
 
-          <Form.Field
-            control={form.control}
-            name="condition_id"
-            render={({ field: { ref, onChange, ...field } }) => (
-              <Form.Item>
-                <Form.Label>{t("offers.fields.condition")}</Form.Label>
-                <Form.Control>
-                  <Select {...field} onValueChange={onChange} dir={dir}>
-                    <Select.Trigger
-                      ref={ref}
-                      data-testid="offer-variant-edit-form-condition-select"
-                    >
-                      <Select.Value placeholder={offer.condition?.label} />
-                    </Select.Trigger>
-                    <Select.Content>
-                      {(offer_conditions ?? []).map((condition) => (
-                        <Select.Item key={condition.id} value={condition.id}>
-                          {condition.label}
-                        </Select.Item>
-                      ))}
-                    </Select.Content>
-                  </Select>
-                </Form.Control>
-                <Form.ErrorMessage />
-              </Form.Item>
-            )}
-          />
+          {offerFeatures.conditions && (
+            <Form.Field
+              control={form.control}
+              name="condition_id"
+              render={({ field: { ref, onChange, ...field } }) => (
+                <Form.Item>
+                  <Form.Label>{t("offers.fields.condition")}</Form.Label>
+                  <Form.Control>
+                    <Select {...field} onValueChange={onChange} dir={dir}>
+                      <Select.Trigger
+                        ref={ref}
+                        data-testid="offer-variant-edit-form-condition-select"
+                      >
+                        <Select.Value placeholder={offer.condition?.label} />
+                      </Select.Trigger>
+                      <Select.Content>
+                        {(offer_conditions ?? []).map((condition) => (
+                          <Select.Item key={condition.id} value={condition.id}>
+                            {condition.label}
+                          </Select.Item>
+                        ))}
+                      </Select.Content>
+                    </Select>
+                  </Form.Control>
+                  <Form.ErrorMessage />
+                </Form.Item>
+              )}
+            />
+          )}
 
           <Form.Field
             control={form.control}

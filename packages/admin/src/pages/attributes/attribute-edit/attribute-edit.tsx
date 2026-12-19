@@ -11,6 +11,7 @@ import { SwitchBox } from "../../../components/common/switch-box";
 import { HandleInput } from "../../../components/inputs/handle-input";
 import { RouteDrawer, useRouteModal } from "../../../components/modals";
 import { KeyboundForm } from "../../../components/utilities/keybound-form";
+import { attributeFeatures } from "../../../lib/attribute-features";
 import {
   useProductAttribute,
   useUpdateProductAttribute,
@@ -45,7 +46,8 @@ const AttributeEditForm = ({ attribute }: AttributeEditFormProps) => {
     },
   });
 
-  const supportsPattern = PATTERN_TYPES.includes(attribute.type);
+  const supportsPattern =
+    attributeFeatures.valuePattern && PATTERN_TYPES.includes(attribute.type);
 
   const { mutateAsync, isPending: isMutating } = useUpdateProductAttribute(
     attribute.id,

@@ -3,6 +3,10 @@ import { useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
 import { AttributeScope, AttributeType } from "@mercurjs/types"
+import {
+  attributeFeatures,
+  offeredAttributeTypes,
+} from "../../../../lib/attribute-features"
 import { Form } from "../../../../components/common/form"
 import { SwitchBox } from "../../../../components/common/switch-box"
 import { useTabbedForm } from "../../../../components/tabbed-form/tabbed-form"
@@ -74,7 +78,7 @@ const Root = () => {
                     />
                   </Select.Trigger>
                   <Select.Content>
-                    {ATTRIBUTE_TYPE_OPTIONS.map((option) => (
+                    {offeredAttributeTypes(ATTRIBUTE_TYPE_OPTIONS).map((option) => (
                       <Select.Item
                         key={option}
                         value={option}
@@ -101,7 +105,7 @@ const Root = () => {
           />
         )}
 
-        {PATTERN_TYPES.includes(type) && (
+        {attributeFeatures.valuePattern && PATTERN_TYPES.includes(type) && (
           <AttributeValidationFields />
         )}
 

@@ -12,6 +12,7 @@ import { RouteDrawer, useRouteModal } from "../../../../../components/modals"
 import { KeyboundForm } from "../../../../../components/utilities/keybound-form"
 import { useShippingProfiles } from "../../../../../hooks/api/shipping-profiles"
 import { useUpdateOffer } from "../../../../../hooks/api/offers"
+import { offerFeatures } from "../../../../../lib/offer-features"
 import { useDocumentDirection } from "../../../../../hooks/use-document-direction"
 import { OfferDetail } from "../../../common/types"
 import { EditOfferSchema } from "./schema"
@@ -48,9 +49,13 @@ export const EditOfferForm = ({ offer }: Props) => {
       {
         sku: values.sku,
         shipping_profile_id: values.shipping_profile_id,
-        leadtime_to_ship: values.leadtime_to_ship
-          ? Number(values.leadtime_to_ship)
-          : null,
+        ...(offerFeatures.leadtime
+          ? {
+              leadtime_to_ship: values.leadtime_to_ship
+                ? Number(values.leadtime_to_ship)
+                : null,
+            }
+          : {}),
         metadata: values.metadata ?? undefined,
       },
       {
@@ -126,36 +131,38 @@ export const EditOfferForm = ({ offer }: Props) => {
             />
           </ExtendableFormField>
 
-          <ExtendableFormField
-            model="offer"
-            zone="edit"
-            id="leadtime_to_ship"
-            control={form.control}
-            data={offer}
-          >
-            <Form.Field
+          {offerFeatures.leadtime && (
+            <ExtendableFormField
+              model="offer"
+              zone="edit"
+              id="leadtime_to_ship"
               control={form.control}
-              name="leadtime_to_ship"
-              render={({ field }) => (
-                <Form.Item>
-                  <Form.Label optional>{t("offers.fields.leadtime")}</Form.Label>
-                  <Form.Control>
-                    <Input
-                      type="number"
-                      min={0}
-                      step={1}
-                      inputMode="numeric"
-                      placeholder={t("offers.fields.storeDefault")}
-                      {...field}
-                      data-testid="offer-edit-form-leadtime-input"
-                    />
-                  </Form.Control>
-                  <Form.Hint>{t("offers.fields.leadtimeHint")}</Form.Hint>
-                  <Form.ErrorMessage />
-                </Form.Item>
-              )}
-            />
-          </ExtendableFormField>
+              data={offer}
+            >
+              <Form.Field
+                control={form.control}
+                name="leadtime_to_ship"
+                render={({ field }) => (
+                  <Form.Item>
+                    <Form.Label optional>{t("offers.fields.leadtime")}</Form.Label>
+                    <Form.Control>
+                      <Input
+                        type="number"
+                        min={0}
+                        step={1}
+                        inputMode="numeric"
+                        placeholder={t("offers.fields.storeDefault")}
+                        {...field}
+                        data-testid="offer-edit-form-leadtime-input"
+                      />
+                    </Form.Control>
+                    <Form.Hint>{t("offers.fields.leadtimeHint")}</Form.Hint>
+                    <Form.ErrorMessage />
+                  </Form.Item>
+                )}
+              />
+            </ExtendableFormField>
+          )}
 
           <FormExtensionZone
             model="offer"

@@ -14,6 +14,7 @@ import { useSearchParams } from "react-router-dom";
 import { RouteFocusModal, useRouteModal } from "../../../../components/modals";
 import { TabbedForm } from "../../../../components/tabbed-form/tabbed-form";
 import { useOfferConditions } from "../../../../hooks/api/offer-conditions";
+import { offerFeatureFields } from "../../../../lib/offer-features";
 import { useBulkCreateOffers } from "../../../../hooks/api/offers";
 import { castNumber } from "../../../../lib/cast-number";
 import { useProducts } from "../../../../hooks/api/products";
@@ -384,10 +385,7 @@ export const CreateOfferForm = () => {
           sku,
           variant_id: row.variant_id,
           shipping_profile_id: row.shipping_profile_id,
-          ...(row.condition_id ? { condition_id: row.condition_id } : {}),
-          ...(row.leadtime_to_ship !== "" && row.leadtime_to_ship !== undefined
-            ? { leadtime_to_ship: Number(row.leadtime_to_ship) }
-            : {}),
+          ...offerFeatureFields(row),
           ...(stockHidden ? { manage_inventory: false } : {}),
           prices,
           inventory_items: [
