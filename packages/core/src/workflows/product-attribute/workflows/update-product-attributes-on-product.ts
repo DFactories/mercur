@@ -18,6 +18,7 @@ import {
   useQueryGraphStep,
 } from "@medusajs/medusa/core-flows"
 import {
+  AttributeScope,
   AttributeType,
   CreateProductAttributeValueDTO,
   MercurModules,
@@ -33,9 +34,12 @@ import {
   createProductAttributeValuesStep,
   renameScopedAttributesStep,
   type ScopedAxisValuesPlan,
+  SCALAR_VALUE_TYPES,
   syncScopedAxisValuesStep,
   updateProductAttributeValuesStep,
+  validateProductAttributesScopeStep,
   validateProductAttributeValueRefsStep,
+  validateProductAttributeValuesStep,
 } from "../steps"
 
 export type UpdateProductAttributesOnProductWorkflowInput = {
@@ -65,16 +69,33 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
         "id",
         "name",
         "type",
+        "scope",
         "is_variant_axis",
         "product_id",
         "product_option_id",
+        "validation",
         "values.id",
         "values.name",
         "values.product_option_value_id",
       ],
     }).config({ name: "upd-pa-attributes" })
 
-    validateProductAttributeValueRefsStep(
+    validateProductAttributesScopeStep(
+      transform({ attributesQuery }, ({ attributesQuery }) => {
+        const attributes = (attributesQuery.data ?? []) as ProductAttributeDTO[]
+        return {
+          expected: AttributeScope.PRODUCT,
+          requested_ids: attributes.map((a) => a.id),
+          attributes: attributes.map((a) => ({
+            id: a.id,
+            name: a.name,
+            scope: a.scope,
+          })),
+        }
+      }),
+    )
+
+    validateProductAttributeValuesStep(
       transform({ input, attributesQuery }, ({ input, attributesQuery }) => {
         const attrsById = new Map(
           ((attributesQuery.data ?? []) as ProductAttributeDTO[]).map((a) => [
@@ -84,23 +105,21 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
         )
         return input.update.flatMap((ref) => {
           const attr = attrsById.get(ref.id)
-          return attr
-            ? [
-                {
-                  product_id: input.product_id,
-                  attribute: {
-                    id: attr.id,
-                    name: attr.name,
-                    type: attr.type,
-                    product_id: attr.product_id,
-                    value_ids: (attr.values ?? []).map((v) => v.id),
-                  },
-                  value_ids: (ref.add ?? []).filter(
-                    (a): a is string => typeof a === "string",
-                  ),
-                },
-              ]
-            : []
+          if (
+            ref.value === undefined ||
+            !attr ||
+            !SCALAR_VALUE_TYPES.includes(attr.type)
+          ) {
+            return []
+          }
+          return [
+            {
+              name: attr.name,
+              type: attr.type,
+              validation: attr.validation,
+              value: ref.value,
+            },
+          ]
         })
       }),
     )
@@ -149,6 +168,39 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
           }
         })
       },
+    )
+
+    validateProductAttributeValueRefsStep(
+      transform(
+        { input, attributesQuery, resolvedUpdate },
+        ({ input, attributesQuery, resolvedUpdate }) => {
+          const attrsById = new Map(
+            ((attributesQuery.data ?? []) as ProductAttributeDTO[]).map(
+              (a) => [a.id, a],
+            ),
+          )
+          return resolvedUpdate.flatMap((ref) => {
+            const attr = attrsById.get(ref.id)
+            return attr
+              ? [
+                  {
+                    product_id: input.product_id,
+                    attribute: {
+                      id: attr.id,
+                      name: attr.name,
+                      type: attr.type,
+                      product_id: attr.product_id,
+                      value_ids: (attr.values ?? []).map((v) => v.id),
+                    },
+                    value_ids: (ref.add ?? []).filter(
+                      (a): a is string => typeof a === "string",
+                    ),
+                  },
+                ]
+              : []
+          })
+        },
+      ),
     )
 
     // The formatter reads the selected axis subset from the pivot (native
@@ -281,10 +333,7 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
           if (!attr) {
             continue
           }
-          if (
-            attr.type === AttributeType.TEXT ||
-            attr.type === AttributeType.UNIT
-          ) {
+          if (SCALAR_VALUE_TYPES.includes(attr.type)) {
             const linkedValueIds = linkedByAttr.get(ref.id) ?? []
             if (linkedValueIds.length > 0) {
               for (const vid of linkedValueIds) {

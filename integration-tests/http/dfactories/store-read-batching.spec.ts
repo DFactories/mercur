@@ -187,11 +187,12 @@ medusaIntegrationTestRunner({
         expect(five.result.data.products).toHaveLength(5)
 
         // One read for the linked values, one for each attribute's full value
-        // set. Before: a third, discarded by the joiner, on every request.
+        // set and, since 2.5.0, one for the variants' own values. Before: one
+        // more, discarded by the joiner, on every request.
         const attributeReads = (statements: string[]) =>
           statements.filter(readsAttributeValues)
-        expect(attributeReads(one.statements)).toHaveLength(2)
-        expect(attributeReads(five.statements)).toHaveLength(2)
+        expect(attributeReads(one.statements)).toHaveLength(3)
+        expect(attributeReads(five.statements)).toHaveLength(3)
 
         for (const product of five.result.data.products as {
           attributes: {

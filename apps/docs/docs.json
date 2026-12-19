@@ -50,7 +50,8 @@
                 ]
               },
               "learn/architecture",
-              "learn/migration-to-2-0"
+              "learn/migration-to-2-0",
+              "learn/upgrading-medusa"
             ]
           },
           {
@@ -724,6 +725,13 @@
                 "pages": [
                   "references/api/store/sellers/list-sellers",
                   "references/api/store/sellers/retrieve-seller"
+                ]
+              },
+              {
+                "group": "Reviews",
+                "pages": [
+                  "references/api/store/reviews/list-product-reviews",
+                  "references/api/store/reviews/list-seller-reviews"
                 ]
               },
               {

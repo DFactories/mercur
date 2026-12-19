@@ -1,10 +1,12 @@
 import { AdditionalData } from "@medusajs/framework/types"
 import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
 import {
+  createHook,
   createWorkflow,
+  type Hook,
+  type ReturnWorkflow,
   transform,
   WorkflowResponse,
-  type ReturnWorkflow,
 } from "@medusajs/framework/workflows-sdk"
 import {
   ProductChangeActionType,
@@ -22,16 +24,22 @@ export type ProductEditDeleteProductWorkflowInput = {
   auto_confirm?: boolean
 } & AdditionalData
 
+export type ProductEditDeleteProductWorkflowHooks = [
+  Hook<"validate", { input: ProductEditDeleteProductWorkflowInput }, unknown>,
+]
+
 export const productEditDeleteProductWorkflowId =
   "product-edit-delete-product"
 
 export const productEditDeleteProductWorkflow: ReturnWorkflow<
   ProductEditDeleteProductWorkflowInput,
   ProductChangeDTO,
-  []
+  ProductEditDeleteProductWorkflowHooks
 > = createWorkflow(
   productEditDeleteProductWorkflowId,
   function (input: ProductEditDeleteProductWorkflowInput) {
+    const validate = createHook("validate", { input })
+
     const productLockKey = transform({ input }, ({ input }) =>
       productEditLockKey(input.product_id),
     )
@@ -82,6 +90,8 @@ export const productEditDeleteProductWorkflow: ReturnWorkflow<
       name: "product-edit-release-lock",
     })
 
-    return new WorkflowResponse(change)
+    return new WorkflowResponse(change, {
+      hooks: [validate],
+    })
   },
 )

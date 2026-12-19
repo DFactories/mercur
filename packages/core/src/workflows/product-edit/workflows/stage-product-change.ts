@@ -1,9 +1,11 @@
 import {
+  createHook,
   createWorkflow,
   transform,
   when,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
+import { z } from "@medusajs/framework/zod"
 import {
   acquireLockStep,
   emitEventStep,
@@ -44,13 +46,24 @@ export type StageProductChangeWorkflowInput = {
    * to it instead of opening a second request.
    */
   existing_change_id?: string | null
+  no_notification?: boolean
 }
 
 export const stageProductChangeWorkflowId = "stage-product-change"
 
+const autoConfirmResult = z
+  .object({ auto_confirm: z.boolean().optional() })
+  .optional()
+
 export const stageProductChangeWorkflow = createWorkflow(
   stageProductChangeWorkflowId,
   function (input: StageProductChangeWorkflowInput) {
+    const { data: products } = useQueryGraphStep({
+      entity: "product",
+      fields: ["id", "status"],
+      filters: transform({ input }, ({ input }) => ({ id: input.product_id })),
+    }).config({ name: "stage-product-change-load-product" })
+
     const createdChangeId = when(
       "stage-create-product-change",
       { input },
@@ -86,8 +99,9 @@ export const stageProductChangeWorkflow = createWorkflow(
 
       emitEventStep({
         eventName: ProductChangeWorkflowEvents.CREATED,
-        data: transform({ changes }, ({ changes }) => ({
+        data: transform({ input, changes }, ({ input, changes }) => ({
           id: changes[0]?.id,
+          no_notification: input.no_notification,
         })),
       }).config({ name: "emit-product-change-created" })
 
@@ -150,12 +164,49 @@ export const stageProductChangeWorkflow = createWorkflow(
         (input.existing_change_id ?? createdChangeId) as string,
     )
 
+    const { data: stagedChanges } = useQueryGraphStep({
+      entity: "product_change",
+      fields: ["*"],
+      filters: transform({ changeId }, ({ changeId }) => ({ id: changeId })),
+    }).config({ name: "stage-load-change-for-hook" })
+
+    const setAutoConfirm = createHook(
+      "setAutoConfirm",
+      {
+        product: transform({ products }, ({ products }) => products[0]),
+        product_change: transform(
+          { stagedChanges },
+          ({ stagedChanges }) => stagedChanges[0],
+        ),
+        actions: transform({ input, changeId }, ({ input, changeId }) =>
+          input.actions.map(
+            (a) =>
+              ({
+                ...a,
+                product_change_id: changeId,
+              }) as CreateProductChangeActionDTO,
+          ),
+        ),
+        created_by: input.created_by,
+      },
+      { resultValidator: autoConfirmResult },
+    )
+    const setAutoConfirmResult = setAutoConfirm.getResult()
+
+    // A save joining an open request never forces it through: the request is
+    // confirmed only if everything in it is low risk.
     autoConfirmProductChangeWorkflow.runAsStep({
-      input: transform({ changeId, input }, ({ changeId, input }) => ({
-        change_id: changeId,
-        confirmed_by: input.created_by,
-        force: !input.existing_change_id && !!input.auto_confirm,
-      })),
+      input: transform(
+        { changeId, input, setAutoConfirmResult },
+        ({ changeId, input, setAutoConfirmResult }) => ({
+          change_id: changeId,
+          confirmed_by: input.created_by,
+          no_notification: input.no_notification,
+          force:
+            !input.existing_change_id &&
+            (setAutoConfirmResult?.auto_confirm ?? !!input.auto_confirm),
+        }),
+      ),
     })
 
     // Held while deciding, so a save appending at the same moment is either
@@ -226,6 +277,7 @@ export const stageProductChangeWorkflow = createWorkflow(
         { changes },
         ({ changes }) => changes[0] as unknown as ProductChangeDTO,
       ),
+      { hooks: [setAutoConfirm] },
     )
   },
 )

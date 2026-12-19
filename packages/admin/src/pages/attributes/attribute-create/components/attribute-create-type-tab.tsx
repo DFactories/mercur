@@ -2,18 +2,29 @@ import { Heading, Select, Text } from "@medusajs/ui"
 import { useWatch } from "react-hook-form"
 import { useTranslation } from "react-i18next"
 
-import { AttributeType } from "@mercurjs/types"
+import { AttributeScope, AttributeType } from "@mercurjs/types"
+import {
+  attributeFeatures,
+  offeredAttributeTypes,
+} from "../../../../lib/attribute-features"
 import { Form } from "../../../../components/common/form"
 import { SwitchBox } from "../../../../components/common/switch-box"
 import { useTabbedForm } from "../../../../components/tabbed-form/tabbed-form"
 import { defineTabMeta } from "../../../../components/tabbed-form/types"
-import { ATTRIBUTE_TYPE_OPTIONS } from "../../attribute-edit/schema"
+import {
+  ATTRIBUTE_TYPE_OPTIONS,
+  PATTERN_TYPES,
+} from "../../attribute-edit/schema"
+import { AttributeValidationFields } from "../../common/components/attribute-validation-fields"
 import { PossibleValuesList } from "./possible-values-list"
 
 type AttributeCreateFormValues = {
   type: string
+  scope: AttributeScope
   is_variant_axis: boolean
   values?: { name: string; rank: number }[]
+  validation_pattern?: string
+  validation_message?: string
 }
 
 const ATTRIBUTE_TYPE_LABELS: Record<string, string> = {
@@ -22,6 +33,7 @@ const ATTRIBUTE_TYPE_LABELS: Record<string, string> = {
   [AttributeType.UNIT]: "attributes.type.unit",
   [AttributeType.TOGGLE]: "attributes.type.toggle",
   [AttributeType.TEXT]: "attributes.type.text_area",
+  [AttributeType.DATE]: "attributes.type.date",
 }
 
 const Root = () => {
@@ -29,6 +41,7 @@ const Root = () => {
   const form = useTabbedForm<AttributeCreateFormValues>()
 
   const type = useWatch({ control: form.control, name: "type" })
+  const scope = useWatch({ control: form.control, name: "scope" })
 
   const showValues =
     type === AttributeType.SINGLE_SELECT ||
@@ -65,7 +78,7 @@ const Root = () => {
                     />
                   </Select.Trigger>
                   <Select.Content>
-                    {ATTRIBUTE_TYPE_OPTIONS.map((option) => (
+                    {offeredAttributeTypes(ATTRIBUTE_TYPE_OPTIONS).map((option) => (
                       <Select.Item
                         key={option}
                         value={option}
@@ -82,7 +95,7 @@ const Root = () => {
           )}
         />
 
-        {type === AttributeType.MULTI_SELECT && (
+        {type === AttributeType.MULTI_SELECT && scope !== AttributeScope.VARIANT && (
           <SwitchBox
             control={form.control}
             name="is_variant_axis"
@@ -90,6 +103,10 @@ const Root = () => {
             description={t("attributes.fields.isVariantAxisHint")}
             data-testid="attribute-create-variant-axis-switch"
           />
+        )}
+
+        {attributeFeatures.valuePattern && PATTERN_TYPES.includes(type) && (
+          <AttributeValidationFields />
         )}
 
         {showValues && (
@@ -105,7 +122,7 @@ const Root = () => {
 Root._tabMeta = defineTabMeta<AttributeCreateFormValues>({
   id: "type",
   labelKey: "attributes.create.tabs.type",
-  validationFields: ["type", "values"],
+  validationFields: ["type", "values", "validation_pattern"],
 })
 
 export const AttributeCreateTypeTab = Root

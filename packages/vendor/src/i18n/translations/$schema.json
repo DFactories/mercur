@@ -2842,6 +2842,30 @@
             },
             "pricesPagination": {
               "type": "string"
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "header": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "editHint": {
+                  "type": "string"
+                },
+                "addSuccessToast": {
+                  "type": "string"
+                },
+                "updateSuccessToast": {
+                  "type": "string"
+                },
+                "deleteSuccessToast": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
@@ -4280,6 +4304,9 @@
             "priceRequired": {
               "type": "string"
             },
+            "defaultShippingProfileMissing": {
+              "type": "string"
+            },
             "duplicateSku": {
               "type": "string"
             },
@@ -5198,6 +5225,12 @@
             "addItems": {
               "type": "string"
             },
+            "offerNoPriceTooltip": {
+              "type": "string"
+            },
+            "offerOutOfStockTooltip": {
+              "type": "string"
+            },
             "amountPaid": {
               "type": "string"
             },
@@ -5731,6 +5764,27 @@
                 }
               },
               "additionalProperties": false
+            },
+            "confirmTitle": {
+              "type": "string"
+            },
+            "emptyItemsError": {
+              "type": "string"
+            },
+            "emptyState": {
+              "type": "object",
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "inboundDescription": {
+                  "type": "string"
+                },
+                "outboundDescription": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
@@ -5854,6 +5908,21 @@
             },
             "activeChangeError": {
               "type": "string"
+            },
+            "emptyOutboundItemsError": {
+              "type": "string"
+            },
+            "emptyState": {
+              "type": "object",
+              "properties": {
+                "inboundDescription": {
+                  "type": "string"
+                },
+                "outboundDescription": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
             },
             "actions": {
               "type": "object",
@@ -6108,6 +6177,9 @@
                   "type": "string"
                 },
                 "noLocation": {
+                  "type": "string"
+                },
+                "noInventoryLevelAtLocation": {
                   "type": "string"
                 }
               },
@@ -10129,6 +10201,9 @@
         "sendInvite": {
           "type": "string"
         },
+        "inviteSentToast": {
+          "type": "string"
+        },
         "selectRole": {
           "type": "string"
         },
@@ -13723,6 +13798,12 @@
         "variant": {
           "type": "string"
         },
+        "offer": {
+          "type": "string"
+        },
+        "variantTitle": {
+          "type": "string"
+        },
         "id": {
           "type": "string"
         },
@@ -14031,6 +14112,12 @@
             },
             "filterable": {
               "type": "string"
+            },
+            "scope": {
+              "type": "string"
+            },
+            "scopeHint": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -14051,6 +14138,33 @@
               "type": "string"
             },
             "text_area": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "scope": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "type": "string"
+            },
+            "variant": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "scopeDescription": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "type": "string"
+            },
+            "variant": {
               "type": "string"
             }
           },

@@ -65,7 +65,7 @@ const SHARED = new Set(
     `Product ProductVariant ProductOption ProductOptionValue ProductImage ProductVariantProductImage
      ProductCategory ProductCollection ProductTag ProductType ProductAttribute ProductAttributeValue
      MediaImage PriceSet PricePreference SalesChannel Region Country Currency Store StoreCurrency
-     StoreLocale ShippingOptionType ShippingOptionTypeDelivery RefundReason ReturnReason
+     StoreLocale Locale ShippingOptionType ShippingOptionTypeDelivery RefundReason ReturnReason
      PaymentProvider FulfillmentProvider TaxRegion TaxRate TaxRateRule TaxProvider RbacRole
      RbacRoleParent RbacRolePolicy RbacPolicy`.split(/\s+/)
 )
@@ -1063,6 +1063,7 @@ medusaIntegrationTestRunner({
                     expect(amountsIn(editor.data)).toEqual([2222])
                 })
 
+                // Since 2.5.0 the order page reads a line's prices from its offer.
                 it("the order page still loads, with only the store's own prices on its lines", async () => {
                     const res = await get(
                         `/vendor/orders/${orderA}?fields=${PANEL_ORDER_FIELDS}`,
@@ -1070,8 +1071,9 @@ medusaIntegrationTestRunner({
                     )
 
                     expect(res.status).toEqual(200)
+                    expect(amountsIn(res.data)).not.toContain(B_PRICE_ON_SHARED_VARIANT)
                     const prices = res.data.order.items.flatMap(
-                        (item: any) => item.variant?.prices ?? []
+                        (item: any) => [...(item.offer?.prices ?? []), ...(item.variant?.prices ?? [])]
                     )
                     expect(prices.map((p: any) => Number(p.amount))).not.toContain(
                         B_PRICE_ON_SHARED_VARIANT
@@ -1160,11 +1162,14 @@ medusaIntegrationTestRunner({
                         sellerA.headers
                     )
 
+                    // 2.5.0's allowlist may drop the sessions; what comes back has no provider data.
                     expect(res.status).toEqual(200)
                     expect(res.data.payment).not.toHaveProperty("data")
-                    expect(res.data.payment.payment_session).not.toHaveProperty("data")
-                    expect(res.data.payment.payment_session).not.toHaveProperty("context")
-                    for (const session of res.data.payment.payment_collection.payment_sessions) {
+                    const sessions = [
+                        res.data.payment.payment_session,
+                        ...(res.data.payment.payment_collection?.payment_sessions ?? []),
+                    ].filter(Boolean)
+                    for (const session of sessions) {
                         expect(session).not.toHaveProperty("data")
                         expect(session).not.toHaveProperty("context")
                     }
@@ -1707,7 +1712,7 @@ medusaIntegrationTestRunner({
 
                 it("an order list that asks for a variant's prices without the line's offer gets none", async () => {
                     const res = await get(
-                        `/vendor/orders?fields=id,items.variant.prices.amount`,
+                        `/vendor/orders?fields=id,items.id,items.variant.prices.amount`,
                         sellerA.headers
                     )
 

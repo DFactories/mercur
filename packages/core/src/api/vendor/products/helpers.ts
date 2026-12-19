@@ -161,6 +161,38 @@ export const getSellerUnpublishedProductIds = async (
   return Array.from(ids)
 }
 
+/**
+ * Whether the store created this product or an operator made it for the
+ * store. Any other store may only ask for an edit through the review queue,
+ * and never for a delete.
+ */
+export const sellerOwnsProduct = async (
+  scope: MedusaContainer,
+  sellerId: string,
+  productId: string
+): Promise<boolean> => {
+  const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+
+  const [{ data: links }, { data: authored }] = await promiseAll([
+    query.graph({
+      entity: "product_seller",
+      fields: ["product_id"],
+      filters: { seller_id: sellerId, product_id: productId },
+    }),
+    query.graph({
+      entity: "product_change_action",
+      fields: ["product_id"],
+      filters: {
+        action: ProductChangeActionType.PRODUCT_ADD,
+        product_id: productId,
+        product_change: { created_by: sellerId },
+      },
+    }),
+  ])
+
+  return links.length > 0 || authored.length > 0
+}
+
 const productNotFound = (productId: string) =>
   new MedusaError(
     MedusaError.Types.NOT_FOUND,

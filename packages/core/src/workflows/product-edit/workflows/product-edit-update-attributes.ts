@@ -18,12 +18,19 @@ import {
   CreateProductChangeActionDTO,
   ProductAttributeBatchAdd,
   ProductAttributeBatchUpdate,
+  ProductAttributeDTO,
   ProductAttributeValueSnapshot,
   ProductChangeActionType,
   ProductChangeDTO,
 } from "@mercurjs/types"
 
-import { validateVariantAxesDetachableStep } from "../../product-attribute/steps"
+import {
+  SCALAR_VALUE_TYPES,
+  validateProductAttributesCategoryStep,
+  validateProductAttributesNotInternalStep,
+  validateProductAttributeValuesStep,
+  validateVariantAxesDetachableStep,
+} from "../../product-attribute/steps"
 import { validateProductAttributeBatchRefsWorkflow } from "../../product-attribute/workflows/validate-product-attribute-batch-refs"
 import { productEditLockKey } from "../utils/product-change-lock"
 import { prepareProductEditWorkflow } from "./prepare-product-edit"
@@ -61,11 +68,12 @@ type LinkedValue = {
 const SCALAR_TYPES = [
   AttributeType.TEXT,
   AttributeType.UNIT,
+  AttributeType.DATE,
   AttributeType.TOGGLE,
 ]
 
 /**
- * `text` / `unit` / `toggle` selections are stored as a linked value row whose
+ * `text` / `unit` / `date` / `toggle` selections are stored as a linked value row whose
  * `name` carries the scalar, so the scalar is read back off the link.
  */
 const readScalar = (
@@ -153,10 +161,73 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
       ),
     )
 
+    const { data: touchedAttributes } = useQueryGraphStep({
+      entity: "product_attribute",
+      fields: [
+        "id",
+        "name",
+        "type",
+        "validation",
+        "is_internal",
+        "categories.id",
+      ],
+      filters: transform({ input }, ({ input }) => ({
+        id: [
+          ...(input.add ?? []).flatMap((ref) => ("id" in ref ? [ref.id] : [])),
+          ...(input.update ?? []).map((ref) => ref.id),
+          ...(input.remove ?? []),
+        ],
+      })),
+    }).config({ name: "load-touched-attributes-for-validation" })
+
+    validateProductAttributesNotInternalStep(
+      transform({ touchedAttributes }, ({ touchedAttributes }) =>
+        (touchedAttributes as ProductAttributeDTO[]).map((a) => ({
+          id: a.id,
+          name: a.name,
+          is_internal: a.is_internal,
+        })),
+      ),
+    )
+
+    validateProductAttributeValuesStep(
+      transform(
+        { input, touchedAttributes },
+        ({ input, touchedAttributes }) => {
+          const attrsById = new Map(
+            (touchedAttributes as ProductAttributeDTO[]).map((a) => [a.id, a]),
+          )
+          const refs = [...(input.add ?? []), ...(input.update ?? [])]
+          return refs.flatMap((ref) => {
+            if (ref.value === undefined) {
+              return []
+            }
+            if (!("id" in ref)) {
+              return ref.type && SCALAR_VALUE_TYPES.includes(ref.type)
+                ? [{ name: ref.title, type: ref.type, value: ref.value }]
+                : []
+            }
+            const attr = attrsById.get(ref.id)
+            return attr && SCALAR_VALUE_TYPES.includes(attr.type)
+              ? [
+                  {
+                    name: attr.name,
+                    type: attr.type,
+                    validation: attr.validation,
+                    value: ref.value,
+                  },
+                ]
+              : []
+          })
+        },
+      ),
+    )
+
     const { data: currentProducts } = useQueryGraphStep({
       entity: "product",
       fields: [
         "id",
+        "categories.id",
         "product_attribute_values.id",
         "product_attribute_values.name",
         "product_attribute_values.attribute.id",
@@ -165,6 +236,38 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
       ],
       filters: transform({ input }, ({ input }) => ({ id: input.product_id })),
     }).config({ name: "load-current-attributes-for-diff" })
+
+    validateProductAttributesCategoryStep(
+      transform(
+        { input, touchedAttributes, currentProducts },
+        ({ input, touchedAttributes, currentProducts }) => {
+          const product = currentProducts?.[0]
+          const linkedAttributeIds = new Set(
+            ((product?.product_attribute_values ?? []) as LinkedValue[]).map(
+              (value) => value?.attribute?.id,
+            ),
+          )
+          const newAttributeIds = new Set(
+            [
+              ...(input.add ?? []).flatMap((ref) =>
+                "id" in ref ? [ref.id] : [],
+              ),
+              ...(input.update ?? []).map((ref) => ref.id),
+            ].filter((id) => !linkedAttributeIds.has(id)),
+          )
+          return {
+            product_category_ids: (product?.categories ?? []).map((c) => c.id),
+            attributes: (touchedAttributes as ProductAttributeDTO[])
+              .filter((a) => newAttributeIds.has(a.id))
+              .map((a) => ({
+                id: a.id,
+                name: a.name,
+                category_ids: (a.categories ?? []).map((c) => c.id),
+              })),
+          }
+        },
+      ),
+    )
 
     const actions = transform(
       { input, currentProducts },

@@ -1,6 +1,6 @@
 {
   "name": "@mercurjs/cli",
-  "version": "2.4.1-dfactories.0",
+  "version": "2.5.0-dfactories.1",
   "repository": {
     "type": "git",
     "url": "https://github.com/mercurjs/mercur",
@@ -40,9 +40,9 @@
   },
   "dependencies": {
     "@antfu/ni": "^30.3.0",
-    "@medusajs/admin-bundler": "2.22.3",
-    "@medusajs/framework": "2.22.3",
-    "@mercurjs/dashboard-sdk": "2.4.1-dfactories.0",
+    "@medusajs/admin-bundler": "2.23.2",
+    "@medusajs/framework": "2.23.2",
+    "@mercurjs/dashboard-sdk": "2.5.0-dfactories.1",
     "@vitejs/plugin-react": "^6.0.3",
     "commander": "^15.0.0",
     "cosmiconfig": "^9.0.0",
@@ -58,7 +58,7 @@
     "resolve-cwd": "^3.0.0",
     "ts-morph": "^28.0.0",
     "tsconfig-paths": "^4.2.0",
-    "vite": "^8.1.3",
+    "vite": "^8.3.7",
     "zod": "4.6.6"
   },
   "devDependencies": {

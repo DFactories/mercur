@@ -381,7 +381,7 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
   }
 }
 
-export async function placeOrder(cartId?: string) {
+export async function placeOrder(locale: string, cartId?: string) {
   const id = cartId || (await getCartId());
 
   if (!id) {
@@ -404,11 +404,7 @@ export async function placeOrder(cartId?: string) {
     revalidatePath('/user/reviews');
     revalidatePath('/user/orders');
     removeCartId();
-    // The completed cart splits into one order group (many per-seller orders).
-    // Send the shopper to the order-group detail page, which renders every
-    // child order + aggregated totals. `order_group.id` is always present;
-    // `orders[0].id` is not (the complete route omits `orders` from its fields).
-    redirect(`/user/orders/${res.data.order_group.id}`);
+    redirect(`/${locale}/order-group/${res.data.order_group.id}/confirmed`);
   }
 
   return res;

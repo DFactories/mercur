@@ -36,6 +36,7 @@ import {
 } from "@hooks/api/sellers";
 import { useCan } from "@mercurjs/dashboard-shared";
 import { currencies } from "@/lib/data/currencies";
+import { offerFeatures } from "@/lib/offer-features";
 import { SellerStatus } from "@mercurjs/types";
 
 type Seller = InferClientOutput<typeof sdk.admin.sellers.$id.query>["seller"];
@@ -232,9 +233,13 @@ export const StoreEditForm = ({ seller }: StoreEditFormProps) => {
         ...(values.is_premium !== (seller.is_premium ?? false)
           ? { is_premium: values.is_premium }
           : {}),
-        default_leadtime_to_ship: values.default_leadtime_to_ship
-          ? Number(values.default_leadtime_to_ship)
-          : null,
+        ...(offerFeatures.leadtime
+          ? {
+              default_leadtime_to_ship: values.default_leadtime_to_ship
+                ? Number(values.default_leadtime_to_ship)
+                : null,
+            }
+          : {}),
         logo: logoUrl,
         banner: bannerUrl,
         additional_data: values.additional_data,
@@ -435,27 +440,29 @@ export const StoreEditForm = ({ seller }: StoreEditFormProps) => {
               </Select>
             </Form.Item>
           </div>
-          <Form.Field
-            control={form.control}
-            name="default_leadtime_to_ship"
-            render={({ field }) => (
-              <Form.Item>
-                <Form.Label optional>{t("stores.fields.defaultLeadtime")}</Form.Label>
-                <Form.Control>
-                  <Input
-                    type="number"
-                    min={0}
-                    step={1}
-                    inputMode="numeric"
-                    {...field}
-                    data-testid="store-edit-form-leadtime-input"
-                  />
-                </Form.Control>
-                <Form.Hint>{t("stores.fields.defaultLeadtimeHint")}</Form.Hint>
-                <Form.ErrorMessage />
-              </Form.Item>
-            )}
-          />
+          {offerFeatures.leadtime && (
+            <Form.Field
+              control={form.control}
+              name="default_leadtime_to_ship"
+              render={({ field }) => (
+                <Form.Item>
+                  <Form.Label optional>{t("stores.fields.defaultLeadtime")}</Form.Label>
+                  <Form.Control>
+                    <Input
+                      type="number"
+                      min={0}
+                      step={1}
+                      inputMode="numeric"
+                      {...field}
+                      data-testid="store-edit-form-leadtime-input"
+                    />
+                  </Form.Control>
+                  <Form.Hint>{t("stores.fields.defaultLeadtimeHint")}</Form.Hint>
+                  <Form.ErrorMessage />
+                </Form.Item>
+              )}
+            />
+          )}
           {canEditPremium && (
             <SwitchBox
               control={form.control}

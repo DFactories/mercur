@@ -1,3 +1,3 @@
 import "./set-pricing-context"
 import "./validate"
-import "./before-refreshing-payment-collection"
+import "./set-promotion-context"

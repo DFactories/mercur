@@ -13,6 +13,7 @@ import {
 } from "react-router-dom"
 
 import components from "virtual:mercur/components"
+import config from "virtual:mercur/config"
 import {
   TopbarActions as FeedbackActions,
   WidgetZone,
@@ -228,8 +229,10 @@ const Topbar = () => {
             upstream's server, so it shows only where the project asked. */}
         {isFeedbackEnabled() ? (
           <FeedbackActions
-            version={version}
-            onSubmitFeedback={submitFeedback}
+            version={config.topbar?.version !== false ? version : undefined}
+            onSubmitFeedback={
+              config.topbar?.feedback !== false ? submitFeedback : undefined
+            }
           />
         ) : null}
       </div>

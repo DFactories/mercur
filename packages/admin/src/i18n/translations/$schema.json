@@ -2527,6 +2527,30 @@
                 }
               },
               "additionalProperties": false
+            },
+            "attributes": {
+              "type": "object",
+              "properties": {
+                "header": {
+                  "type": "string"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "editHint": {
+                  "type": "string"
+                },
+                "addSuccessToast": {
+                  "type": "string"
+                },
+                "updateSuccessToast": {
+                  "type": "string"
+                },
+                "deleteSuccessToast": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
@@ -2696,7 +2720,7 @@
           },
           "additionalProperties": false
         },
-        "inbox": {
+        "requests": {
           "type": "object",
           "properties": {
             "domain": {
@@ -4584,6 +4608,12 @@
               "type": "string"
             },
             "addItems": {
+              "type": "string"
+            },
+            "offerNoPriceTooltip": {
+              "type": "string"
+            },
+            "offerOutOfStockTooltip": {
               "type": "string"
             },
             "amountPaid": {
@@ -9274,6 +9304,9 @@
         "sendInvite": {
           "type": "string"
         },
+        "inviteSentToast": {
+          "type": "string"
+        },
         "pendingInvites": {
           "type": "string"
         },
@@ -9281,6 +9314,9 @@
           "type": "string"
         },
         "resendInvite": {
+          "type": "string"
+        },
+        "inviteResentToast": {
           "type": "string"
         },
         "copyInviteLink": {
@@ -10753,6 +10789,9 @@
               },
               "additionalProperties": false
             },
+            "typeDescription": {
+              "type": "string"
+            },
             "titleRequired": {
               "type": "string"
             },
@@ -10936,6 +10975,27 @@
             "isFilterableHint": {
               "type": "string"
             },
+            "isInternal": {
+              "type": "string"
+            },
+            "isInternalHint": {
+              "type": "string"
+            },
+            "visibility": {
+              "type": "object",
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "internal": {
+                  "type": "string"
+                },
+                "public": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
             "isGlobal": {
               "type": "string"
             },
@@ -10946,6 +11006,30 @@
               "type": "string"
             },
             "isVariantAxisHint": {
+              "type": "string"
+            },
+            "typePlaceholder": {
+              "type": "string"
+            },
+            "pattern": {
+              "type": "string"
+            },
+            "patternHint": {
+              "type": "string"
+            },
+            "patternMessage": {
+              "type": "string"
+            },
+            "patternMessageHint": {
+              "type": "string"
+            },
+            "invalidPattern": {
+              "type": "string"
+            },
+            "scope": {
+              "type": "string"
+            },
+            "scopeHint": {
               "type": "string"
             }
           },
@@ -10967,6 +11051,9 @@
               "type": "string"
             },
             "text_area": {
+              "type": "string"
+            },
+            "date": {
               "type": "string"
             }
           },
@@ -10994,6 +11081,30 @@
               "type": "string"
             },
             "categoryInheritance": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "scope": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "type": "string"
+            },
+            "variant": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "scopeDescription": {
+          "type": "object",
+          "properties": {
+            "product": {
+              "type": "string"
+            },
+            "variant": {
               "type": "string"
             }
           },
@@ -12560,6 +12671,12 @@
           "type": "string"
         },
         "variant": {
+          "type": "string"
+        },
+        "offer": {
+          "type": "string"
+        },
+        "variantTitle": {
           "type": "string"
         },
         "id": {

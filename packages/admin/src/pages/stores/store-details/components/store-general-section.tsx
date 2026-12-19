@@ -11,6 +11,7 @@ import { sdk } from "@lib/client";
 import { useSellerMembers } from "@hooks/api/sellers";
 import { StoreDetailHeader } from "./store-detail-header";
 import { currencies } from "@/lib/data/currencies";
+import { offerFeatures } from "@/lib/offer-features";
 
 type Seller = InferClientOutput<typeof sdk.admin.sellers.$id.query>["seller"];
 
@@ -184,19 +185,21 @@ export const StoreGeneralSection = ({
               </div>
             </div>
           </DisplayField>
-          <div className="text-ui-fg-subtle grid grid-cols-2 px-6 py-4">
-            <Text size="small" leading="compact" weight="plus">
-              {t("stores.fields.defaultLeadtime")}
-            </Text>
-            <Text size="small" leading="compact">
-              {seller.default_leadtime_to_ship === null ||
-              seller.default_leadtime_to_ship === undefined
-                ? t("stores.fields.marketplaceDefault")
-                : t("marketplace.leadtimeDays", {
-                    count: seller.default_leadtime_to_ship,
-                  })}
-            </Text>
-          </div>
+          {offerFeatures.leadtime && (
+            <div className="text-ui-fg-subtle grid grid-cols-2 px-6 py-4">
+              <Text size="small" leading="compact" weight="plus">
+                {t("stores.fields.defaultLeadtime")}
+              </Text>
+              <Text size="small" leading="compact">
+                {seller.default_leadtime_to_ship === null ||
+                seller.default_leadtime_to_ship === undefined
+                  ? t("stores.fields.marketplaceDefault")
+                  : t("marketplace.leadtimeDays", {
+                      count: seller.default_leadtime_to_ship,
+                    })}
+              </Text>
+            </div>
+          )}
           <DisplayExtensionZone
             model="seller"
             zone="general"

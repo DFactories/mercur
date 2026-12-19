@@ -1549,7 +1549,14 @@
         "production_failure": "כשל ייצור",
         "other": "אחר"
       },
-      "noteHint": "הוסף הערה פנימית עבור תביעה זו (גלויה רק לצוות שלך)."
+      "noteHint": "הוסף הערה פנימית עבור תביעה זו (גלויה רק לצוות שלך).",
+      "confirmTitle": "אישור תביעה",
+      "emptyItemsError": "יש להוסיף לפחות פריט אחד מההזמנה",
+      "emptyState": {
+        "title": "אין רשומות עדיין",
+        "inboundDescription": "הוסף לפחות פריט אחד מההזמנה כדי ליצור את התביעה",
+        "outboundDescription": "באפשרותך להוסיף פריטים שברצונך לשלוח כתחליף"
+      }
     },
     "exchanges": {
       "create": "צור החלפה",
@@ -1563,6 +1570,11 @@
       "outboundShippingHint": "בחר את השיטה שברצונך להשתמש בה.",
       "refundAmount": "הפרש משוער",
       "activeChangeError": "יש שינוי פעיל בהזמנה זו. יש לסיים או לבטל את השינוי הקודם.",
+      "emptyOutboundItemsError": "יש להוסיף לפחות פריט אחד לשליחה בהחלפה",
+      "emptyState": {
+        "inboundDescription": "הוסף לפחות פריט אחד מההזמנה כדי ליצור את ההחלפה",
+        "outboundDescription": "הוסף לפחות פריט אחד שברצונך לשלוח בהחלפה"
+      },
       "actions": {
         "cancelExchange": {
           "successToast": "ההחלפה בוטלה בהצלחה."

@@ -34,7 +34,7 @@ const SORTABLE_COLUMNS: Record<string, string> = {
   seller_name: "s.name",
 }
 
-const INBOX_TYPE_SQL = `
+const REQUEST_TYPE_SQL = `
   CASE
     WHEN acts.is_add THEN 'new_product'
     WHEN acts.is_delete THEN 'delete'
@@ -103,10 +103,10 @@ export class ProductChangeRepository extends DALUtils.mikroOrmBaseRepositoryFact
     findOptions.where = { ...(findOptions.where ?? {}) }
 
     const filters = findOptions.where
-    const inbox = filters.inbox === true
-    delete filters.inbox
+    const requests = filters.requests === true
+    delete filters.requests
 
-    if (!inbox) {
+    if (!requests) {
       return super.findAndCount(findOptions, sharedContext)
     }
 
@@ -120,30 +120,46 @@ export class ProductChangeRepository extends DALUtils.mikroOrmBaseRepositoryFact
     const params: Knex.RawBinding[] = [
       ProductChangeStatus.PENDING,
       ProductStatus.PROPOSED,
+      ProductChangeActionType.PRODUCT_ADD,
       ProductChangeActionType.CHANGE_REQUESTED,
     ]
+    // Each inbox branch starts from an index: pending changes by status, and
+    // submissions from the proposed products. One OR across the two tables
+    // would make Postgres walk every change and its actions, the whole
+    // history on a mature catalog.
     const whereClauses: string[] = [
       "pc.deleted_at IS NULL",
-      `(
-        pc.status = ?
-        OR (
-          acts.is_add
-          AND p.status = ?
+      `pc.id IN (
+        SELECT pending.id
+        FROM product_change pending
+        WHERE pending.status = ? AND pending.deleted_at IS NULL
+        UNION ALL
+        SELECT sub.id
+        FROM product_change sub
+        JOIN product sp
+          ON sp.id = sub.product_id AND sp.deleted_at IS NULL AND sp.status = ?
+        WHERE sub.deleted_at IS NULL
+          AND EXISTS (
+            SELECT 1
+            FROM product_change_action pa
+            WHERE pa.product_change_id = sub.id
+              AND pa.deleted_at IS NULL
+              AND pa.action = ?
+          )
           AND NOT EXISTS (
             SELECT 1
             FROM product_change_action r
             JOIN product_change rc
               ON rc.id = r.product_change_id AND rc.deleted_at IS NULL
-            WHERE r.product_id = pc.product_id
+            WHERE r.product_id = sub.product_id
               AND r.deleted_at IS NULL
               AND r.action = ?
               AND rc.created_at = (
                 SELECT MAX(lc.created_at)
                 FROM product_change lc
-                WHERE lc.product_id = pc.product_id AND lc.deleted_at IS NULL
+                WHERE lc.product_id = sub.product_id AND lc.deleted_at IS NULL
               )
           )
-        )
       )`,
     ]
 
@@ -157,7 +173,7 @@ export class ProductChangeRepository extends DALUtils.mikroOrmBaseRepositoryFact
       this.pushFilter("s.id", filters.seller_id, whereClauses, params)
     }
     if (filters.type) {
-      this.pushFilter(`(${INBOX_TYPE_SQL})`, filters.type, whereClauses, params)
+      this.pushFilter(`(${REQUEST_TYPE_SQL})`, filters.type, whereClauses, params)
     }
     if (filters.created_at) {
       this.pushFilter("pc.created_at", filters.created_at, whereClauses, params)
@@ -202,7 +218,7 @@ export class ProductChangeRepository extends DALUtils.mikroOrmBaseRepositoryFact
     let query = `
       SELECT
         pc.*,
-        ${INBOX_TYPE_SQL} AS type,
+        ${REQUEST_TYPE_SQL} AS type,
         acts.action_count,
         p.title AS product_title,
         p.thumbnail AS product_thumbnail,

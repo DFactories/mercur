@@ -20,6 +20,8 @@ export const vendorClaimDetailFields = [
 export const vendorClaimQueryConfig = {
   list: {
     defaults: vendorClaimFields,
+    // the order's activity lists each claim's new items
+    allowedRelations: ["additional_items"],
     isList: true,
   },
   retrieve: {

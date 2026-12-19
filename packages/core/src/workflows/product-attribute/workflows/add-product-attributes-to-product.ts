@@ -17,6 +17,7 @@ import {
   useQueryGraphStep,
 } from "@medusajs/medusa/core-flows"
 import {
+  AttributeScope,
   AttributeType,
   CreateProductAttributeDTO,
   CreateProductAttributeValueDTO,
@@ -28,7 +29,10 @@ import {
 import {
   createProductAttributesStep,
   createProductAttributeValuesStep,
+  SCALAR_VALUE_TYPES,
+  validateProductAttributesScopeStep,
   validateProductAttributeValueRefsStep,
+  validateProductAttributeValuesStep,
 } from "../steps"
 
 export type AddProductAttributesToProductWorkflowInput = {
@@ -67,14 +71,31 @@ export const addProductAttributesToProductWorkflow = createWorkflow(
         "id",
         "name",
         "type",
+        "scope",
         "is_variant_axis",
         "product_id",
         "product_option_id",
+        "validation",
         "values.id",
         "values.name",
         "values.product_option_value_id",
       ],
     }).config({ name: "add-pa-attributes" })
+
+    validateProductAttributesScopeStep(
+      transform({ attributesQuery }, ({ attributesQuery }) => {
+        const attributes = (attributesQuery.data ?? []) as ProductAttributeDTO[]
+        return {
+          expected: AttributeScope.PRODUCT,
+          requested_ids: attributes.map((a) => a.id),
+          attributes: attributes.map((a) => ({
+            id: a.id,
+            name: a.name,
+            scope: a.scope,
+          })),
+        }
+      }),
+    )
 
     validateProductAttributeValueRefsStep(
       transform({ items, attributesQuery }, ({ items, attributesQuery }) => {
@@ -99,6 +120,40 @@ export const addProductAttributesToProductWorkflow = createWorkflow(
                       value_ids: (attr.values ?? []).map((v) => v.id),
                     },
                     value_ids: ref.value_ids ?? [],
+                  },
+                ]
+              : []
+          }),
+        )
+      }),
+    )
+
+    validateProductAttributeValuesStep(
+      transform({ items, attributesQuery }, ({ items, attributesQuery }) => {
+        const attrsById = new Map(
+          ((attributesQuery.data ?? []) as ProductAttributeDTO[]).map((a) => [
+            a.id,
+            a,
+          ]),
+        )
+        return items.flatMap((it) =>
+          it.add.flatMap((ref) => {
+            if (ref.value === undefined) {
+              return []
+            }
+            if (!isExisting(ref)) {
+              return ref.type && SCALAR_VALUE_TYPES.includes(ref.type)
+                ? [{ name: ref.title, type: ref.type, value: ref.value }]
+                : []
+            }
+            const attr = attrsById.get(ref.id)
+            return attr && SCALAR_VALUE_TYPES.includes(attr.type)
+              ? [
+                  {
+                    name: attr.name,
+                    type: attr.type,
+                    validation: attr.validation,
+                    value: ref.value,
                   },
                 ]
               : []
@@ -145,6 +200,7 @@ export const addProductAttributesToProductWorkflow = createWorkflow(
                 type: AttributeType.MULTI_SELECT,
                 is_variant_axis: true,
                 is_filterable: ref.is_filterable ?? false,
+                is_internal: ref.is_internal ?? false,
                 is_required: ref.is_required ?? false,
                 description: ref.description ?? null,
                 metadata: ref.metadata ?? null,
@@ -162,6 +218,7 @@ export const addProductAttributesToProductWorkflow = createWorkflow(
                 type: inferredType,
                 is_variant_axis: false,
                 is_filterable: ref.is_filterable ?? false,
+                is_internal: ref.is_internal ?? false,
                 is_required: ref.is_required ?? false,
                 description: ref.description ?? null,
                 metadata: ref.metadata ?? null,
@@ -223,8 +280,7 @@ export const addProductAttributesToProductWorkflow = createWorkflow(
             const attr = attrsById.get(ref.id)
             if (
               attr &&
-              (attr.type === AttributeType.TEXT ||
-                attr.type === AttributeType.UNIT) &&
+              SCALAR_VALUE_TYPES.includes(attr.type) &&
               ref.value !== undefined
             ) {
               rows.push({ name: String(ref.value), attribute_id: ref.id })

@@ -1,4 +1,9 @@
-import { requirePermission } from "../../utils"
+import { validateAndTransformVendorQuery } from "../../utils/vendor-query-fields"
+import {
+  requirePermission,
+  restrictVendorFields,
+  VENDOR_SELLER_PRIVATE_FIELD_SEGMENTS,
+} from "../../utils"
 import {
   AuthenticatedMedusaRequest,
   MedusaNextFunction,
@@ -7,7 +12,6 @@ import {
 } from "@medusajs/framework/http"
 import {
   validateAndTransformBody,
-  validateAndTransformQuery,
 } from "@medusajs/framework"
 
 import { ensureSellerCanOfferOnVariants } from "../products/helpers"
@@ -86,6 +90,13 @@ const ensureSellerShippingProfiles = async (
   return next()
 }
 
+// `line_items` are the cart line items that reference the offer: buyers' open
+// carts, not the seller's orders.
+const restrictVendorOfferFields = restrictVendorFields([
+  ...VENDOR_SELLER_PRIVATE_FIELD_SEGMENTS,
+  "line_items",
+])
+
 const applySellerOfferFilter = (
   req: AuthenticatedMedusaRequest,
   _res: MedusaResponse,
@@ -101,7 +112,8 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/offers",
     middlewares: [
       requirePermission("offers", "view"),
-      validateAndTransformQuery(
+      restrictVendorOfferFields,
+      validateAndTransformVendorQuery(
         VendorGetOffersParams,
         vendorOfferQueryConfig.list
       ),
@@ -117,7 +129,8 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
       validateAndTransformBody(VendorCreateOffer),
       ensureSellerCanOffer,
       ensureSellerShippingProfiles,
-      validateAndTransformQuery(
+      restrictVendorOfferFields,
+      validateAndTransformVendorQuery(
         VendorGetOfferParams,
         vendorOfferQueryConfig.retrieve
       ),
@@ -133,7 +146,8 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
       validateAndTransformBody(VendorCreateOffersBatch),
       ensureSellerCanOffer,
       ensureSellerShippingProfiles,
-      validateAndTransformQuery(
+      restrictVendorOfferFields,
+      validateAndTransformVendorQuery(
         VendorGetOfferParams,
         vendorOfferQueryConfig.list
       ),
@@ -144,7 +158,8 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
     matcher: "/vendor/offers/:id",
     middlewares: [
       requirePermission("offers", "view"),
-      validateAndTransformQuery(
+      restrictVendorOfferFields,
+      validateAndTransformVendorQuery(
         VendorGetOfferParams,
         vendorOfferQueryConfig.retrieve
       ),
@@ -157,7 +172,8 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
       requirePermission("offers", "edit"),
       validateAndTransformBody(VendorUpdateOffer),
       ensureSellerShippingProfiles,
-      validateAndTransformQuery(
+      restrictVendorOfferFields,
+      validateAndTransformVendorQuery(
         VendorGetOfferParams,
         vendorOfferQueryConfig.retrieve
       ),
@@ -176,7 +192,8 @@ export const vendorOffersMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       requirePermission("offers", "edit"),
       validateAndTransformBody(VendorBatchOfferInventoryItems),
-      validateAndTransformQuery(
+      restrictVendorOfferFields,
+      validateAndTransformVendorQuery(
         VendorGetOfferParams,
         vendorOfferQueryConfig.retrieve
       ),

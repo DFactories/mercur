@@ -65,6 +65,62 @@ export interface MercurConfig {
      * @default 2_097_152 // 2 MB
      */
     imageLimit?: number;
+    /** Vendor product media MIME types and error extensions; Admin keeps its built-in formats. */
+    imageFormats?: Record<string, string[]>;
+    /** Controls visibility of built-in topbar actions (version badge and feedback button). */
+    topbar?: {
+        /**
+         * Whether to show the topbar Feedback button.
+         * Defaults to `false` when telemetry is disabled (`projectConfig.mercur.telemetry: false`,
+         * `MERCUR_DISABLE_TELEMETRY`, or `DO_NOT_TRACK`), and `true` otherwise.
+         */
+        feedback?: boolean
+        /**
+         * Whether to show the Mercur version badge in the topbar.
+         * @default true
+         */
+        version?: boolean
+    }
+    /**
+     * Product attribute features added in Mercur 2.5.0. Each one stays hidden
+     * in both panels until the marketplace turns it on.
+     */
+    attributes?: {
+        /**
+         * Variant-level attributes: the Level choice when the operator creates an
+         * attribute, and the variant attributes section on variant pages.
+         * @default false
+         */
+        variantLevel?: boolean
+        /**
+         * The Date attribute type in the operator's type choice.
+         * @default false
+         */
+        dateType?: boolean
+        /**
+         * A validation pattern and message on text and unit attributes.
+         * @default false
+         */
+        valuePattern?: boolean
+    }
+    /**
+     * Offer features added in Mercur 2.5.0. Each one stays hidden in both
+     * panels until the marketplace turns it on.
+     */
+    offers?: {
+        /**
+         * Offer conditions: the condition a seller gives each offer, and the
+         * operator's Offer conditions settings page.
+         * @default false
+         */
+        conditions?: boolean
+        /**
+         * The lead time in business days on offers, and its store and
+         * marketplace defaults.
+         * @default false
+         */
+        leadtime?: boolean
+    }
 }
 
 export interface BuiltMercurConfig extends MercurConfig {
@@ -81,6 +137,20 @@ export interface BuiltMercurConfig extends MercurConfig {
     /** Prebuilt plugin entries, in `medusa-config` plugin order. */
     pluginExtensions: string[]
     imageLimit: number
+    imageFormats: Record<string, string[]>
+    topbar: {
+        feedback: boolean
+        version: boolean
+    }
+    attributes: {
+        variantLevel: boolean
+        dateType: boolean
+        valuePattern: boolean
+    }
+    offers: {
+        conditions: boolean
+        leadtime: boolean
+    }
 }
 
 export type RouteConfig = {

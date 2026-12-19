@@ -16,7 +16,7 @@ export {
   type SectionWidgetMap,
   type FormFieldOverride,
 } from "./registry"
-export { resolveRouteOverrides, type RenderDefaultProps } from "./route-layers"
+export { overrideLazyRoute, resolveRouteOverrides, type RenderDefaultProps } from "./route-layers"
 export { mergeLayoutPreferences, navOverridesFromPreferences } from "./preferences"
 export {
   ExtensionProvider,
@@ -62,6 +62,12 @@ export {
   type ExtensionGridColumnArgs,
   type GridFieldName,
 } from "./use-extendable-grid"
+export {
+  useBuiltInFieldDefaults,
+  resolveBuiltInFieldDefault,
+  type BuiltInFieldScope,
+  type BuiltInFieldDefaults,
+} from "./use-built-in-field-defaults"
 export { mergeListFilters } from "./list-filters"
 export { withLinkFields, linkFields, getLinkQuery, useLinkQuery } from "./links"
 export {

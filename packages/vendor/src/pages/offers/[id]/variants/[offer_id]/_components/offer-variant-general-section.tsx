@@ -6,6 +6,7 @@ import { DisplayExtensionZone } from "@mercurjs/dashboard-shared"
 
 import { ActionMenu } from "../../../../../../components/common/action-menu"
 import { SectionRow } from "../../../../../../components/common/section"
+import { offerFeatures } from "../../../../../../lib/offer-features"
 
 export type OfferVariantData = {
   id: string
@@ -64,10 +65,12 @@ export const OfferVariantGeneralSection = ({
       </div>
 
       <SectionRow title={t("offers.fields.sku")} value={offer.sku ?? "-"} />
-      <SectionRow
-        title={t("offers.fields.condition")}
-        value={offer.condition?.label ?? "-"}
-      />
+      {offerFeatures.conditions && (
+        <SectionRow
+          title={t("offers.fields.condition")}
+          value={offer.condition?.label ?? "-"}
+        />
+      )}
 
       {options.map((opt) => (
         <SectionRow
