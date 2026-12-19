@@ -15,12 +15,13 @@ export const retryPayoutWorkflowId = "retry-payout"
 /**
  * Retries a failed, held or pending payout. A failed or held order payout is
  * re-decided from its order, so one on hold only goes out once the order is
- * ready. A pending payout, and any payout without an order, is sent as is.
+ * ready. A pending payout, and any payout without an order, is sent as is,
+ * except a pre-upgrade payout that names no order.
  */
 export const retryPayoutWorkflow = createWorkflow(retryPayoutWorkflowId, function (input: RetryPayoutWorkflowInput) {
   const { data: payout } = useQueryGraphStep({
     entity: "payout",
-    fields: ["id", "status", "order_id"],
+    fields: ["id", "status", "order_id", "metadata"],
     filters: { id: input.id },
     options: { isList: false, throwIfKeyNotFound: true },
   }).config({ name: "retry-payout-query" })
