@@ -9,6 +9,9 @@ export type Routes = {
                 salesChannels: typeof import("@medusajs/medusa/api/admin/api-keys/[id]/sales-channels/route");
             };
         };
+        auditLogs: typeof import("@medusajs/medusa/api/admin/audit-logs/route") & {
+            $id: typeof import("@medusajs/medusa/api/admin/audit-logs/[id]/route");
+        };
         campaigns: typeof import("@medusajs/medusa/api/admin/campaigns/route") & {
             $id: typeof import("@medusajs/medusa/api/admin/campaigns/[id]/route") & {
                 promotions: typeof import("@medusajs/medusa/api/admin/campaigns/[id]/promotions/route");
@@ -63,7 +66,9 @@ export type Routes = {
                     $addressId: typeof import("@medusajs/medusa/api/admin/customers/[id]/addresses/[address_id]/route");
                 };
                 customerGroups: typeof import("@medusajs/medusa/api/admin/customers/[id]/customer-groups/route");
+                phone: typeof import("@mercurjs/core/api/admin/customers/[id]/phone/route");
             };
+            export: typeof import("@medusajs/medusa/api/admin/customers/export/route");
         };
         draftOrders: typeof import("@medusajs/medusa/api/admin/draft-orders/route") & {
             $id: typeof import("@medusajs/medusa/api/admin/draft-orders/[id]/route") & {
@@ -139,6 +144,7 @@ export type Routes = {
                     batch: typeof import("@medusajs/medusa/api/admin/inventory-items/[id]/location-levels/batch/route");
                 };
             };
+            export: typeof import("@medusajs/medusa/api/admin/inventory-items/export/route");
             locationLevels: {
                 batch: typeof import("@medusajs/medusa/api/admin/inventory-items/location-levels/batch/route");
             };
@@ -158,13 +164,27 @@ export type Routes = {
         locales: typeof import("@medusajs/medusa/api/admin/locales/route") & {
             $code: typeof import("@medusajs/medusa/api/admin/locales/[code]/route");
         };
-        members: typeof import("@mercurjs/core/api/admin/members/route");
+        members: typeof import("@mercurjs/core/api/admin/members/route") & {
+            $id: {
+                phone: typeof import("@mercurjs/core/api/admin/members/[id]/phone/route");
+            };
+        };
+        modules: typeof import("@medusajs/medusa/api/admin/modules/route");
+        notificationReadState: typeof import("@mercurjs/core/api/admin/notification-read-state/route");
+        notificationSettings: typeof import("@mercurjs/core/api/admin/notification-settings/route");
         notifications: typeof import("@medusajs/medusa/api/admin/notifications/route") & {
             $id: typeof import("@medusajs/medusa/api/admin/notifications/[id]/route");
+        };
+        offerConditions: typeof import("@mercurjs/core/api/admin/offer-conditions/route") & {
+            $id: typeof import("@mercurjs/core/api/admin/offer-conditions/[id]/route");
+        };
+        offerDrafts: typeof import("@mercurjs/core/api/admin/offer-drafts/route") & {
+            $id: typeof import("@mercurjs/core/api/admin/offer-drafts/[id]/route");
         };
         offers: typeof import("@mercurjs/core/api/admin/offers/route") & {
             $id: typeof import("@mercurjs/core/api/admin/offers/[id]/route");
             batch: typeof import("@mercurjs/core/api/admin/offers/batch/route");
+            statistics: typeof import("@mercurjs/core/api/admin/offers/statistics/route");
         };
         orderChanges: {
             $id: typeof import("@medusajs/medusa/api/admin/order-changes/[id]/route");
@@ -188,7 +208,7 @@ export type Routes = {
             $id: typeof import("@mercurjs/core/api/admin/order-groups/[id]/route");
         };
         orders: typeof import("@mercurjs/core/api/admin/orders/route") & {
-            $id: typeof import("@medusajs/medusa/api/admin/orders/[id]/route") & {
+            $id: typeof import("@mercurjs/core/api/admin/orders/[id]/route") & {
                 archive: typeof import("@medusajs/medusa/api/admin/orders/[id]/archive/route");
                 cancel: typeof import("@medusajs/medusa/api/admin/orders/[id]/cancel/route");
                 changes: typeof import("@medusajs/medusa/api/admin/orders/[id]/changes/route");
@@ -211,6 +231,7 @@ export type Routes = {
                 shippingOptions: typeof import("@medusajs/medusa/api/admin/orders/[id]/shipping-options/route");
                 transfer: typeof import("@medusajs/medusa/api/admin/orders/[id]/transfer/route") & {
                     cancel: typeof import("@medusajs/medusa/api/admin/orders/[id]/transfer/cancel/route");
+                    guest: typeof import("@medusajs/medusa/api/admin/orders/[id]/transfer/guest/route");
                 };
             };
             export: typeof import("@medusajs/medusa/api/admin/orders/export/route");
@@ -224,12 +245,20 @@ export type Routes = {
         payments: typeof import("@medusajs/medusa/api/admin/payments/route") & {
             $id: typeof import("@medusajs/medusa/api/admin/payments/[id]/route") & {
                 capture: typeof import("@medusajs/medusa/api/admin/payments/[id]/capture/route");
-                refund: typeof import("@medusajs/medusa/api/admin/payments/[id]/refund/route");
+                refund: typeof import("@mercurjs/core/api/admin/payments/[id]/refund/route");
             };
             paymentProviders: typeof import("@medusajs/medusa/api/admin/payments/payment-providers/route");
         };
+        payoutAccounts: typeof import("@mercurjs/core/api/admin/payout-accounts/route") & {
+            $id: typeof import("@mercurjs/core/api/admin/payout-accounts/[id]/route") & {
+                refreshLink: typeof import("@mercurjs/core/api/admin/payout-accounts/[id]/refresh-link/route");
+                sync: typeof import("@mercurjs/core/api/admin/payout-accounts/[id]/sync/route");
+            };
+        };
         payouts: typeof import("@mercurjs/core/api/admin/payouts/route") & {
-            $id: typeof import("@mercurjs/core/api/admin/payouts/[id]/route");
+            $id: typeof import("@mercurjs/core/api/admin/payouts/[id]/route") & {
+                retry: typeof import("@mercurjs/core/api/admin/payouts/[id]/retry/route");
+            };
         };
         plugins: typeof import("@medusajs/medusa/api/admin/plugins/route");
         priceLists: typeof import("@medusajs/medusa/api/admin/price-lists/route") & {
@@ -256,10 +285,11 @@ export type Routes = {
                 sellers: typeof import("@mercurjs/core/api/admin/product-categories/[id]/sellers/route");
             };
         };
-        productChanges: {
+        productChanges: typeof import("@mercurjs/core/api/admin/product-changes/route") & {
             $id: {
                 cancel: typeof import("@mercurjs/core/api/admin/product-changes/[id]/cancel/route");
                 confirm: typeof import("@mercurjs/core/api/admin/product-changes/[id]/confirm/route");
+                reject: typeof import("@mercurjs/core/api/admin/product-changes/[id]/reject/route");
             };
         };
         productOptions: typeof import("@medusajs/medusa/api/admin/product-options/route") & {
@@ -298,6 +328,9 @@ export type Routes = {
                 sellers: typeof import("@mercurjs/core/api/admin/products/[id]/sellers/route");
                 variants: typeof import("@mercurjs/core/api/admin/products/[id]/variants/route") & {
                     $variantId: typeof import("@mercurjs/core/api/admin/products/[id]/variants/[variant_id]/route") & {
+                        attributes: {
+                            batch: typeof import("@mercurjs/core/api/admin/products/[id]/variants/[variant_id]/attributes/batch/route");
+                        };
                         images: {
                             batch: typeof import("@medusajs/medusa/api/admin/products/[id]/variants/[variant_id]/images/batch/route");
                         };
@@ -351,31 +384,13 @@ export type Routes = {
             $id: typeof import("@medusajs/medusa/api/admin/property-labels/[id]/route");
             batch: typeof import("@medusajs/medusa/api/admin/property-labels/batch/route");
         };
-        rbac: {
-            me: {
-                permissions: typeof import("@medusajs/medusa/api/admin/rbac/me/permissions/route");
-            };
-            policies: typeof import("@medusajs/medusa/api/admin/rbac/policies/route") & {
-                $id: typeof import("@medusajs/medusa/api/admin/rbac/policies/[id]/route") & {
-                    roles: typeof import("@medusajs/medusa/api/admin/rbac/policies/[id]/roles/route");
-                };
-                assignable: typeof import("@medusajs/medusa/api/admin/rbac/policies/assignable/route");
-            };
-            roles: typeof import("@medusajs/medusa/api/admin/rbac/roles/route") & {
-                $id: typeof import("@medusajs/medusa/api/admin/rbac/roles/[id]/route") & {
-                    policies: typeof import("@medusajs/medusa/api/admin/rbac/roles/[id]/policies/route") & {
-                        $policyId: typeof import("@medusajs/medusa/api/admin/rbac/roles/[id]/policies/[policy_id]/route");
-                    };
-                    users: typeof import("@medusajs/medusa/api/admin/rbac/roles/[id]/users/route");
-                };
-                assignable: typeof import("@medusajs/medusa/api/admin/rbac/roles/assignable/route");
-            };
-        };
         refundReasons: typeof import("@medusajs/medusa/api/admin/refund-reasons/route") & {
             $id: typeof import("@medusajs/medusa/api/admin/refund-reasons/[id]/route");
         };
         regions: typeof import("@medusajs/medusa/api/admin/regions/route") & {
-            $id: typeof import("@medusajs/medusa/api/admin/regions/[id]/route");
+            $id: typeof import("@medusajs/medusa/api/admin/regions/[id]/route") & {
+                sellers: typeof import("@mercurjs/core/api/admin/regions/[id]/sellers/route");
+            };
         };
         reservations: typeof import("@medusajs/medusa/api/admin/reservations/route") & {
             $id: typeof import("@medusajs/medusa/api/admin/reservations/[id]/route");
@@ -404,9 +419,20 @@ export type Routes = {
                 };
             };
         };
+        reviews: typeof import("@mercurjs/core/api/admin/reviews/route") & {
+            $id: typeof import("@mercurjs/core/api/admin/reviews/[id]/route") & {
+                respond: typeof import("@mercurjs/core/api/admin/reviews/[id]/respond/route");
+            };
+        };
         salesChannels: typeof import("@medusajs/medusa/api/admin/sales-channels/route") & {
             $id: typeof import("@medusajs/medusa/api/admin/sales-channels/[id]/route") & {
                 products: typeof import("@medusajs/medusa/api/admin/sales-channels/[id]/products/route");
+            };
+        };
+        search: typeof import("@medusajs/medusa/api/admin/search/route");
+        searchIndexes: typeof import("@medusajs/medusa/api/admin/search-indexes/route") & {
+            $id: typeof import("@medusajs/medusa/api/admin/search-indexes/[id]/route") & {
+                reindex: typeof import("@medusajs/medusa/api/admin/search-indexes/[id]/reindex/route");
             };
         };
         sellers: typeof import("@mercurjs/core/api/admin/sellers/route") & {
@@ -425,11 +451,13 @@ export type Routes = {
                 paymentDetails: typeof import("@mercurjs/core/api/admin/sellers/[id]/payment-details/route");
                 products: typeof import("@mercurjs/core/api/admin/sellers/[id]/products/route");
                 professionalDetails: typeof import("@mercurjs/core/api/admin/sellers/[id]/professional-details/route");
+                regions: typeof import("@mercurjs/core/api/admin/sellers/[id]/regions/route");
                 suspend: typeof import("@mercurjs/core/api/admin/sellers/[id]/suspend/route");
                 terminate: typeof import("@mercurjs/core/api/admin/sellers/[id]/terminate/route");
                 unsuspend: typeof import("@mercurjs/core/api/admin/sellers/[id]/unsuspend/route");
                 unterminate: typeof import("@mercurjs/core/api/admin/sellers/[id]/unterminate/route");
             };
+            statistics: typeof import("@mercurjs/core/api/admin/sellers/statistics/route");
         };
         shippingOptionTypes: typeof import("@medusajs/medusa/api/admin/shipping-option-types/route") & {
             $id: typeof import("@medusajs/medusa/api/admin/shipping-option-types/[id]/route");
@@ -443,6 +471,9 @@ export type Routes = {
         };
         shippingProfiles: typeof import("@medusajs/medusa/api/admin/shipping-profiles/route") & {
             $id: typeof import("@medusajs/medusa/api/admin/shipping-profiles/[id]/route");
+        };
+        shippingTemplates: typeof import("@mercurjs/core/api/admin/shipping-templates/route") & {
+            $id: typeof import("@mercurjs/core/api/admin/shipping-templates/[id]/route");
         };
         stockLocations: typeof import("@medusajs/medusa/api/admin/stock-locations/route") & {
             $id: typeof import("@medusajs/medusa/api/admin/stock-locations/[id]/route") & {
@@ -479,11 +510,13 @@ export type Routes = {
         };
         users: typeof import("@medusajs/medusa/api/admin/users/route") & {
             $id: typeof import("@medusajs/medusa/api/admin/users/[id]/route") & {
+                authProviders: typeof import("@medusajs/medusa/api/admin/users/[id]/auth-providers/route");
+                resetPassword: typeof import("@medusajs/medusa/api/admin/users/[id]/reset-password/route");
                 roles: typeof import("@medusajs/medusa/api/admin/users/[id]/roles/route") & {
                     $roleId: typeof import("@medusajs/medusa/api/admin/users/[id]/roles/[role_id]/route");
                 };
             };
-            me: typeof import("@medusajs/medusa/api/admin/users/me/route");
+            me: typeof import("@mercurjs/core/api/admin/users/me/route");
         };
         views: {
             $entity: {
@@ -519,6 +552,10 @@ export type Routes = {
                 resetPassword: typeof import("@medusajs/medusa/api/auth/[actor_type]/[auth_provider]/reset-password/route");
                 update: typeof import("@medusajs/medusa/api/auth/[actor_type]/[auth_provider]/update/route");
             };
+            providers: typeof import("@medusajs/medusa/api/auth/[actor_type]/providers/route");
+        };
+        $authProvider: {
+            user: typeof import("@medusajs/medusa/api/auth/[auth_provider]/user/route");
         };
         mfa: {
             challenges: {
@@ -549,11 +586,43 @@ export type Routes = {
     };
     hooks: {
         payment: {
-            $provider: typeof import("@medusajs/medusa/api/hooks/payment/[provider]/route");
+            $provider: typeof import("@mercurjs/core/api/hooks/payment/[provider]/route");
         };
         payout: typeof import("@mercurjs/core/api/hooks/payout/route");
     };
+    payout: {
+        onboarding: {
+            refresh: typeof import("@mercurjs/core/api/payout/onboarding/refresh/route");
+        };
+    };
+    rbac: {
+        me: {
+            permissions: typeof import("@medusajs/medusa/api/rbac/me/permissions/route");
+        };
+        policies: typeof import("@medusajs/medusa/api/rbac/policies/route") & {
+            $id: typeof import("@medusajs/medusa/api/rbac/policies/[id]/route") & {
+                roles: typeof import("@medusajs/medusa/api/rbac/policies/[id]/roles/route");
+            };
+            assignable: typeof import("@medusajs/medusa/api/rbac/policies/assignable/route");
+        };
+        roles: typeof import("@medusajs/medusa/api/rbac/roles/route") & {
+            $id: typeof import("@medusajs/medusa/api/rbac/roles/[id]/route") & {
+                assignments: typeof import("@medusajs/medusa/api/rbac/roles/[id]/assignments/route");
+                policies: typeof import("@medusajs/medusa/api/rbac/roles/[id]/policies/route") & {
+                    $policyId: typeof import("@medusajs/medusa/api/rbac/roles/[id]/policies/[policy_id]/route");
+                };
+                users: typeof import("@medusajs/medusa/api/rbac/roles/[id]/users/route");
+            };
+            assignable: typeof import("@medusajs/medusa/api/rbac/roles/assignable/route");
+        };
+    };
     store: {
+        auth: {
+            phone: {
+                requestOtp: typeof import("@mercurjs/core/api/store/auth/phone/request-otp/route");
+                verifyOtp: typeof import("@mercurjs/core/api/store/auth/phone/verify-otp/route");
+            };
+        };
         carts: typeof import("@medusajs/medusa/api/store/carts/route") & {
             $id: typeof import("@medusajs/medusa/api/store/carts/[id]/route") & {
                 complete: typeof import("@mercurjs/core/api/store/carts/[id]/complete/route");
@@ -586,8 +655,8 @@ export type Routes = {
         orderGroups: typeof import("@mercurjs/core/api/store/order-groups/route") & {
             $id: typeof import("@mercurjs/core/api/store/order-groups/[id]/route");
         };
-        orders: typeof import("@medusajs/medusa/api/store/orders/route") & {
-            $id: typeof import("@medusajs/medusa/api/store/orders/[id]/route") & {
+        orders: typeof import("@mercurjs/core/api/store/orders/route") & {
+            $id: typeof import("@mercurjs/core/api/store/orders/[id]/route") & {
                 transfer: {
                     accept: typeof import("@medusajs/medusa/api/store/orders/[id]/transfer/accept/route");
                     cancel: typeof import("@medusajs/medusa/api/store/orders/[id]/transfer/cancel/route");
@@ -598,7 +667,9 @@ export type Routes = {
         };
         paymentCollections: typeof import("@medusajs/medusa/api/store/payment-collections/route") & {
             $id: {
-                paymentSessions: typeof import("@medusajs/medusa/api/store/payment-collections/[id]/payment-sessions/route");
+                paymentSessions: typeof import("@medusajs/medusa/api/store/payment-collections/[id]/payment-sessions/route") & {
+                    $sessionId: typeof import("@medusajs/medusa/api/store/payment-collections/[id]/payment-sessions/[session_id]/route");
+                };
             };
         };
         paymentProviders: typeof import("@medusajs/medusa/api/store/payment-providers/route");
@@ -621,7 +692,9 @@ export type Routes = {
             $id: typeof import("@medusajs/medusa/api/store/product-variants/[id]/route");
         };
         products: typeof import("@mercurjs/core/api/store/products/route") & {
-            $id: typeof import("@mercurjs/core/api/store/products/[id]/route");
+            $id: typeof import("@mercurjs/core/api/store/products/[id]/route") & {
+                reviews: typeof import("@mercurjs/core/api/store/products/[id]/reviews/route");
+            };
         };
         regions: typeof import("@medusajs/medusa/api/store/regions/route") & {
             $id: typeof import("@medusajs/medusa/api/store/regions/[id]/route");
@@ -630,8 +703,14 @@ export type Routes = {
             $id: typeof import("@medusajs/medusa/api/store/return-reasons/[id]/route");
         };
         returns: typeof import("@medusajs/medusa/api/store/returns/route");
+        reviews: typeof import("@mercurjs/core/api/store/reviews/route") & {
+            $id: typeof import("@mercurjs/core/api/store/reviews/[id]/route");
+        };
+        search: typeof import("@medusajs/medusa/api/store/search/route");
         sellers: typeof import("@mercurjs/core/api/store/sellers/route") & {
-            $id: typeof import("@mercurjs/core/api/store/sellers/[id]/route");
+            $id: typeof import("@mercurjs/core/api/store/sellers/[id]/route") & {
+                reviews: typeof import("@mercurjs/core/api/store/sellers/[id]/reviews/route");
+            };
         };
         shippingOptions: typeof import("@mercurjs/core/api/store/shipping-options/route") & {
             $id: {
@@ -641,6 +720,12 @@ export type Routes = {
         custom: typeof import("../src/api/store/custom/route");
     };
     vendor: {
+        auth: {
+            phone: {
+                requestOtp: typeof import("@mercurjs/core/api/vendor/auth/phone/request-otp/route");
+                verifyOtp: typeof import("@mercurjs/core/api/vendor/auth/phone/verify-otp/route");
+            };
+        };
         campaigns: typeof import("@mercurjs/core/api/vendor/campaigns/route") & {
             $id: typeof import("@mercurjs/core/api/vendor/campaigns/[id]/route") & {
                 promotions: typeof import("@mercurjs/core/api/vendor/campaigns/[id]/promotions/route");
@@ -741,6 +826,10 @@ export type Routes = {
             };
             me: typeof import("@mercurjs/core/api/vendor/members/me/route");
         };
+        notificationReadState: typeof import("@mercurjs/core/api/vendor/notification-read-state/route");
+        offerConditions: typeof import("@mercurjs/core/api/vendor/offer-conditions/route") & {
+            $id: typeof import("@mercurjs/core/api/vendor/offer-conditions/[id]/route");
+        };
         offers: typeof import("@mercurjs/core/api/vendor/offers/route") & {
             $id: typeof import("@mercurjs/core/api/vendor/offers/[id]/route") & {
                 inventoryItems: {
@@ -783,7 +872,6 @@ export type Routes = {
         payments: typeof import("@mercurjs/core/api/vendor/payments/route") & {
             $id: typeof import("@mercurjs/core/api/vendor/payments/[id]/route") & {
                 capture: typeof import("@mercurjs/core/api/vendor/payments/[id]/capture/route");
-                refund: typeof import("@mercurjs/core/api/vendor/payments/[id]/refund/route");
             };
             paymentProviders: typeof import("@mercurjs/core/api/vendor/payments/payment-providers/route");
         };
@@ -791,6 +879,7 @@ export type Routes = {
             $id: typeof import("@mercurjs/core/api/vendor/payout-accounts/[id]/route") & {
                 onboarding: typeof import("@mercurjs/core/api/vendor/payout-accounts/[id]/onboarding/route");
             };
+            me: typeof import("@mercurjs/core/api/vendor/payout-accounts/me/route");
         };
         payouts: typeof import("@mercurjs/core/api/vendor/payouts/route") & {
             $id: typeof import("@mercurjs/core/api/vendor/payouts/[id]/route");
@@ -828,8 +917,13 @@ export type Routes = {
                 };
                 cancel: typeof import("@mercurjs/core/api/vendor/products/[id]/cancel/route");
                 preview: typeof import("@mercurjs/core/api/vendor/products/[id]/preview/route");
+                submit: typeof import("@mercurjs/core/api/vendor/products/[id]/submit/route");
                 variants: typeof import("@mercurjs/core/api/vendor/products/[id]/variants/route") & {
-                    $variantId: typeof import("@mercurjs/core/api/vendor/products/[id]/variants/[variant_id]/route");
+                    $variantId: typeof import("@mercurjs/core/api/vendor/products/[id]/variants/[variant_id]/route") & {
+                        attributes: {
+                            batch: typeof import("@mercurjs/core/api/vendor/products/[id]/variants/[variant_id]/attributes/batch/route");
+                        };
+                    };
                 };
             };
         };
@@ -888,6 +982,9 @@ export type Routes = {
                 };
             };
         };
+        reviews: typeof import("@mercurjs/core/api/vendor/reviews/route") & {
+            $id: typeof import("@mercurjs/core/api/vendor/reviews/[id]/route");
+        };
         salesChannels: typeof import("@mercurjs/core/api/vendor/sales-channels/route") & {
             $id: typeof import("@mercurjs/core/api/vendor/sales-channels/[id]/route") & {
                 products: typeof import("@mercurjs/core/api/vendor/sales-channels/[id]/products/route");
@@ -904,7 +1001,13 @@ export type Routes = {
                 paymentDetails: typeof import("@mercurjs/core/api/vendor/sellers/[id]/payment-details/route");
                 professionalDetails: typeof import("@mercurjs/core/api/vendor/sellers/[id]/professional-details/route");
             };
-            me: typeof import("@mercurjs/core/api/vendor/sellers/me/route");
+            handleAvailability: typeof import("@mercurjs/core/api/vendor/sellers/handle-availability/route");
+            me: typeof import("@mercurjs/core/api/vendor/sellers/me/route") & {
+                phone: {
+                    requestOtp: typeof import("@mercurjs/core/api/vendor/sellers/me/phone/request-otp/route");
+                    verifyOtp: typeof import("@mercurjs/core/api/vendor/sellers/me/phone/verify-otp/route");
+                };
+            };
             select: typeof import("@mercurjs/core/api/vendor/sellers/select/route");
         };
         shippingOptionTypes: typeof import("@mercurjs/core/api/vendor/shipping-option-types/route") & {

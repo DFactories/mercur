@@ -39,7 +39,7 @@ type PayoutService = {
   listPayouts: (
     filters: { id: string[] },
     config: { select: string[] }
-  ) => Promise<{ id: string; order_id: string | null }[]>
+  ) => Promise<{ id: string; order_id: string | null; metadata: Record<string, unknown> | null }[]>
 }
 
 medusaIntegrationTestRunner({
@@ -206,10 +206,12 @@ medusaIntegrationTestRunner({
               bare.id,
             ],
           },
-          { select: ["id", "order_id"] }
+          { select: ["id", "order_id", "metadata"] }
         )
         const orderOf = (id: string) =>
           payouts.find((payout) => payout.id === id)?.order_id ?? null
+        const tagsOf = (id: string) =>
+          payouts.find((payout) => payout.id === id)?.metadata ?? null
 
         expect(orderOf(paidTransfer.id)).toEqual(transferOrder.id)
         expect(orderOf(failedTransfer.id)).toBeNull()
@@ -218,6 +220,12 @@ medusaIntegrationTestRunner({
         expect(orderOf(failedEcho.id)).toEqual(retriedOrder.id)
         expect(orderOf(unknownOrder.id)).toBeNull()
         expect(orderOf(bare.id)).toBeNull()
+
+        expect(tagsOf(failedTransfer.id)).toEqual({ duplicate_of_order_id: transferOrder.id })
+        expect(tagsOf(abortedLinked.id)).toEqual({ duplicate_of_order_id: linkedOrder.id })
+        expect(tagsOf(unknownOrder.id)).toEqual({ unattributed_at_upgrade: true })
+        expect(tagsOf(bare.id)).toEqual({ unattributed_at_upgrade: true })
+        expect(tagsOf(paidTransfer.id)).toBeNull()
       })
     })
   },

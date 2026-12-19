@@ -15,7 +15,7 @@ export default async function scopeSellerPromotions({ container }: ExecArgs) {
     const { data: links } = await query.graph({
       entity: "promotion_seller",
       fields: ["promotion_id"],
-      pagination: { skip, take: BATCH_SIZE },
+      pagination: { skip, take: BATCH_SIZE, order: { id: "ASC" } },
     })
 
     if (!links.length) {

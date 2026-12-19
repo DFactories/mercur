@@ -36,14 +36,17 @@ describe("offer conditions and lead time in days (Mercur 2.5.0)", () => {
     panelConfig.value = {}
   })
 
-  test("a panel built without the switch shows neither", async () => {
+  // Each test re-imports the section after resetModules, which transforms
+  // its whole import graph again: about 2s alone, over 5s beside the other
+  // packages' runs under turbo.
+  test("a panel built without the switch shows neither", { timeout: 30_000 }, async () => {
     const { offerFeatures, shipping } = await load()
     expect(offerFeatures).toEqual({ conditions: false, leadtime: false })
     expect(shipping()).toContain("Default")
     expect(shipping()).not.toContain("offers.fields.leadtime")
   })
 
-  test("the lead time comes back once the marketplace turns it on", async () => {
+  test("the lead time comes back once the marketplace turns it on", { timeout: 30_000 }, async () => {
     panelConfig.value = { offers: { leadtime: true } }
     const { offerFeatures, shipping } = await load()
     expect(offerFeatures).toEqual({ conditions: false, leadtime: true })

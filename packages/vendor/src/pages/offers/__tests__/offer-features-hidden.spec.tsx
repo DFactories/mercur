@@ -48,7 +48,10 @@ describe("offer conditions and lead time in days (Mercur 2.5.0)", () => {
     panelConfig.value = {}
   })
 
-  it("a store neither sees nor sends them by default", async () => {
+  // Each test re-imports the sections after resetModules, which transforms
+  // their whole import graph again: over 5s beside the other packages' runs
+  // under turbo.
+  it("a store neither sees nor sends them by default", { timeout: 30_000 }, async () => {
     const { offerFeatures, offerFeatureFields, offerPage, variantPage } = await load()
     expect(offerFeatures).toEqual({ conditions: false, leadtime: false })
     expect(offerFeatureFields({ condition_id: "ofcond_new", leadtime_to_ship: 3 })).toEqual({})
@@ -57,7 +60,7 @@ describe("offer conditions and lead time in days (Mercur 2.5.0)", () => {
     expect(variantPage()).toContain("SKU-1")
   })
 
-  it("each one comes back once the marketplace turns it on", async () => {
+  it("each one comes back once the marketplace turns it on", { timeout: 30_000 }, async () => {
     panelConfig.value = { offers: { conditions: true, leadtime: true } }
     const { offerFeatureFields, offerPage, variantPage } = await load()
     expect(offerFeatureFields({ condition_id: "ofcond_new", leadtime_to_ship: 3 })).toEqual({

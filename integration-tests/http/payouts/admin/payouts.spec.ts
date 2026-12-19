@@ -177,6 +177,30 @@ medusaIntegrationTestRunner({
         expect(response.data.payout.data.provider.id).toBeTruthy()
       })
 
+      it("refuses to retry a pre-upgrade payout that names no order", async () => {
+        const {
+          result: { account_id },
+        } = await createOrRefreshSellerPayoutAccountWorkflow(container).run({ input: { seller_id: seller.id } })
+        const unattributed = await createSellerPayout(account_id, {
+          status: PayoutStatus.FAILED,
+          metadata: { unattributed_at_upgrade: true },
+        })
+        const duplicate = await createSellerPayout(account_id, {
+          status: PayoutStatus.PENDING,
+          metadata: { duplicate_of_order_id: "order_settled" },
+        })
+
+        for (const payout of [unattributed, duplicate]) {
+          const response = await api
+            .post(`/admin/payouts/${payout.id}/retry`, {}, adminHeaders)
+            .catch((e: any) => e.response)
+          expect(response.status).toEqual(400)
+          expect(response.data.message).toContain("names no order")
+        }
+        const after = await payoutService.listPayouts({ id: [unattributed.id, duplicate.id] })
+        expect(after.map((payout: any) => payout.status).sort()).toEqual([PayoutStatus.FAILED, PayoutStatus.PENDING])
+      })
+
       it("refuses to retry a paid payout", async () => {
         const {
           result: { account_id },
