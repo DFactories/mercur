@@ -55,6 +55,7 @@ export interface CreatePayoutDTO {
 export interface UpdatePayoutDTO {
   id: string
   account_id?: string
+  order_id?: string | null
   amount?: BigNumberInput
   status?: PayoutStatus
   status_reason?: string | null

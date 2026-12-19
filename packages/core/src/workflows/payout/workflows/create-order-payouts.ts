@@ -17,6 +17,9 @@ import {
   CommissionLine,
   PAYOUT_ORDER_FIELDS,
   PayoutOrder,
+  UNATTRIBUTED_PAYOUT_FIELDS,
+  UNATTRIBUTED_PAYOUT_STATUSES,
+  UnattributedPayout,
   commissionLineFilters,
   planOrderPayouts,
 } from "../utils/payout-amounts"
@@ -34,6 +37,8 @@ export type CreateOrderPayoutsWorkflowInput = {
 export type CreateOrderPayoutsWorkflowOutput = {
   counts: Record<string, number>
   payouts: PayoutDTO[]
+  /** Orders skipped until a pre-upgrade payout names its order (linkLegacyPayoutOrderWorkflow). */
+  unattributed_order_ids: string[]
 }
 
 export const createOrderPayoutsWorkflowId = "create-order-payouts"
@@ -43,6 +48,8 @@ export const createOrderPayoutsWorkflowId = "create-order-payouts"
  * net of refunds that landed before the payout. An order that is not ready
  * (no active payout account, not fulfilled, payment not captured) gets a
  * payout on hold, which the next run re-decides; a canceled one is aborted.
+ * An order that a pre-upgrade payout naming no order may have settled gets
+ * nothing until that payout names its order.
  */
 export const createOrderPayoutsWorkflow: ReturnWorkflow<
   CreateOrderPayoutsWorkflowInput,
@@ -62,9 +69,16 @@ export const createOrderPayoutsWorkflow: ReturnWorkflow<
       filters: { order_id: input.order_ids },
     }).config({ name: "existing-payouts-query" })
 
-    return transform({ orders, payouts }, ({ orders, payouts }) => ({
+    const { data: unattributed } = useQueryGraphStep({
+      entity: "payout",
+      fields: UNATTRIBUTED_PAYOUT_FIELDS,
+      filters: { order_id: null, status: UNATTRIBUTED_PAYOUT_STATUSES },
+    }).config({ name: "unattributed-payouts-query" })
+
+    return transform({ orders, payouts, unattributed }, ({ orders, payouts, unattributed }) => ({
       orders: orders as unknown as PayoutOrder[],
       payouts: payouts as unknown as PayoutDTO[],
+      unattributed: unattributed as unknown as UnattributedPayout[],
     }))
   })
 
@@ -88,6 +102,7 @@ export const createOrderPayoutsWorkflow: ReturnWorkflow<
     planOrderPayouts({
       orders: loaded?.orders ?? [],
       payouts: loaded?.payouts ?? [],
+      unattributed_payouts: loaded?.unattributed ?? [],
       commission_lines: (commissionLines ?? []) as unknown as CommissionLine[],
       required_fulfillment_status: input.required_fulfillment_status ?? "fulfilled",
     })
@@ -127,6 +142,7 @@ export const createOrderPayoutsWorkflow: ReturnWorkflow<
   const output = transform({ plan, payouts }, ({ plan, payouts }): CreateOrderPayoutsWorkflowOutput => ({
     counts: plan.counts,
     payouts,
+    unattributed_order_ids: plan.unattributed_order_ids,
   }))
 
   const payoutsCreated = createHook("payoutsCreated", {
