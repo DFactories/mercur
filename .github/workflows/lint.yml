@@ -2,7 +2,7 @@ name: Lint
 
 on:
   pull_request:
-    branches: [canary, main, "dfactories/**"]
+    branches: [canary, main, "dfactories/**", "upgrade/**", "up250/**"]
   push:
     # dfactories/** is where the fork's work lands; without it these checks
     # never ran on the branch that actually ships to the private registry.
