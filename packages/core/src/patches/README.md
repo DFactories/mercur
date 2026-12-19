@@ -202,7 +202,7 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   payable, and that release must run in the delivery's own transaction, with
   compensation.
 
-- **`@medusajs+core-flows@2.22.3-line-offer-price.patch`** — prices each cart
+- **`@medusajs+core-flows@2.23.2-line-offer-price.patch`** — prices each cart
   line with its own offer. The offers of a variant share its price set and are
   told apart by an `offer_id` rule; `getVariantsAndItemsWithPrices` builds every
   line's context from one base, and the refresh's `setPricingContext` hook

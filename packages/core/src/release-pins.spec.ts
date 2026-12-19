@@ -71,7 +71,14 @@ const workspaceVersions = (): Map<string, string> => {
  * has to resolve its dependencies for `bun install` to finish.
  */
 const workspaceManifests = (): string[] => {
-  const roots = [packagesDir, path.join(packagesDir, "providers"), path.join(repoRoot, "apps")]
+  const roots = [
+    packagesDir,
+    path.join(packagesDir, "providers"),
+    // The connector plugins hard-pin core, types, cli, client and both
+    // dashboard packages in devDependencies.
+    path.join(packagesDir, "plugins"),
+    path.join(repoRoot, "apps"),
+  ]
   const manifests: string[] = []
 
   for (const root of roots) {
@@ -90,6 +97,21 @@ const workspaceManifests = (): string[] => {
   }
 
   return manifests
+}
+
+const dfactoriesBuild = (version: string) => {
+  const match = /^(\d+\.\d+\.\d+)-dfactories\.(\d+)$/.exec(version.trim())
+  return match ? { base: match[1], build: Number(match[2]) } : null
+}
+
+/**
+ * The plugins' peer ranges (`>=2.5.0-dfactories.1`) keep resolving after a
+ * bump; only a floor above what the workspace publishes would not.
+ */
+const floorHolds = (floor: string, actual: string) => {
+  const from = dfactoriesBuild(floor)
+  const to = dfactoriesBuild(actual)
+  return !!from && !!to && from.base === to.base && from.build <= to.build
 }
 
 describe("release pins", () => {
@@ -119,6 +141,9 @@ describe("release pins", () => {
           // "2.3.1"` resolves from npmjs and is deliberately not our business —
           // `apps/storefront` carries two of those and always has.
           if (!actual || !pinned.includes("-dfactories.") || pinned === actual) {
+            continue
+          }
+          if (pinned.startsWith(">=") && floorHolds(pinned.slice(2), actual)) {
             continue
           }
           mismatches.push(

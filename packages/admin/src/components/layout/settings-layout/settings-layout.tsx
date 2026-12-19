@@ -25,6 +25,7 @@ import {
   getMenuItemsByType,
 } from "../../../utils/routes";
 import { isNavItemVisible } from "../../../lib/nav-permissions";
+import { offerFeatures } from "../../../lib/offer-features";
 import { useLandingRoute } from "../main-layout/main-layout";
 
 export const SettingsLayout = () => {
@@ -114,10 +115,14 @@ const useSettingRoutes = (): INavItem[] => {
         label: t("refundReasons.domain"),
         to: "/settings/refund-reasons",
       },
-      {
-        label: t("offerConditions.domain"),
-        to: "/settings/offer-conditions",
-      },
+      ...(offerFeatures.conditions
+        ? [
+            {
+              label: t("offerConditions.domain"),
+              to: "/settings/offer-conditions",
+            },
+          ]
+        : []),
       {
         label: t("salesChannels.domain"),
         to: "/settings/sales-channels",

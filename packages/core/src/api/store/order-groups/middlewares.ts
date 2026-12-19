@@ -26,9 +26,7 @@ export const storeOrderGroupsMiddlewares: MiddlewareRoute[] = [
     method: ["GET"],
     matcher: "/store/order-groups/:id",
     middlewares: [
-      authenticate("customer", ["session", "bearer"], {
-        allowUnauthenticated: true,
-      }),
+      authenticate("customer", ["session", "bearer"]),
       validateAndTransformQuery(
         StoreGetOrderGroupParams,
         storeOrderGroupQueryConfig.retrieve

@@ -13,6 +13,7 @@ import { ProductAttributeDTO, AttributeType } from "@mercurjs/types"
 import { Form } from "../../../../components/common/form"
 import { SwitchBox } from "../../../../components/common/switch-box"
 import { HandleInput } from "../../../../components/inputs/handle-input"
+import { offeredAttributeTypes } from "../../../../lib/attribute-features"
 import {
   ATTRIBUTE_TYPE_OPTIONS,
   createAttributeSchema,
@@ -265,7 +266,7 @@ export const AttributeForm = forwardRef<AttributeFormRef, AttributeFormProps>(
                     />
                   </Select.Trigger>
                   <Select.Content>
-                    {ATTRIBUTE_TYPE_OPTIONS.map((option) => (
+                    {offeredAttributeTypes(ATTRIBUTE_TYPE_OPTIONS).map((option) => (
                       <Select.Item
                         key={option}
                         value={option}

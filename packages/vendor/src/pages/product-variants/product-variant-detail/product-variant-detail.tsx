@@ -6,6 +6,7 @@ import { LayoutComposer } from "@mercurjs/dashboard-shared"
 import { useProductVariant } from "@hooks/api/products"
 
 import { ProductChangeGate } from "@components/common/product-change-gate"
+import { attributeFeatures } from "@lib/attribute-features"
 import { TwoColumnPageSkeleton } from "@components/common/skeleton"
 import { VariantAttributeSection } from "./components/variant-attribute-section"
 import { VariantGeneralSection } from "./components/variant-general-section"
@@ -51,12 +52,14 @@ export const ProductVariantDetail = () => {
               <LayoutComposer.Entry id="VariantMediaSection">
                 <VariantMediaSection variant={variant} />
               </LayoutComposer.Entry>
-              <LayoutComposer.Entry id="VariantAttributeSection">
-                <VariantAttributeSection
-                  variant={variant}
-                  productId={productId!}
-                />
-              </LayoutComposer.Entry>
+              {attributeFeatures.variantLevel && (
+                <LayoutComposer.Entry id="VariantAttributeSection">
+                  <VariantAttributeSection
+                    variant={variant}
+                    productId={productId!}
+                  />
+                </LayoutComposer.Entry>
+              )}
             </>
           ),
         }}

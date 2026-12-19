@@ -11,6 +11,7 @@ import { HttpTypes } from "@mercurjs/types";
 import { StoreDetailHeader } from "./store-detail-header";
 import { StorePhoneVerification } from "./store-phone-verification";
 import { currencies } from "@/lib/data/currencies";
+import { offerFeatures } from "@/lib/offer-features";
 
 type StoreGeneralSectionProps = {
   seller: HttpTypes.StoreSellerResponse["seller"];
@@ -136,19 +137,21 @@ export const StoreGeneralSection = ({
               </div>
             </div>
           </DisplayField>
-          <div className="text-ui-fg-subtle grid grid-cols-2 px-6 py-4">
-            <Text size="small" leading="compact" weight="plus">
-              {t("store.leadtime.label")}
-            </Text>
-            <Text size="small" leading="compact" data-testid="store-general-section-leadtime-value">
-              {seller.default_leadtime_to_ship === null ||
-              seller.default_leadtime_to_ship === undefined
-                ? t("store.leadtime.marketplaceDefault")
-                : t("store.leadtime.days", {
-                    count: seller.default_leadtime_to_ship,
-                  })}
-            </Text>
-          </div>
+          {offerFeatures.leadtime && (
+            <div className="text-ui-fg-subtle grid grid-cols-2 px-6 py-4">
+              <Text size="small" leading="compact" weight="plus">
+                {t("store.leadtime.label")}
+              </Text>
+              <Text size="small" leading="compact" data-testid="store-general-section-leadtime-value">
+                {seller.default_leadtime_to_ship === null ||
+                seller.default_leadtime_to_ship === undefined
+                  ? t("store.leadtime.marketplaceDefault")
+                  : t("store.leadtime.days", {
+                      count: seller.default_leadtime_to_ship,
+                    })}
+              </Text>
+            </div>
+          )}
           <DisplayExtensionZone
             model="seller"
             zone="general"
