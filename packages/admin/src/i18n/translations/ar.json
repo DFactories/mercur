@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "تم إنشاء العرض",
-      "createFailed": "فشل إنشاء العرض",
-      "updateActiveFailed": "فشل تحديث العرض النشط",
-      "updated": "تم تحديث العرض",
-      "updateFailed": "فشل تحديث العرض",
-      "deleted": "تم حذف العرض بنجاح",
-      "deleteFailed": "فشل حذف العرض"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "اسم القاعدة",
-      "attribute": "السمة",
-      "fee": "الرسوم"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "حدث خطأ غير معروف",
@@ -2836,12 +2818,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "تاريخ بدء الإغلاق مطلوب",
-        "closedFromInPast": "لا يمكن أن يكون تاريخ بدء الإغلاق في الماضي"
-      }
-    },
     "domain": "المتجر",
     "manageYourStoresDetails": "إدارة تفاصيل متجرك",
     "editStore": "تحرير المتجر",
@@ -2952,6 +2928,10 @@
         "closedFrom": "الإغلاق من",
         "closedTo": "الإغلاق حتى",
         "closedToHint": "إذا تُرك فارغًا، سيبقى المتجر مغلقًا إلى أجل غير مسمى."
+      },
+      "validation": {
+        "closedFromRequired": "تاريخ بدء الإغلاق مطلوب",
+        "closedFromInPast": "لا يمكن أن يكون تاريخ بدء الإغلاق في الماضي"
       }
     }
   },
@@ -3821,6 +3801,15 @@
         "confirmText": "تحديث",
         "cancelText": "إلغاء"
       }
+    },
+    "toasts": {
+      "created": "تم إنشاء العرض",
+      "createFailed": "فشل إنشاء العرض",
+      "updateActiveFailed": "فشل تحديث العرض النشط",
+      "updated": "تم تحديث العرض",
+      "updateFailed": "فشل تحديث العرض",
+      "deleted": "تم حذف العرض بنجاح",
+      "deleteFailed": "فشل حذف العرض"
     }
   },
   "requests": {
@@ -4091,6 +4080,11 @@
       "storesRequired": "يرجى اختيار متجر واحد على الأقل",
       "productTypesRequired": "يرجى اختيار نوع منتج واحد على الأقل",
       "categoriesRequired": "يرجى اختيار فئة واحدة على الأقل"
+    },
+    "rulesTable": {
+      "name": "اسم القاعدة",
+      "attribute": "السمة",
+      "fee": "الرسوم"
     }
   },
   "commissionRates": {

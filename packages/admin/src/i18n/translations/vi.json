@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "Đã tạo chế độ xem",
-      "createFailed": "Không thể tạo chế độ xem",
-      "updateActiveFailed": "Không thể cập nhật chế độ xem đang hoạt động",
-      "updated": "Đã cập nhật chế độ xem",
-      "updateFailed": "Không thể cập nhật chế độ xem",
-      "deleted": "Đã xóa chế độ xem thành công",
-      "deleteFailed": "Không thể xóa chế độ xem"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "Tên quy tắc",
-      "attribute": "Thuộc tính",
-      "fee": "Phí"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "Đã xảy ra lỗi không xác định",
@@ -2833,12 +2815,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "Ngày bắt đầu đóng cửa là bắt buộc",
-        "closedFromInPast": "Ngày bắt đầu đóng cửa không thể ở trong quá khứ"
-      }
-    },
     "domain": "Cửa hàng",
     "manageYourStoresDetails": "Quản lý chi tiết cửa hàng của bạn",
     "editStore": "Chỉnh sửa cửa hàng",
@@ -2949,6 +2925,10 @@
         "closedFrom": "Đóng cửa từ",
         "closedTo": "Đóng cửa đến",
         "closedToHint": "Nếu để trống, cửa hàng sẽ đóng cửa vô thời hạn."
+      },
+      "validation": {
+        "closedFromRequired": "Ngày bắt đầu đóng cửa là bắt buộc",
+        "closedFromInPast": "Ngày bắt đầu đóng cửa không thể ở trong quá khứ"
       }
     }
   },
@@ -3817,6 +3797,15 @@
         "confirmText": "Cập nhật",
         "cancelText": "Hủy"
       }
+    },
+    "toasts": {
+      "created": "Đã tạo chế độ xem",
+      "createFailed": "Không thể tạo chế độ xem",
+      "updateActiveFailed": "Không thể cập nhật chế độ xem đang hoạt động",
+      "updated": "Đã cập nhật chế độ xem",
+      "updateFailed": "Không thể cập nhật chế độ xem",
+      "deleted": "Đã xóa chế độ xem thành công",
+      "deleteFailed": "Không thể xóa chế độ xem"
     }
   },
   "requests": {
@@ -4087,6 +4076,11 @@
       "storesRequired": "Vui lòng chọn ít nhất một cửa hàng",
       "productTypesRequired": "Vui lòng chọn ít nhất một loại sản phẩm",
       "categoriesRequired": "Vui lòng chọn ít nhất một danh mục"
+    },
+    "rulesTable": {
+      "name": "Tên quy tắc",
+      "attribute": "Thuộc tính",
+      "fee": "Phí"
     }
   },
   "commissionRates": {

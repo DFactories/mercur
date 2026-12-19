@@ -1,9 +1,12 @@
 import { AdditionalData } from "@medusajs/framework/types"
+import { acquireLockStep, releaseLockStep } from "@medusajs/medusa/core-flows"
 import {
+  createHook,
   createWorkflow,
+  type Hook,
+  type ReturnWorkflow,
   transform,
   WorkflowResponse,
-  type ReturnWorkflow,
 } from "@medusajs/framework/workflows-sdk"
 import {
   ProductChangeActionType,
@@ -11,6 +14,7 @@ import {
 } from "@mercurjs/types"
 
 import { checkOfferedRemovalsStep } from "../steps"
+import { productEditLockKey } from "../utils/product-change-lock"
 import { prepareProductEditWorkflow } from "./prepare-product-edit"
 import { stageProductChangeWorkflow } from "./stage-product-change"
 
@@ -20,16 +24,30 @@ export type ProductEditDeleteProductWorkflowInput = {
   auto_confirm?: boolean
 } & AdditionalData
 
+export type ProductEditDeleteProductWorkflowHooks = [
+  Hook<"validate", { input: ProductEditDeleteProductWorkflowInput }, unknown>,
+]
+
 export const productEditDeleteProductWorkflowId =
   "product-edit-delete-product"
 
 export const productEditDeleteProductWorkflow: ReturnWorkflow<
   ProductEditDeleteProductWorkflowInput,
   ProductChangeDTO,
-  []
+  ProductEditDeleteProductWorkflowHooks
 > = createWorkflow(
   productEditDeleteProductWorkflowId,
   function (input: ProductEditDeleteProductWorkflowInput) {
+    const validate = createHook("validate", { input })
+
+    const productLockKey = transform({ input }, ({ input }) =>
+      productEditLockKey(input.product_id),
+    )
+
+    acquireLockStep({ key: productLockKey, timeout: 10, ttl: 60 }).config({
+      name: "product-edit-acquire-lock",
+    })
+
     // An unpublished product is deleted on the spot, whatever request is
     // still open on it: that request is canceled with it. Only a published
     // product's delete waits for an operator.
@@ -68,6 +86,12 @@ export const productEditDeleteProductWorkflow: ReturnWorkflow<
       })),
     })
 
-    return new WorkflowResponse(change)
+    releaseLockStep({ key: productLockKey }).config({
+      name: "product-edit-release-lock",
+    })
+
+    return new WorkflowResponse(change, {
+      hooks: [validate],
+    })
   },
 )

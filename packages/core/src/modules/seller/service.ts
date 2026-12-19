@@ -38,6 +38,7 @@ import {
   type MemberIdentity,
 } from "./utils/member-identity"
 import { withoutImplicitHandleChange } from "./utils/seller-handle"
+import { assertSellerRoleIds } from "./utils/seller-roles"
 import {
   ISellerModuleService,
   MemberDTO,
@@ -355,6 +356,7 @@ class SellerModuleService extends MedusaService({
         "An invite requires an email or a phone number."
       )
     }
+    assertSellerRoleIds(inviteList.map((i) => i.role_id))
 
     const index = indexMembersByIdentity(
       await this.listMembersByIdentity_(
@@ -482,6 +484,10 @@ class SellerModuleService extends MedusaService({
         "Invite token has expired"
       )
     }
+
+    // An invite written before roles were checked; refused here, before
+    // accepting it creates a member.
+    assertSellerRoleIds([invite.role_id])
 
     return invite
   }

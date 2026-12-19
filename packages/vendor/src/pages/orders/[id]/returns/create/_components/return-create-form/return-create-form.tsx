@@ -46,6 +46,7 @@ import {
 import { useShippingOptions } from "@hooks/api/shipping-options"
 import { useStockLocations } from "@hooks/api/stock-locations"
 import { currencies } from "@lib/data/currencies"
+import { latinDigitInput } from "@lib/number-helper"
 import { getStylizedAmount } from "@lib/money-amount-helpers"
 import { RETURN_POLICY_DAYS } from "@lib/policy"
 
@@ -785,6 +786,7 @@ export const ReturnCreateForm = ({
                   )}
                   {isShippingPriceEdit ? (
                     <CurrencyInput
+                      {...latinDigitInput}
                       id="js-shipping-input"
                       onBlur={() => {
                         let actionId: string | undefined

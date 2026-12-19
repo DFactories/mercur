@@ -22,6 +22,7 @@ import { useRouteModal } from "../../../../components/modals";
 import { defineTabMeta } from "../../../../components/tabbed-form/types";
 import { usePricePreferences } from "../../../../hooks/api/price-preferences";
 import { useOfferConditions } from "../../../../hooks/api/offer-conditions";
+import { offerFeatures } from "../../../../lib/offer-features";
 import { useShippingProfiles } from "../../../../hooks/api/shipping-profiles";
 import { useStockLocations } from "../../../../hooks/api/stock-locations";
 import { useSellerCurrencies } from "../../common/use-seller-currencies";
@@ -325,48 +326,56 @@ const useColumns = ({
             />
           ),
       }),
-      columnHelper.column({
-        id: "condition",
-        name: t("offers.fields.condition"),
-        header: t("offers.fields.condition"),
-        field: (context) => {
-          const row = context.row.original;
-          return isGroup(row) ? null : `variants.${row.__formIndex}.condition_id`;
-        },
-        type: "select",
-        cell: (context) =>
-          isLocked(context.row.original) ? (
-            <DataGrid.ReadonlyCell context={context} />
-          ) : (
-            <DataGrid.SelectCell
-              context={context}
-              options={conditionOptions}
-              placeholder=""
-            />
-          ),
-      }),
-      columnHelper.column({
-        id: "leadtime_to_ship",
-        name: t("offers.fields.leadtime"),
-        header: t("offers.fields.leadtime"),
-        field: (context) => {
-          const row = context.row.original;
-          return isGroup(row)
-            ? null
-            : `variants.${row.__formIndex}.leadtime_to_ship`;
-        },
-        type: "number",
-        cell: (context) =>
-          isLocked(context.row.original) ? (
-            <DataGrid.ReadonlyCell context={context} />
-          ) : (
-            <DataGrid.NumberCell
-              context={context}
-              min={0}
-              placeholder={t("offers.fields.storeDefault")}
-            />
-          ),
-      }),
+      ...(offerFeatures.conditions
+        ? [
+            columnHelper.column({
+              id: "condition",
+              name: t("offers.fields.condition"),
+              header: t("offers.fields.condition"),
+              field: (context) => {
+                const row = context.row.original;
+                return isGroup(row) ? null : `variants.${row.__formIndex}.condition_id`;
+              },
+              type: "select",
+              cell: (context) =>
+                isLocked(context.row.original) ? (
+                  <DataGrid.ReadonlyCell context={context} />
+                ) : (
+                  <DataGrid.SelectCell
+                    context={context}
+                    options={conditionOptions}
+                    placeholder=""
+                  />
+                ),
+            }),
+          ]
+        : []),
+      ...(offerFeatures.leadtime
+        ? [
+            columnHelper.column({
+              id: "leadtime_to_ship",
+              name: t("offers.fields.leadtime"),
+              header: t("offers.fields.leadtime"),
+              field: (context) => {
+                const row = context.row.original;
+                return isGroup(row)
+                  ? null
+                  : `variants.${row.__formIndex}.leadtime_to_ship`;
+              },
+              type: "number",
+              cell: (context) =>
+                isLocked(context.row.original) ? (
+                  <DataGrid.ReadonlyCell context={context} />
+                ) : (
+                  <DataGrid.NumberCell
+                    context={context}
+                    min={0}
+                    placeholder={t("offers.fields.storeDefault")}
+                  />
+                ),
+            }),
+          ]
+        : []),
       ...createDataGridLocationStockColumns<GridRow, CreateOfferFormValues>({
         stockLocations,
         isReadyOnly: (context) => isLocked(context.row.original),

@@ -21,6 +21,7 @@ import { PermissionAction, usePermissionGate } from "@mercurjs/dashboard-shared"
 
 import { ActionMenu } from "@components/common/action-menu"
 import { useUpdateProductVariant } from "@hooks/api/products"
+import { canChangeProduct } from "@lib/product-change"
 
 type VariantImage = {
   id: string
@@ -31,6 +32,7 @@ type VariantImage = {
 type VariantWithMedia = HttpTypes.AdminProductVariant & {
   images?: VariantImage[] | null
   thumbnail?: string | null
+  is_editable?: boolean
 }
 
 /**
@@ -55,6 +57,7 @@ export const VariantMediaSection = ({
   variant: VariantWithMedia
 }) => {
   const { t } = useTranslation()
+  const locked = !canChangeProduct(variant)
   const prompt = usePrompt()
   const editGate = usePermissionGate("products:edit")
   const [selection, setSelection] = useState<Record<string, boolean>>({})
@@ -130,6 +133,8 @@ export const VariantMediaSection = ({
                   label: t("actions.edit"),
                   to: "media",
                   icon: <PencilSquare />,
+                  disabled: locked,
+                  disabledTooltip: t("products.changeLocked"),
                 },
               ],
             },
@@ -146,19 +151,21 @@ export const VariantMediaSection = ({
                 className="group shadow-elevation-card-rest hover:shadow-elevation-card-hover transition-fg relative aspect-square size-full cursor-pointer overflow-hidden rounded-[8px]"
                 key={image.id}
               >
-                <div
-                  className={clx(
-                    "transition-fg invisible absolute right-2 top-2 opacity-0 group-hover:visible group-hover:opacity-100",
-                    {
-                      "visible opacity-100": isSelected,
-                    }
-                  )}
-                >
-                  <Checkbox
-                    checked={selection[image.id] || false}
-                    onCheckedChange={() => handleCheckedChange(image.id)}
-                  />
-                </div>
+                {!locked && (
+                  <div
+                    className={clx(
+                      "transition-fg invisible absolute right-2 top-2 opacity-0 group-hover:visible group-hover:opacity-100",
+                      {
+                        "visible opacity-100": isSelected,
+                      }
+                    )}
+                  >
+                    <Checkbox
+                      checked={selection[image.id] || false}
+                      onCheckedChange={() => handleCheckedChange(image.id)}
+                    />
+                  </div>
+                )}
                 {image.isThumbnail && (
                   <div className="absolute left-2 top-2">
                     <Tooltip content={t("fields.thumbnail")}>
@@ -166,7 +173,7 @@ export const VariantMediaSection = ({
                     </Tooltip>
                   </div>
                 )}
-                {editGate.denied ? (
+                {locked || editGate.denied ? (
                   <img
                     src={image.url}
                     alt={variant.title ?? ""}
@@ -200,11 +207,13 @@ export const VariantMediaSection = ({
               {t("products.media.emptyState.description")}
             </Text>
           </div>
-          <PermissionAction permission="products:edit">
-            <Button size="small" variant="secondary" asChild>
-              <Link to="media">{t("products.media.emptyState.action")}</Link>
-            </Button>
-          </PermissionAction>
+          {!locked && (
+            <PermissionAction permission="products:edit">
+              <Button size="small" variant="secondary" asChild>
+                <Link to="media">{t("products.media.emptyState.action")}</Link>
+              </Button>
+            </PermissionAction>
+          )}
         </div>
       )}
       <CommandBar open={!!Object.keys(selection).length}>
@@ -219,7 +228,7 @@ export const VariantMediaSection = ({
             action={handleDelete}
             label={t("actions.delete")}
             shortcut="d"
-            disabled={editGate.denied}
+            disabled={locked || editGate.denied}
           />
         </CommandBar.Bar>
       </CommandBar>

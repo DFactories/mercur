@@ -138,10 +138,9 @@ export const EditProductMediaForm = ({ product }: ProductMediaViewProps) => {
 
     await mutateAsync(
       {
-        images: withUpdatedUrls.map((file) => ({
-          url: file.url,
-          id: file.id,
-        })),
+        images: withUpdatedUrls.map((file) =>
+          file.file ? { url: file.url } : { url: file.url, id: file.id }
+        ),
         thumbnail: thumbnail || null,
       },
       {
@@ -161,13 +160,13 @@ export const EditProductMediaForm = ({ product }: ProductMediaViewProps) => {
   })
 
   const handleCheckedChange = useCallback(
-    (id: string) => {
+    (url: string) => {
       return (val: boolean) => {
         if (!val) {
-          const { [id]: _, ...rest } = selection
+          const { [url]: _, ...rest } = selection
           setSelection(rest)
         } else {
-          setSelection((prev) => ({ ...prev, [id]: true }))
+          setSelection((prev) => ({ ...prev, [url]: true }))
         }
       }
     },
@@ -175,17 +174,17 @@ export const EditProductMediaForm = ({ product }: ProductMediaViewProps) => {
   )
 
   const handleDelete = () => {
-    const ids = Object.keys(selection)
-    const indices = ids.map((id) => fields.findIndex((m) => m.id === id))
+    const urls = Object.keys(selection)
+    const indices = urls.map((url) => fields.findIndex((m) => m.url === url))
 
     remove(indices)
     setSelection({})
   }
 
   const handlePromoteToThumbnail = () => {
-    const ids = Object.keys(selection)
+    const urls = Object.keys(selection)
 
-    if (!ids.length) {
+    if (!urls.length) {
       return
     }
 
@@ -198,7 +197,7 @@ export const EditProductMediaForm = ({ product }: ProductMediaViewProps) => {
       })
     }
 
-    const index = fields.findIndex((m) => m.id === ids[0])
+    const index = fields.findIndex((m) => m.url === urls[0])
 
     update(index, {
       ...fields[index],
@@ -242,8 +241,10 @@ export const EditProductMediaForm = ({ product }: ProductMediaViewProps) => {
                     {fields.map((m) => {
                       return (
                         <MediaGridItem
-                          onCheckedChange={handleCheckedChange(m.id!)}
-                          checked={!!selection[m.id!]}
+                          // An image the store's open request adds has no id
+                          // yet, so the selection goes by url.
+                          onCheckedChange={handleCheckedChange(m.url)}
+                          checked={!!selection[m.url]}
                           key={m.field_id}
                           media={m}
                         />
@@ -256,7 +257,7 @@ export const EditProductMediaForm = ({ product }: ProductMediaViewProps) => {
                         media={fields.find((m) => m.field_id === activeId)!}
                         checked={
                           !!selection[
-                            fields.find((m) => m.field_id === activeId)!.id!
+                            fields.find((m) => m.field_id === activeId)!.url
                           ]
                         }
                       />
@@ -325,10 +326,7 @@ const getDefaultValues = (
     })) || []
 
   if (thumbnail && !media.some((mediaItem) => mediaItem.url === thumbnail)) {
-    const id = Math.random().toString(36).substring(7)
-
     media.unshift({
-      id: id,
       url: thumbnail,
       isThumbnail: true,
       file: null,
@@ -394,7 +392,7 @@ const MediaGridItem = ({
   return (
     <div
       className={clx(
-        "shadow-elevation-card-rest hover:shadow-elevation-card-hover focus-visible:shadow-borders-focus bg-ui-bg-subtle-hover group relative aspect-square h-auto max-w-full overflow-hidden rounded-lg outline-none"
+        "shadow-elevation-card-rest hover:shadow-elevation-card-hover focus-visible:shadow-borders-focus bg-ui-bg-subtle-hover group relative aspect-square h-auto max-w-full overflow-hidden rounded-lg outline-hidden"
       )}
       style={style}
       ref={setNodeRef}
@@ -407,7 +405,7 @@ const MediaGridItem = ({
         </div>
       )}
       <div
-        className={clx("absolute inset-0 cursor-grab touch-none outline-none", {
+        className={clx("absolute inset-0 cursor-grab touch-none outline-hidden", {
           "cursor-grabbing": isDragging,
         })}
         ref={setActivatorNodeRef}
@@ -446,7 +444,7 @@ export const MediaGridItemOverlay = ({
   checked: boolean
 }) => {
   return (
-    <div className="shadow-elevation-card-rest hover:shadow-elevation-card-hover focus-visible:shadow-borders-focus bg-ui-bg-subtle-hover group relative aspect-square h-auto max-w-full cursor-grabbing overflow-hidden rounded-lg outline-none">
+    <div className="shadow-elevation-card-rest hover:shadow-elevation-card-hover focus-visible:shadow-borders-focus bg-ui-bg-subtle-hover group relative aspect-square h-auto max-w-full cursor-grabbing overflow-hidden rounded-lg outline-hidden">
       {media.isThumbnail && (
         <div className="absolute left-2 top-2">
           <ThumbnailBadge />

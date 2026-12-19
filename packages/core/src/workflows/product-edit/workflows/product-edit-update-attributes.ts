@@ -8,18 +8,31 @@ import {
   transform,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
+import {
+  acquireLockStep,
+  releaseLockStep,
+  useQueryGraphStep,
+} from "@medusajs/medusa/core-flows"
 import {
   AttributeType,
   CreateProductChangeActionDTO,
   ProductAttributeBatchAdd,
   ProductAttributeBatchUpdate,
+  ProductAttributeDTO,
   ProductAttributeValueSnapshot,
   ProductChangeActionType,
   ProductChangeDTO,
 } from "@mercurjs/types"
 
-import { validateVariantAxesDetachableStep } from "../../product-attribute/steps"
+import {
+  SCALAR_VALUE_TYPES,
+  validateProductAttributesCategoryStep,
+  validateProductAttributesNotInternalStep,
+  validateProductAttributeValuesStep,
+  validateVariantAxesDetachableStep,
+} from "../../product-attribute/steps"
+import { validateProductAttributeBatchRefsWorkflow } from "../../product-attribute/workflows/validate-product-attribute-batch-refs"
+import { productEditLockKey } from "../utils/product-change-lock"
 import { prepareProductEditWorkflow } from "./prepare-product-edit"
 import { stageProductChangeWorkflow } from "./stage-product-change"
 
@@ -55,11 +68,12 @@ type LinkedValue = {
 const SCALAR_TYPES = [
   AttributeType.TEXT,
   AttributeType.UNIT,
+  AttributeType.DATE,
   AttributeType.TOGGLE,
 ]
 
 /**
- * `text` / `unit` / `toggle` selections are stored as a linked value row whose
+ * `text` / `unit` / `date` / `toggle` selections are stored as a linked value row whose
  * `name` carries the scalar, so the scalar is read back off the link.
  */
 const readScalar = (
@@ -83,6 +97,23 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
   productEditUpdateAttributesWorkflowId,
   function (input: ProductEditUpdateAttributesWorkflowInput) {
     const validate = createHook("validate", { input })
+    const productLockKey = transform({ input }, ({ input }) =>
+      productEditLockKey(input.product_id),
+    )
+
+    acquireLockStep({ key: productLockKey, timeout: 10, ttl: 60 }).config({
+      name: "product-edit-acquire-lock",
+    })
+
+    // Refused here rather than at confirm, where it would hold up every other
+    // edit waiting in the same request.
+    validateProductAttributeBatchRefsWorkflow.runAsStep({
+      input: {
+        product_id: input.product_id,
+        add: input.add,
+        update: input.update,
+      },
+    })
 
     const editMode = prepareProductEditWorkflow.runAsStep({
       input: transform({ input }, ({ input }) => ({
@@ -130,17 +161,113 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
       ),
     )
 
+    const { data: touchedAttributes } = useQueryGraphStep({
+      entity: "product_attribute",
+      fields: [
+        "id",
+        "name",
+        "type",
+        "validation",
+        "is_internal",
+        "categories.id",
+      ],
+      filters: transform({ input }, ({ input }) => ({
+        id: [
+          ...(input.add ?? []).flatMap((ref) => ("id" in ref ? [ref.id] : [])),
+          ...(input.update ?? []).map((ref) => ref.id),
+          ...(input.remove ?? []),
+        ],
+      })),
+    }).config({ name: "load-touched-attributes-for-validation" })
+
+    validateProductAttributesNotInternalStep(
+      transform({ touchedAttributes }, ({ touchedAttributes }) =>
+        (touchedAttributes as ProductAttributeDTO[]).map((a) => ({
+          id: a.id,
+          name: a.name,
+          is_internal: a.is_internal,
+        })),
+      ),
+    )
+
+    validateProductAttributeValuesStep(
+      transform(
+        { input, touchedAttributes },
+        ({ input, touchedAttributes }) => {
+          const attrsById = new Map(
+            (touchedAttributes as ProductAttributeDTO[]).map((a) => [a.id, a]),
+          )
+          const refs = [...(input.add ?? []), ...(input.update ?? [])]
+          return refs.flatMap((ref) => {
+            if (ref.value === undefined) {
+              return []
+            }
+            if (!("id" in ref)) {
+              return ref.type && SCALAR_VALUE_TYPES.includes(ref.type)
+                ? [{ name: ref.title, type: ref.type, value: ref.value }]
+                : []
+            }
+            const attr = attrsById.get(ref.id)
+            return attr && SCALAR_VALUE_TYPES.includes(attr.type)
+              ? [
+                  {
+                    name: attr.name,
+                    type: attr.type,
+                    validation: attr.validation,
+                    value: ref.value,
+                  },
+                ]
+              : []
+          })
+        },
+      ),
+    )
+
     const { data: currentProducts } = useQueryGraphStep({
       entity: "product",
       fields: [
         "id",
+        "categories.id",
         "product_attribute_values.id",
         "product_attribute_values.name",
         "product_attribute_values.attribute.id",
         "product_attribute_values.attribute.type",
+        "scoped_attributes.id",
       ],
       filters: transform({ input }, ({ input }) => ({ id: input.product_id })),
     }).config({ name: "load-current-attributes-for-diff" })
+
+    validateProductAttributesCategoryStep(
+      transform(
+        { input, touchedAttributes, currentProducts },
+        ({ input, touchedAttributes, currentProducts }) => {
+          const product = currentProducts?.[0]
+          const linkedAttributeIds = new Set(
+            ((product?.product_attribute_values ?? []) as LinkedValue[]).map(
+              (value) => value?.attribute?.id,
+            ),
+          )
+          const newAttributeIds = new Set(
+            [
+              ...(input.add ?? []).flatMap((ref) =>
+                "id" in ref ? [ref.id] : [],
+              ),
+              ...(input.update ?? []).map((ref) => ref.id),
+            ].filter((id) => !linkedAttributeIds.has(id)),
+          )
+          return {
+            product_category_ids: (product?.categories ?? []).map((c) => c.id),
+            attributes: (touchedAttributes as ProductAttributeDTO[])
+              .filter((a) => newAttributeIds.has(a.id))
+              .map((a) => ({
+                id: a.id,
+                name: a.name,
+                category_ids: (a.categories ?? []).map((c) => c.id),
+              })),
+          }
+        },
+      ),
+    )
 
     const actions = transform(
       { input, currentProducts },
@@ -172,6 +299,13 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
           attributeId: string | null,
         ): ProductAttributeValueSnapshot | null =>
           attributeId ? (snapshots.get(attributeId) ?? null) : null
+
+        // A product's own attribute is held even before it has a value.
+        const scoped = new Set(
+          (
+            (currentProducts?.[0]?.scoped_attributes ?? []) as { id: string }[]
+          ).map((attribute) => attribute.id),
+        )
 
         const acts: Array<
           Omit<CreateProductChangeActionDTO, "product_change_id">
@@ -207,7 +341,7 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
         for (const attribute_id of input.remove ?? []) {
           const previous = previousOf(attribute_id)
           // Removing something the product does not hold changes nothing.
-          if (!previous) continue
+          if (!previous && !scoped.has(attribute_id)) continue
 
           acts.push({
             product_id: input.product_id,
@@ -270,6 +404,10 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
           existing_change_id: editMode.existing_change_id,
         }),
       ),
+    })
+
+    releaseLockStep({ key: productLockKey }).config({
+      name: "product-edit-release-lock",
     })
 
     const productChangeCreated = createHook("productChangeCreated", {

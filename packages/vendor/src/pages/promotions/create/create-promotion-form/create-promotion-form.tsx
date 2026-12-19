@@ -37,6 +37,7 @@ import { KeyboundForm } from "@components/utilities/keybound-form"
 import { useCampaigns } from "@hooks/api/campaigns"
 import { useCreatePromotion } from "@hooks/api/promotions"
 import { getCurrencySymbol } from "@lib/data/currencies"
+import { latinDigitInput } from "@lib/number-helper"
 import { DEFAULT_CAMPAIGN_VALUES } from "@pages/campaigns/common/constants"
 import { RulesFormField } from "../../common/edit-rules/components/rules-form-field"
 import { AddCampaignPromotionFields } from "@pages/promotions/[id]/add-to-campaign/add-campaign-promotion-form"
@@ -791,6 +792,7 @@ export const CreatePromotionForm = () => {
                               <Form.Control>
                                 {isFixedValueType ? (
                                   <CurrencyInput
+                                    {...latinDigitInput}
                                     {...field}
                                     min={0}
                                     onValueChange={value => {

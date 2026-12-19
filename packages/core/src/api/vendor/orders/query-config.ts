@@ -1,3 +1,18 @@
+export const vendorOrderAllowedRelations = [
+  "customer",
+  "sales_channel",
+  "promotion",
+  "region",
+  "items.variant.options",
+  "items.variant.inventory_items.inventory",
+  // the fulfillment form groups a line by its product's shipping profile
+  "items.variant.product.shipping_profile",
+  "fulfillments.items",
+  "fulfillments.labels",
+  "fulfillments.shipping_option.service_zone.fulfillment_set",
+  "payment_collections.payments.refunds.refund_reason",
+]
+
 // Medusa's query parser blows up with
 //   `Entity 'Order' does not have property '*items'`
 // whenever you combine a `*foo` field with a deeper `*foo.bar` field
@@ -29,14 +44,11 @@ export const vendorOrderFields = [
   "shipping_address.*",
   "billing_address.*",
   "shipping_methods.*",
-  // The payment collection is shared across all split orders of a cart and is
-  // therefore not linked directly to an order; reach it through the cart. The
-  // vendor order routes normalize this back onto `payment_collections`.
-  "cart.payment_collection.*",
-  "cart.payment_collection.payments.*",
-  "cart.payment_collection.payments.refunds.*",
-  "cart.payment_collection.payments.refunds.refund_reason.*",
-  "cart.payment_collection.payment_sessions.*",
+  // No `cart.*`: the cart is the buyer's, and its id opens it on the store API.
+  // The two GET routes load the cart's shared payment collection themselves
+  // (withVendorOrderPaymentFields) and return it as `payment_collections`
+  // without the cart; the routes that answer an action with the order do not
+  // need it.
   "fulfillments.*",
   "returns.*",
   "returns.items.*",
@@ -51,10 +63,12 @@ export const vendorOrderFields = [
 export const vendorOrderQueryConfig = {
   list: {
     defaults: vendorOrderFields,
+    allowedRelations: vendorOrderAllowedRelations,
     isList: true,
   },
   retrieve: {
     defaults: vendorOrderFields,
+    allowedRelations: vendorOrderAllowedRelations,
     isList: false,
   },
 }

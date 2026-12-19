@@ -116,7 +116,7 @@ const Root = () => {
                                 field.onChange(member.phone ?? "");
                                 setSuggestionsOpen(false);
                               }}
-                              className="hover:bg-ui-bg-base-hover text-ui-fg-base flex w-full items-center rounded-sm px-2 py-1.5 text-left text-sm"
+                              className="hover:bg-ui-bg-base-hover text-ui-fg-base flex w-full items-center rounded-xs px-2 py-1.5 text-left text-sm"
                             >
                               <span dir="ltr">{member.phone}</span>
                               {member.email ? (

@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "Ansicht erstellt",
-      "createFailed": "Ansicht konnte nicht erstellt werden",
-      "updateActiveFailed": "Aktive Ansicht konnte nicht aktualisiert werden",
-      "updated": "Ansicht aktualisiert",
-      "updateFailed": "Ansicht konnte nicht aktualisiert werden",
-      "deleted": "Ansicht erfolgreich gelöscht",
-      "deleteFailed": "Ansicht konnte nicht gelöscht werden"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "Regelname",
-      "attribute": "Attribut",
-      "fee": "Gebühr"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "Ein unbekannter Fehler ist aufgetreten",
@@ -2837,12 +2819,6 @@
     "deleteUserSuccess": "Benutzer {{name}} wurde erfolgreich entfernt."
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "Das Startdatum der Schließung ist erforderlich",
-        "closedFromInPast": "Das Startdatum der Schließung darf nicht in der Vergangenheit liegen"
-      }
-    },
     "domain": "Shop",
     "manageYourStoresDetails": "Verwalten Sie die Details Ihres Shops",
     "editStore": "Shop bearbeiten",
@@ -2953,6 +2929,10 @@
         "closedFrom": "Schließen ab",
         "closedTo": "Schließen bis",
         "closedToHint": "Wenn leer, bleibt der Shop unbegrenzt geschlossen."
+      },
+      "validation": {
+        "closedFromRequired": "Das Startdatum der Schließung ist erforderlich",
+        "closedFromInPast": "Das Startdatum der Schließung darf nicht in der Vergangenheit liegen"
       }
     }
   },
@@ -3822,6 +3802,15 @@
         "confirmText": "Aktualisieren",
         "cancelText": "Abbrechen"
       }
+    },
+    "toasts": {
+      "created": "Ansicht erstellt",
+      "createFailed": "Ansicht konnte nicht erstellt werden",
+      "updateActiveFailed": "Aktive Ansicht konnte nicht aktualisiert werden",
+      "updated": "Ansicht aktualisiert",
+      "updateFailed": "Ansicht konnte nicht aktualisiert werden",
+      "deleted": "Ansicht erfolgreich gelöscht",
+      "deleteFailed": "Ansicht konnte nicht gelöscht werden"
     }
   },
   "requests": {
@@ -4092,6 +4081,11 @@
       "storesRequired": "Bitte wählen Sie mindestens einen Shop aus",
       "productTypesRequired": "Bitte wählen Sie mindestens einen Produkttyp aus",
       "categoriesRequired": "Bitte wählen Sie mindestens eine Kategorie aus"
+    },
+    "rulesTable": {
+      "name": "Regelname",
+      "attribute": "Attribut",
+      "fee": "Gebühr"
     }
   },
   "commissionRates": {

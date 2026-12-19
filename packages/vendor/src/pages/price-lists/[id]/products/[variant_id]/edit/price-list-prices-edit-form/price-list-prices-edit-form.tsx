@@ -52,6 +52,11 @@ export const PriceListPricesEditForm = ({
 
   const { mutateAsync, isPending } = useBatchPriceListPrices(priceList.id)
 
+  // The refused cell can be in a row this grid does not show: the form holds
+  // every price of the list, the grid may be filtered to some products.
+  const showAmountError = () =>
+    toast.error(t("priceLists.validation.amountPositive"))
+
   const handleSubmit = form.handleSubmit(async (values) => {
     const { pricesToDelete, pricesToCreate, pricesToUpdate } = sortPrices(
       values.offers,
@@ -76,7 +81,7 @@ export const PriceListPricesEditForm = ({
         },
       }
     )
-  })
+  }, showAmountError)
 
   const columns = usePriceListGridColumns({
     currencies,

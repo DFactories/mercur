@@ -51,6 +51,7 @@ import {
 } from "../../../../../hooks/api/claims.tsx";
 import { useUpdateReturn } from "../../../../../hooks/api/returns.tsx";
 import { currencies } from "../../../../../lib/data/currencies.ts";
+import { latinDigitInput } from "../../../../../lib/number-helper.ts";
 import { ReturnShippingPlaceholder } from "../../../common/placeholders.tsx";
 import { ClaimOutboundSection } from "./claim-outbound-section.tsx";
 import { ItemPlaceholder } from "./item-placeholder.tsx";
@@ -563,7 +564,7 @@ export const ClaimCreateForm = ({
 
               <StackedFocusModal id="inbound-items">
                 <StackedFocusModal.Trigger asChild>
-                  <button type="button" className="focus-visible:shadow-borders-focus transition-fg txt-compact-small-plus cursor-pointer text-blue-500 outline-none hover:text-blue-400">
+                  <button type="button" className="focus-visible:shadow-borders-focus transition-fg txt-compact-small-plus cursor-pointer text-blue-500 outline-hidden hover:text-blue-400">
                     {t("actions.addItems")}
                   </button>
                 </StackedFocusModal.Trigger>
@@ -860,6 +861,7 @@ export const ClaimCreateForm = ({
 
                   {isShippingInboundPriceEdit ? (
                     <CurrencyInput
+                      {...latinDigitInput}
                       id="js-shipping-inbound-input"
                       onBlur={() => {
                         let actionId;
@@ -936,6 +938,7 @@ export const ClaimCreateForm = ({
 
                   {isShippingOutboundPriceEdit ? (
                     <CurrencyInput
+                      {...latinDigitInput}
                       id="js-shipping-outbound-input"
                       onBlur={() => {
                         let actionId;

@@ -7,9 +7,11 @@ import {
 } from "@medusajs/medusa/api/utils/validators"
 import { booleanString } from "@medusajs/medusa/api/utils/common-validators/common"
 import { AdditionalData } from "@medusajs/framework/types"
+import { SellerRole } from "@mercurjs/types"
 
 import { iranMobileField, optionalIranMobileField } from "../../utils/phone"
 import { httpUrl } from "../../utils/http-url"
+import { sanitizeNullableRichText } from "../../../utils/sanitize-rich-text"
 
 export type AdminGetSellerParamsType = z.infer<typeof AdminGetSellerParams>
 export const AdminGetSellerParams = createSelectParams()
@@ -62,7 +64,7 @@ export const CreateSeller = z.object({
   // Same rule as the vendor side: the store phone is OTP-verified, so an
   // operator cannot save a number that can never receive the code.
   phone: optionalIranMobileField(),
-  description: z.string().nullable().optional(),
+  description: z.string().nullish().transform(sanitizeNullableRichText),
   logo: httpUrl.nullable().optional(),
   banner: httpUrl.nullable().optional(),
   website_url: httpUrl.nullable().optional(),
@@ -108,7 +110,7 @@ export const UpdateSeller = z.object({
   handle: z.string().optional(),
   email: z.string().email().optional(),
   phone: optionalIranMobileField(),
-  description: z.string().nullable().optional(),
+  description: z.string().nullish().transform(sanitizeNullableRichText),
   logo: httpUrl.nullable().optional(),
   banner: httpUrl.nullable().optional(),
   website_url: httpUrl.nullable().optional(),
@@ -150,7 +152,7 @@ export const AdminUnterminateSeller = WithAdditionalData(SellerLifecycleAction)
 export type AdminAddSellerMemberType = z.infer<typeof AdminAddSellerMember>
 export const AdminAddSellerMember = z.object({
   member_id: z.string(),
-  role_id: z.string(),
+  role_id: z.nativeEnum(SellerRole),
 })
 
 export type AdminInviteSellerMemberType = z.infer<
@@ -160,7 +162,7 @@ export const AdminInviteSellerMember = z.object({
   // The invited member signs in with this number — see the vendor-side invite.
   phone: iranMobileField(),
   email: z.string().email().optional(),
-  role_id: z.string(),
+  role_id: z.nativeEnum(SellerRole),
 })
 
 export type AdminUpsertSellerAddressType = z.infer<typeof UpsertSellerAddress> & AdditionalData

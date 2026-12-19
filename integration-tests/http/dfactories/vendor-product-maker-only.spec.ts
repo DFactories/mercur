@@ -1,3 +1,5 @@
+process.env.MEDUSA_FF_PRODUCT_REQUEST = "true"
+
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
@@ -12,17 +14,16 @@ import { createVendorProduct } from "../../helpers/create-product"
 import { createShippingProfile } from "../../helpers/create-shipping-profile"
 
 /**
- * Owner's decision 13 (2026-11-23): only the store that MADE a product, and
- * the operator, change it. `product_seller` is the operator's selling
- * allowlist: a store the operator adds to another store's product only offers
- * on it. An operator-made product shared by several stores, or open to every
- * store, is the operator's alone to change; one assigned to a single store
- * (assisted onboarding) is that store's.
+ * Owner's decision 13 (2026-11-23): a product's category, collection and
+ * sales-channel links are set only by the store that MADE it, or by the one
+ * store an operator product is assigned to (assisted onboarding). The
+ * shipping-profile pick, applied at once like a link, follows the same rule.
  *
- * Until then only the shipping-profile pick checked the maker (d06b3297d): an
- * allowlisted store could edit the product and its variants, attributes,
- * categories, collection and sales channels, send it for review, and delete
- * it, and every store an operator product was shared with could do the same.
+ * Every other write is a change request that waits for the operator. Any
+ * store may file one on a master a store made; once the operator assigns a
+ * product to stores, only those stores may (owner, 2026-12-15, keeping the
+ * behaviour production had). Run with the product-request flag on, as in
+ * production, so no request changes the product by itself.
  */
 
 jest.setTimeout(180000)
@@ -32,7 +33,7 @@ type Product = { id: string; variants: { id: string }[] }
 
 medusaIntegrationTestRunner({
   testSuite: ({ getContainer, api, dbConnection }) => {
-    describe("Vendor product writes — the maker and the operator only", () => {
+    describe("Vendor product writes — links stay with the maker, changes wait for the operator", () => {
       let container: MedusaContainer
       let maker: Store
       let other: Store
@@ -65,6 +66,18 @@ medusaIntegrationTestRunner({
           adminHeaders
         )
 
+      /** A master the maker store made, published by the operator. */
+      const makerProduct = async (title: string): Promise<Product> => {
+        const product = await createVendorProduct(api, maker.headers, {
+          title,
+          status: "proposed",
+        })
+        await container
+          .resolve(Modules.PRODUCT)
+          .updateProducts(product.id, { status: "published" })
+        return product
+      }
+
       const operatorProduct = async (
         title: string,
         status: string,
@@ -87,20 +100,12 @@ medusaIntegrationTestRunner({
           (e: { response?: { status: number } }) => e.response?.status
         )
 
-      /** Every vendor write that changes a product or what hangs on it. */
-      const writes = (product: Product) => ({
-        edit: (h: any) =>
-          api.post(`/vendor/products/${product.id}`, { subtitle: "changed" }, h),
+      /** The writes applied at once: they stay with the product's maker. */
+      const links = (product: Product) => ({
         shippingProfile: (h: any) =>
           api.post(
             `/vendor/products/${product.id}`,
             { shipping_profile_id: profile.id },
-            h
-          ),
-        attributes: (h: any) =>
-          api.post(
-            `/vendor/products/${product.id}/attributes/batch`,
-            { add: [{ id: attribute.id, value: "Matte" }] },
             h
           ),
         category: (h: any) =>
@@ -121,15 +126,24 @@ medusaIntegrationTestRunner({
             { add: [product.id] },
             h
           ),
-        addVariant: (h: any) =>
-          api.post(`/vendor/products/${product.id}/variants`, { title: "Extra" }, h),
+      })
+
+      /** The writes filed for the operator's review. */
+      const requests = (product: Product) => ({
+        edit: (h: any) =>
+          api.post(`/vendor/products/${product.id}`, { subtitle: "changed" }, h),
+        attributes: (h: any) =>
+          api.post(
+            `/vendor/products/${product.id}/attributes/batch`,
+            { add: [{ id: attribute.id, value: "Matte" }] },
+            h
+          ),
         editVariant: (h: any) =>
           api.post(
             `/vendor/products/${product.id}/variants/${product.variants[0].id}`,
             { title: "Renamed" },
             h
           ),
-        submit: (h: any) => api.post(`/vendor/products/${product.id}/submit`, {}, h),
         deleteVariant: (h: any) =>
           api.delete(
             `/vendor/products/${product.id}/variants/${product.variants[0].id}`,
@@ -215,50 +229,77 @@ medusaIntegrationTestRunner({
         ).result
       })
 
-      it("refuses every write to another store's product from a store the operator lets sell it", async () => {
-        const product = await createVendorProduct(api, maker.headers, {
-          title: "Maker's cup",
+      const acceptedEverywhere = (calls: Record<string, unknown>) =>
+        Object.fromEntries(Object.keys(calls).map((name) => [name, 202]))
+
+      /** The changes a store filed on a product: every one still waits. */
+      const filedBy = async (productId: string, store: Store) => {
+        const query = container.resolve(ContainerRegistrationKeys.QUERY)
+        const { data } = await query.graph({
+          entity: "product_change",
+          fields: ["status"],
+          filters: { product_id: productId, created_by: store.id },
         })
+        return (data as { status: string }[]).map((change) => change.status)
+      }
+
+      it("keeps a product's links with its maker, even from a store the operator lets change it", async () => {
+        const product = await makerProduct("Maker's cup")
         await allowlist(product.id, [maker, other])
         const before = await snapshot(product.id)
 
-        // Sending a published product for review is refused to every store;
-        // the drafts below pin it.
-        const { submit: _published, ...calls } = writes(product)
-        expect(await attempt(calls, other)).toEqual(refusedEverywhere(calls))
-        expect(await snapshot(product.id)).toEqual(before)
+        const linkCalls = links(product)
+        expect(await attempt(linkCalls, other)).toEqual(refusedEverywhere(linkCalls))
+
+        // The operator assigned it to both stores, so either may ask.
+        const requestCalls = requests(product)
+        expect(await attempt(requestCalls, other)).toEqual(
+          acceptedEverywhere(requestCalls)
+        )
+        expect((await snapshot(product.id)).product).toEqual(before.product)
+        const filed = await filedBy(product.id, other)
+        expect(filed.length).toBeGreaterThan(0)
+        expect(filed.every((status) => status === "pending")).toBe(true)
       })
 
-      it("refuses every write to another store's product with no allowlist, the shape every store-made product has", async () => {
-        // A store-made product gets no allowlist, so every store sees it and
-        // offers on it. In production one store filed 56 change requests on
-        // four products another store made, all of this shape.
-        const product = await createVendorProduct(api, maker.headers, {
-          title: "Unrestricted cup",
-        })
+      it("keeps the links of a product with no allowlist, the shape every store-made product has, with its maker", async () => {
+        // A store-made product gets no allowlist, so every store sees it,
+        // offers on it and may ask for a change, which waits for the operator.
+        // A delete is never another store's to ask (2.5.0): it is not found.
+        const product = await makerProduct("Unrestricted cup")
         const before = await snapshot(product.id)
 
-        const { submit: _published, ...calls } = writes(product)
-        expect(await attempt(calls, other)).toEqual(refusedEverywhere(calls))
-        expect(await snapshot(product.id)).toEqual(before)
+        const linkCalls = links(product)
+        expect(await attempt(linkCalls, other)).toEqual(refusedEverywhere(linkCalls))
+
+        const requestCalls = requests(product)
+        expect(await attempt(requestCalls, other)).toEqual({
+          ...acceptedEverywhere(requestCalls),
+          delete: 404,
+          deleteVariant: 404,
+        })
+        expect((await snapshot(product.id)).product).toEqual(before.product)
+        const filed = await filedBy(product.id, other)
+        expect(filed.length).toBeGreaterThan(0)
+        expect(filed.every((status) => status === "pending")).toBe(true)
         expect(
           (await api.get(`/vendor/products/${product.id}`, other.headers)).data
             .product.is_editable
-        ).toBe(false)
+        ).toBe(true)
       })
 
-      it("refuses every write to an operator-made product shared by several stores, from each of them", async () => {
-        const shared = await operatorProduct("Shared cup", "published", [maker, other])
-        const open = await operatorProduct("Open cup", "published", [])
-        const draft = await operatorProduct("Shared draft", "draft", [maker, other])
-
-        const products = { shared, open, draft }
+      it("keeps the links of an operator-made product shared by several stores, or by none, with the operator", async () => {
+        const products = {
+          shared: await operatorProduct("Shared cup", "published", [maker, other]),
+          open: await operatorProduct("Open cup", "published", []),
+          draft: await operatorProduct("Shared draft", "draft", [maker, other]),
+        }
         const before: Record<string, unknown> = {}
         const statuses: Record<string, unknown> = {}
         const expected: Record<string, unknown> = {}
         for (const [name, product] of Object.entries(products)) {
           before[name] = await snapshot(product.id)
-          const calls = writes(product)
+          const calls = links(product)
           for (const [storeName, store] of Object.entries({ maker, other })) {
             statuses[`${name} by ${storeName}`] = await attempt(calls, store)
             expected[`${name} by ${storeName}`] = refusedEverywhere(calls)
@@ -271,25 +312,15 @@ medusaIntegrationTestRunner({
         }
       })
 
-      it("lets the maker change its product, and the one store an operator product is assigned to", async () => {
-        const own = await createVendorProduct(api, maker.headers, {
-          title: "Maker's own cup",
-        })
+      it("lets the maker link its product, and the one store an operator product is assigned to", async () => {
+        const own = await makerProduct("Maker's own cup")
         await allowlist(own.id, [maker, other])
         const assigned = await operatorProduct("Assigned cup", "published", [maker])
 
         for (const product of [own, assigned]) {
-          const calls = writes(product)
-
           expect(
             await attempt(
-              {
-                edit: calls.edit,
-                shippingProfile: calls.shippingProfile,
-                category: calls.category,
-                collection: calls.collection,
-                salesChannel: calls.salesChannel,
-              },
+              { edit: requests(product).edit, ...links(product) },
               maker
             )
           ).toEqual({
@@ -300,23 +331,24 @@ medusaIntegrationTestRunner({
             salesChannel: 200,
           })
 
+          // The profile and the sales channel are set at once; the edit and,
+          // on a published product, the category and the collection wait for
+          // the operator.
           const { product: after } = await snapshot(product.id)
-          expect(after.subtitle).toEqual("changed")
+          expect(after.subtitle).not.toEqual("changed")
           expect(after.shipping_profile.id).toEqual(profile.id)
-          expect(after.categories.map((c: { id: string }) => c.id)).toEqual([
-            category.id,
-          ])
-          expect(after.collection_id).toEqual(collection.id)
+          expect(after.categories ?? []).toEqual([])
+          expect(after.collection_id ?? null).toBeNull()
           expect(
             after.sales_channels.map((c: { id: string }) => c.id)
           ).toContain(salesChannel.id)
+          // Beside the maker's own product submission, its edit waits.
+          expect(await filedBy(product.id, maker)).toContain("pending")
         }
       })
 
       it("still lets a store offer on a product it may not change", async () => {
-        const product = await createVendorProduct(api, maker.headers, {
-          title: "Offered cup",
-        })
+        const product = await makerProduct("Offered cup")
         await allowlist(product.id, [maker, other])
         const shared = await operatorProduct("Offered shared cup", "published", [
           maker,
@@ -350,9 +382,7 @@ medusaIntegrationTestRunner({
       })
 
       it("tells the panel which products a store may change", async () => {
-        const own = await createVendorProduct(api, maker.headers, {
-          title: "Flagged cup",
-        })
+        const own = await makerProduct("Flagged cup")
         await allowlist(own.id, [maker, other])
         const shared = await operatorProduct("Flagged shared cup", "published", [
           maker,
@@ -366,10 +396,13 @@ medusaIntegrationTestRunner({
           (await api.get(`/vendor/products/${productId}`, store.headers)).data
             .product.is_editable
 
+        // Every store the operator assigned a product to may ask for a change;
+        // a store it was not assigned to may not.
         expect(await editable(maker, own.id)).toBe(true)
-        expect(await editable(other, own.id)).toBe(false)
-        expect(await editable(maker, shared.id)).toBe(false)
+        expect(await editable(other, own.id)).toBe(true)
+        expect(await editable(maker, shared.id)).toBe(true)
         expect(await editable(maker, assigned.id)).toBe(true)
+        expect(await editable(other, assigned.id)).toBe(false)
 
         const { data: list } = await api.get(
           `/vendor/products?id[]=${own.id}&id[]=${shared.id}&id[]=${assigned.id}`,
@@ -382,17 +415,31 @@ medusaIntegrationTestRunner({
               p.is_editable,
             ])
           )
-        ).toEqual({ [own.id]: true, [shared.id]: false, [assigned.id]: true })
+        ).toEqual({ [own.id]: true, [shared.id]: true, [assigned.id]: true })
 
-        const variant = async (store: Store) =>
+        const { data: otherList } = await api.get(
+          `/vendor/products?id[]=${own.id}&id[]=${shared.id}&id[]=${assigned.id}`,
+          other.headers
+        )
+        expect(
+          Object.fromEntries(
+            otherList.products.map((p: { id: string; is_editable: boolean }) => [
+              p.id,
+              p.is_editable,
+            ])
+          )
+        ).toEqual({ [own.id]: true, [shared.id]: true, [assigned.id]: false })
+
+        const variant = async (store: Store, product: Product) =>
           (
             await api.get(
-              `/vendor/products/${own.id}/variants/${own.variants[0].id}`,
+              `/vendor/products/${product.id}/variants/${product.variants[0].id}`,
               store.headers
             )
           ).data.variant.is_editable
-        expect(await variant(maker)).toBe(true)
-        expect(await variant(other)).toBe(false)
+        expect(await variant(maker, own)).toBe(true)
+        expect(await variant(other, own)).toBe(true)
+        expect(await variant(other, assigned)).toBe(false)
       })
     })
   },

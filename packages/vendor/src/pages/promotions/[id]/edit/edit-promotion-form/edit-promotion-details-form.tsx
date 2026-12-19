@@ -26,6 +26,7 @@ import { DeprecatedPercentageInput } from "@components/inputs/percentage-input"
 import { RouteDrawer, useRouteModal } from "@components/modals"
 import { KeyboundForm } from "@components/utilities/keybound-form"
 import { getCurrencySymbol } from "@lib/data/currencies"
+import { latinDigitInput } from "@lib/number-helper"
 import { useUpdatePromotion } from "@hooks/api/promotions"
 
 type EditPromotionFormProps = {
@@ -340,6 +341,7 @@ export const EditPromotionDetailsForm = ({ promotion }: EditPromotionFormProps) 
                           <Form.Control>
                             {isFixedValueType ? (
                               <CurrencyInput
+                                {...latinDigitInput}
                                 {...field}
                                 min={0}
                                 onValueChange={val => {

@@ -13,7 +13,10 @@ import { withCollapsedActions } from "../../../../../workflows/product-edit/util
 
 export const GET = async (
   req: AuthenticatedMedusaRequest,
-  res: MedusaResponse<{ product_change: ProductChangeDTO | null }>,
+  res: MedusaResponse<{
+    product_change: ProductChangeDTO | null
+    revision: number | null
+  }>,
 ) => {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const productId = req.params.id
@@ -31,5 +34,10 @@ export const GET = async (
     | (ProductChangeDTO & { actions?: ProductChangeActionDTO[] })
     | undefined
 
-  res.json({ product_change: change ? withCollapsedActions(change) : null })
+  // What the operator's confirm or decline sends back: the request's raw
+  // action count, which a store's later save changes.
+  res.json({
+    product_change: change ? withCollapsedActions(change) : null,
+    revision: change ? (change.actions?.length ?? 0) : null,
+  })
 }

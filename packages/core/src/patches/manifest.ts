@@ -16,8 +16,9 @@ export const PATCHES: PatchEntry[] = [
   {
     file: "@medusajs+core-flows@2.18.0.patch",
     package: "@medusajs/core-flows",
-    // Both targeted files are byte-identical from 2.17.2 through 2.22.0.
-    compatible: { from: "2.17.0", to: "2.23.0" },
+    // 2.23.0 rewrote the tail of the workflow to report has_changes, away from
+    // the line this patch replaces; it still applies through 2.23.2.
+    compatible: { from: "2.17.0", to: "2.24.0" },
     reason:
       "refreshCartShippingMethodsWorkflow deletes any shipping method whose " +
       "profile is not required by a cart item, deriving that set from each " +
@@ -32,7 +33,7 @@ export const PATCHES: PatchEntry[] = [
     package: "@medusajs/core-flows",
     // 2.22.0 made refundPaymentWorkflow replay-safe (medusajs/medusa#16964),
     // which moved the hunk this patch anchors on.
-    compatible: { from: "2.22.0", to: "2.23.0" },
+    compatible: { from: "2.22.0", to: "2.24.0" },
     reason:
       "capturePaymentWorkflow and refundPaymentWorkflow end in an event and expose no " +
       "hook, unlike createOrderWorkflow and cancelOrderWorkflow. A ledger that must " +
@@ -44,20 +45,9 @@ export const PATCHES: PatchEntry[] = [
       "money has moved, is skipped on a canceled order, which refuses one.",
   },
   {
-    file: "@medusajs+core-flows@2.21.2-seller-promotion-scope.patch",
-    package: "@medusajs/core-flows",
-    compatible: { from: "2.21.0", to: "2.23.0" },
-    reason:
-      "prepareAdjustmentsFromPromotionActionsStep hands back every adjustment the " +
-      "promotion module computes for the whole cart, and every cart refresh runs it " +
-      "through updateCartPromotionsWorkflow. Without the seller scope applied in the " +
-      "step itself, a seller's promotion lands on other sellers' line items and " +
-      "shipping methods as soon as the cart is touched. See GHSA-w4vq-6jvh-cfpg.",
-  },
-  {
     file: "@medusajs+core-flows@2.20.1-delivery-hook.patch",
     package: "@medusajs/core-flows",
-    compatible: { from: "2.18.0", to: "2.23.0" },
+    compatible: { from: "2.18.0", to: "2.24.0" },
     reason:
       "markOrderFulfillmentAsDeliveredWorkflow ends in an event and exposes no hook. " +
       "Delivery is where a marketplace releases the seller's money from pending to " +
@@ -65,9 +55,11 @@ export const PATCHES: PatchEntry[] = [
       "compensation, so it needs fulfillmentDelivered.",
   },
   {
-    file: "@medusajs+core-flows@2.22.3-line-offer-price.patch",
+    file: "@medusajs+core-flows@2.23.2-line-offer-price.patch",
     package: "@medusajs/core-flows",
-    compatible: { from: "2.22.3", to: "2.23.0" },
+    // Regenerated against 2.23.2; the target file is byte-identical in 2.22.3
+    // (blob 4e89285), so the range still starts there.
+    compatible: { from: "2.22.3", to: "2.24.0" },
     reason:
       "getVariantsAndItemsWithPrices builds every line's pricing context from one " +
       "base, and the cart refresh's setPricingContext hook puts every offer of the " +
@@ -78,7 +70,7 @@ export const PATCHES: PatchEntry[] = [
   {
     file: "@medusajs+index@2.22.3.patch",
     package: "@medusajs/index",
-    compatible: { from: "2.22.0", to: "2.23.0" },
+    compatible: { from: "2.22.0", to: "2.24.0" },
     reason:
       "Migration20250515161913 means to drop the index's own old tables, LIKE " +
       "'cat\\_%', but its JS template literal turns `\\_` into `_`, so Postgres " +

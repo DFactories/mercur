@@ -22,6 +22,7 @@ import {
 } from "../../../../../components/data-grid/types"
 import { useCombinedRefs } from "../../../../../hooks/use-combined-refs"
 import { currencies, CurrencyInfo } from "../../../../../lib/data/currencies"
+import { latinDigitInput } from "../../../../../lib/number-helper"
 import { getCustomShippingOptionPriceFieldName } from "../../utils/get-custom-shipping-option-price-field-info"
 import { useShippingOptionPrice } from "../shipping-option-price-provider"
 
@@ -192,6 +193,7 @@ const Inner = ({
         decimalScale: currencyInfo.decimal_digits,
         disableGroupSeparators: true,
         decimalSeparator: ".",
+        intlConfig: latinDigitInput.intlConfig,
       })
     },
     [currencyInfo]
@@ -237,10 +239,11 @@ const Inner = ({
         {currencyInfo.symbol_native}
       </span>
       <CurrencyInput
+        {...latinDigitInput}
         {...rest}
         {...attributes}
         ref={combinedRed}
-        className="txt-compact-small w-full flex-1 cursor-default appearance-none bg-transparent pl-[60px] text-right outline-none"
+        className="txt-compact-small w-full flex-1 cursor-default appearance-none bg-transparent pl-[60px] text-right outline-hidden"
         value={localValue || undefined}
         onValueChange={handleValueChange}
         formatValueOnBlur

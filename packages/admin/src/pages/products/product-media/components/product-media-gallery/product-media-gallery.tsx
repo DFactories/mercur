@@ -90,7 +90,7 @@ export const ProductMediaGallery = ({ product }: ProductMediaGalleryProps) => {
     const mediaToKeep =
       product.images
         ?.filter((i) => i.id !== current.id)
-        .map((i) => ({ url: i.url })) || []
+        .map(({ id, url }) => ({ id, url })) || []
 
     if (curr === media.length - 1) {
       setCurr((prev) => prev - 1)
@@ -274,7 +274,7 @@ const Preview = ({
               aria-label="Media file input"
               onClick={() => goTo(originalIndex)}
               className={clx(
-                "transition-fg size-7 overflow-hidden rounded-[4px] outline-none",
+                "transition-fg size-7 overflow-hidden rounded-[4px] outline-hidden",
                 {
                   "shadow-borders-focus": isCurrentImage,
                 }

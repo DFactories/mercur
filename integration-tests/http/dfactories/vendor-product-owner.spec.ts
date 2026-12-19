@@ -25,7 +25,9 @@ import { createSellerUser } from "../../helpers/create-seller-user"
  * - the creator still sees and manages its unpublished submission through
  *   attribution, and nobody else sees it;
  * - once published, every other seller sees it;
- * - an explicit operator restriction still hides it from the others.
+ * - an operator's assignment (`product_seller`) no longer hides it from the
+ *   others: since the owner's rule of 2026-12-14 the row only names the store
+ *   a product was made for, and every store may offer on a published product.
  */
 
 jest.setTimeout(120000)
@@ -114,11 +116,11 @@ medusaIntegrationTestRunner({
         expect(await listedTo(otherHeaders)).toContain(productId)
       })
 
-      it("still lets the operator restrict a product explicitly", async () => {
+      it("lets the operator assign a product, which every store still sees once published", async () => {
         const response = await api.post(
           "/vendor/products",
           {
-            title: "Restricted",
+            title: "Assigned",
             status: "published",
             variants: [{ title: "Default" }],
           },
@@ -126,16 +128,16 @@ medusaIntegrationTestRunner({
         )
         const productId = response.data.product.id
 
-        const restricted = await api.post(
+        const assigned = await api.post(
           `/admin/products/${productId}/sellers`,
           { add: [seller.id], remove: [] },
           adminHeaders
         )
-        expect(restricted.status).toEqual(200)
+        expect(assigned.status).toEqual(200)
 
         expect(await allowlistOf(productId)).toEqual([seller.id])
         expect(await listedTo(sellerHeaders)).toContain(productId)
-        expect(await listedTo(otherHeaders)).not.toContain(productId)
+        expect(await listedTo(otherHeaders)).toContain(productId)
       })
 
       it("refuses a body that names stores for the allowlist", async () => {
@@ -275,7 +277,7 @@ medusaIntegrationTestRunner({
           ).toEqual(404)
         })
 
-        it("stays out of other stores' catalogue once published", async () => {
+        it("joins every store's catalogue once published", async () => {
           const product = await createForStore("draft", [seller.id])
 
           await api.post(
@@ -284,9 +286,9 @@ medusaIntegrationTestRunner({
             adminHeaders
           )
 
-          // Published and restricted to the store it was made for.
+          // Published: open to every store, still the made-for store's own.
           expect(await listedTo(sellerHeaders)).toContain(product.id)
-          expect(await listedTo(otherHeaders)).not.toContain(product.id)
+          expect(await listedTo(otherHeaders)).toContain(product.id)
         })
       })
     })

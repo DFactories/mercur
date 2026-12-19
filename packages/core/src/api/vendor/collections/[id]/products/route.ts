@@ -1,36 +1,45 @@
 import { batchLinkProductsToCollectionWorkflow } from "@medusajs/core-flows"
 import { HttpTypes } from "@medusajs/framework/types"
+import { MedusaError } from "@medusajs/framework/utils"
+import { ProductChangeDTO } from "@mercurjs/types"
 import {
   AuthenticatedMedusaRequest,
   MedusaResponse,
 } from "@medusajs/framework/http"
 
+import { changeProductLinks } from "../../../products/link-changes"
 import { refetchCollection } from "../../helpers"
-import { ensureSellerCanChangeProducts } from "../../../products/helpers"
 
 export const POST = async (
   req: AuthenticatedMedusaRequest<
     HttpTypes.AdminBatchLink,
     HttpTypes.AdminCollectionParams
   >,
-  res: MedusaResponse<HttpTypes.AdminCollectionResponse>
+  res: MedusaResponse<
+    HttpTypes.AdminCollectionResponse & { product_changes: ProductChangeDTO[] }
+  >
 ) => {
   const id = req.params.id
   const { add = [], remove = [] } = req.validatedBody
 
-  await ensureSellerCanChangeProducts(req.scope, req.seller_context!.seller_id, [
-    ...add,
-    ...remove,
-  ])
+  if (!(await refetchCollection(id, req.scope, ["id"]))) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_FOUND,
+      `Product collection with id ${id} was not found`
+    )
+  }
 
-  const workflow = batchLinkProductsToCollectionWorkflow(req.scope)
-  await workflow.run({
-    input: {
-      id,
-      add,
-      remove,
-    },
-  })
+  const product_changes = await changeProductLinks(
+    req.scope,
+    req.seller_context!.seller_id,
+    "collection_id",
+    id,
+    { add, remove },
+    (direct) =>
+      batchLinkProductsToCollectionWorkflow(req.scope).run({
+        input: { id, ...direct },
+      })
+  )
 
   const collection = await refetchCollection(
     req.params.id,
@@ -40,5 +49,6 @@ export const POST = async (
 
   res.status(200).json({
     collection,
+    product_changes,
   })
 }

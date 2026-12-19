@@ -16,6 +16,7 @@ import {
 
 import NotificationSettingsModuleService from "../../modules/notification-settings/service"
 import { getNotificationEvent } from "../../notification/catalog"
+import { escapeHtml } from "../../utils/escape-html"
 
 export const sendNotificationWorkflowId = "send-notification"
 
@@ -94,18 +95,25 @@ const planDeliveriesStep = createStep(
 // --- Stage 3: template (email render / sms param-map) ---------------------
 function buildBasicEmailHtml(
   subject: string,
-  data: Record<string, unknown>
+  data: Record<string, unknown>,
+  variables: { key: string }[] | undefined
 ): string {
-  const rows = Object.entries(data)
+  // An event that declares its variables shows those only: the payload also
+  // carries ids and, on a guest event, whatever a public form sent.
+  const keys = variables?.length
+    ? variables.map((v) => v.key)
+    : Object.keys(data)
+  const rows = keys
+    .map((k) => [k, data[k]] as const)
     .filter(([, v]) => v !== undefined && v !== null && typeof v !== "object")
     .map(
       ([k, v]) =>
-        `<tr><td style="padding:4px 12px 4px 0;color:#71717a;">${k}</td><td style="padding:4px 0;color:#18181b;">${String(
+        `<tr><td style="padding:4px 12px 4px 0;color:#71717a;">${escapeHtml(k)}</td><td style="padding:4px 0;color:#18181b;">${escapeHtml(
           v
         )}</td></tr>`
     )
     .join("")
-  return `<!DOCTYPE html><html><body style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f4f5;padding:24px;"><table width="560" style="background:#fff;border-radius:8px;padding:32px;"><tr><td style="font-size:18px;font-weight:600;color:#18181b;padding-bottom:16px;">${subject}</td></tr><tr><td><table>${rows}</table></td></tr></table></body></html>`
+  return `<!DOCTYPE html><html><body style="font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#f4f4f5;padding:24px;"><table width="560" style="background:#fff;border-radius:8px;padding:32px;"><tr><td style="font-size:18px;font-weight:600;color:#18181b;padding-bottom:16px;">${escapeHtml(subject)}</td></tr><tr><td><table>${rows}</table></td></tr></table></body></html>`
 }
 
 /**
@@ -185,7 +193,10 @@ const buildMessagesStep = createStep(
         to: delivery.to,
         channel: "email",
         template: event?.emailTemplate ?? input.event_key,
-        content: { subject, html: buildBasicEmailHtml(subject, merged) },
+        content: {
+          subject,
+          html: buildBasicEmailHtml(subject, merged, event?.variables),
+        },
         data: merged,
       }
     })

@@ -1,9 +1,10 @@
-import { ReactNode, Children, useState } from "react";
+import { ReactNode, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 
+import { CORE_LAYOUT_IDS } from "@mercurjs/dashboard-sdk";
 import {
-  WidgetZone,
+  LayoutComposer,
   useLinkQuery,
   usePermissions,
   useWidgetTabs,
@@ -11,7 +12,6 @@ import {
 } from "@mercurjs/dashboard-shared";
 
 import { TwoColumnPageSkeleton } from "../../../../components/common/skeleton";
-import { TwoColumnPage } from "../../../../components/layout/pages";
 import { useSeller } from "@/hooks/api";
 import { SellerStatus } from "@mercurjs/types";
 
@@ -27,14 +27,13 @@ import { StoreMembersSection } from "./store-members-section";
 import { StoreDocumentsSection } from "./store-documents-section";
 import { StoreRequestSection } from "./store-request-section";
 import { StoreOrdersSection } from "./store-orders-section";
+import {
+  resolveActiveTab,
+  visibleStoreTabs,
+  type StoreTab,
+} from "./store-detail-tabs";
 import { StoreOffersSection } from "./store-offers-section";
 import { PayoutsSection } from "../../../payouts/common/components/payouts-section";
-import {
-  StoreDetailHeader,
-  StoreDetailTitle,
-  StoreDetailActions,
-  StoreDetailEditButton,
-} from "./store-detail-header";
 
 type Tab = {
   id: string;
@@ -87,7 +86,7 @@ const TabBar = ({
   );
 };
 
-const Root = ({ children }: { children?: ReactNode }) => {
+export const StoreDetailPage = () => {
   const { id } = useParams();
   const { t } = useTranslation();
   const [selectedTab, setActiveTab] = useState("orders");
@@ -105,124 +104,117 @@ const Root = ({ children }: { children?: ReactNode }) => {
     throw error;
   }
 
-  if (Children.count(children) > 0) {
-    return (
-      <TwoColumnPage data={seller} hasOutlet data-testid="store-detail-page">
-        {children}
-      </TwoColumnPage>
-    );
-  }
-
   const toTab = ({ id, label, Component }: WidgetTab): Tab => ({
     id,
     label: t(label, { defaultValue: label }),
     content: <Component data={seller} />,
   });
 
-  const tabs: Tab[] = [
-    ...customTabs.before.map(toTab),
-    ...(can("orders")
-      ? [
-          {
-            id: "orders",
-            label: t("orders.domain"),
-            content: <StoreOrdersSection sellerId={seller.id} />,
-          },
-        ]
-      : []),
-    ...(can("offers")
-      ? [
-          {
-            id: "offers",
-            label: t("offers.domain"),
-            content: <StoreOffersSection sellerId={seller.id} />,
-          },
-        ]
-      : []),
-    ...(can("payouts")
-      ? [
-          {
-            id: "payouts",
-            label: t("payouts.domain"),
-            content: (
-              <PayoutsSection
-                scope={{ seller_id: seller.id }}
-                prefix="store-payouts"
-                data-testid="store-payouts-section"
-              />
-            ),
-          },
-        ]
-      : []),
-    ...(can("members")
-      ? [
-          {
-            id: "users",
-            label: t("users.domain"),
-            content: <StoreMembersSection sellerId={seller.id} />,
-          },
-        ]
-      : []),
-    {
-      id: "timeOff",
+  const tabContent: Record<StoreTab, Omit<Tab, "id">> = {
+    orders: {
+      label: t("orders.domain"),
+      content: <StoreOrdersSection sellerId={seller.id} />,
+    },
+    offers: {
+      label: t("offers.domain"),
+      content: <StoreOffersSection sellerId={seller.id} />,
+    },
+    payouts: {
+      label: t("payouts.domain"),
+      content: (
+        <PayoutsSection
+          scope={{ seller_id: seller.id }}
+          prefix="store-payouts"
+          data-testid="store-payouts-section"
+        />
+      ),
+    },
+    users: {
+      label: t("users.domain"),
+      content: <StoreMembersSection sellerId={seller.id} />,
+    },
+    timeOff: {
       label: t("store.timeOff.header"),
       content: <StoreConfigurationSection seller={seller} />,
     },
+  };
+
+  const tabs: Tab[] = [
+    ...customTabs.before.map(toTab),
+    ...visibleStoreTabs((permission) => can(permission)).map((id) => ({
+      id,
+      ...tabContent[id],
+    })),
     ...customTabs.after.map(toTab),
   ];
-  const activeTab = tabs.find((tab) => tab.id === selectedTab) ?? tabs[0];
+  const activeId = resolveActiveTab(
+    selectedTab,
+    tabs.map((tab) => tab.id)
+  );
+  const activeTab = tabs.find((tab) => tab.id === activeId) ?? tabs[0];
 
   return (
-    <TwoColumnPage data={seller} hasOutlet data-testid="store-detail-page">
-      <TwoColumnPage.Main>
-        <WidgetZone id="stores.detail.main" data={seller}>
-        {seller.status === SellerStatus.PENDING_APPROVAL &&
-          !seller.approved_at &&
-          !seller.rejected_at && (
-            <StoreRequestSection seller={seller} />
-          )}
-        <StoreGeneralSection seller={seller} />
-        <TabBar tabs={tabs} activeTab={activeTab.id} onTabChange={setActiveTab} />
-        <div
-          key={activeTab.id}
-          role="tabpanel"
-          id={`store-detail-tab-panel-${activeTab.id}`}
-          aria-labelledby={`store-detail-tab-${activeTab.id}`}
-        >
-          {activeTab.content}
-        </div>
-        </WidgetZone>
-      </TwoColumnPage.Main>
-      <TwoColumnPage.Sidebar>
-        <WidgetZone id="stores.detail.side" data={seller}>
-          <StoreAddressSection seller={seller} />
-          <StoreRegionsSection seller={seller} />
-          <StoreCompanyDetailsSection seller={seller} />
-          <StorePaymentDetailsSection seller={seller} />
-          <StoreDocumentsSection seller={seller} />
-          {/* It reads /admin/payout-accounts, which asks `payouts:view`. */}
-          {can("payouts") && (
-            <StorePayoutAccountSection sellerId={seller.id} />
-          )}
-        </WidgetZone>
-      </TwoColumnPage.Sidebar>
-    </TwoColumnPage>
+    <LayoutComposer
+      widgetsZonePrefix="stores.detail"
+      preferredLayoutId={CORE_LAYOUT_IDS.TWO_COLUMN}
+      data={seller}
+      data-testid="store-detail-page"
+      sections={{
+        main: (
+          <>
+            {seller.status === SellerStatus.PENDING_APPROVAL &&
+              !seller.approved_at &&
+              !seller.rejected_at && (
+                <LayoutComposer.Entry id="StoreRequestSection">
+                  <StoreRequestSection seller={seller} />
+                </LayoutComposer.Entry>
+              )}
+            <LayoutComposer.Entry id="StoreGeneralSection">
+              <StoreGeneralSection seller={seller} />
+            </LayoutComposer.Entry>
+            <LayoutComposer.Entry id="StoreTabsSection">
+              <TabBar
+                tabs={tabs}
+                activeTab={activeTab.id}
+                onTabChange={setActiveTab}
+              />
+              <div
+                key={activeTab.id}
+                role="tabpanel"
+                id={`store-detail-tab-panel-${activeTab.id}`}
+                aria-labelledby={`store-detail-tab-${activeTab.id}`}
+              >
+                {activeTab.content}
+              </div>
+            </LayoutComposer.Entry>
+          </>
+        ),
+        side: (
+          <>
+            <LayoutComposer.Entry id="StoreAddressSection">
+              <StoreAddressSection seller={seller} />
+            </LayoutComposer.Entry>
+            <LayoutComposer.Entry id="StoreRegionsSection">
+              <StoreRegionsSection seller={seller} />
+            </LayoutComposer.Entry>
+            <LayoutComposer.Entry id="StoreCompanyDetailsSection">
+              <StoreCompanyDetailsSection seller={seller} />
+            </LayoutComposer.Entry>
+            <LayoutComposer.Entry id="StorePaymentDetailsSection">
+              <StorePaymentDetailsSection seller={seller} />
+            </LayoutComposer.Entry>
+            <LayoutComposer.Entry id="StoreDocumentsSection">
+              <StoreDocumentsSection seller={seller} />
+            </LayoutComposer.Entry>
+            {/* It reads /admin/payout-accounts, which asks `payouts:view`. */}
+            {can("payouts") && (
+              <LayoutComposer.Entry id="StorePayoutAccountSection">
+                <StorePayoutAccountSection sellerId={seller.id} />
+              </LayoutComposer.Entry>
+            )}
+          </>
+        ),
+      }}
+    />
   );
 };
-
-export const StoreDetailPage = Object.assign(Root, {
-  Main: TwoColumnPage.Main,
-  Sidebar: TwoColumnPage.Sidebar,
-  MainGeneralSection: StoreGeneralSection,
-  MainConfigurationSection: StoreConfigurationSection,
-  MainPaymentDetailsSection: StorePaymentDetailsSection,
-  MainCompanyDetailsSection: StoreCompanyDetailsSection,
-  SidebarAddressSection: StoreAddressSection,
-  SidebarPayoutAccountSection: StorePayoutAccountSection,
-  SidebarRegionsSection: StoreRegionsSection,
-  SidebarMembersSection: StoreMembersSection,
-  Header: StoreDetailHeader,
-  HeaderTitle: StoreDetailTitle,
-  HeaderActions: StoreDetailActions,
-  HeaderEditButton: StoreDetailEditButton,
-});

@@ -8,10 +8,13 @@ import {
   type ReturnWorkflow,
 } from "@medusajs/framework/workflows-sdk"
 import {
+  acquireLockStep,
   emitEventStep,
+  releaseLockStep,
   useQueryGraphStep,
 } from "@medusajs/medusa/core-flows"
 
+import { productEditLockKey } from "../utils/product-change-lock"
 import { ProductChangeWorkflowEvents } from "../events"
 import {
   cancelProductChangeStep,
@@ -46,6 +49,25 @@ export const cancelProductChangeWorkflow: ReturnWorkflow<
   function (input: CancelProductChangeWorkflowInput) {
     const validate = createHook("validate", { input })
 
+    const { data: changedProducts } = useQueryGraphStep({
+      entity: "product_change",
+      fields: ["id", "product_id"],
+      filters: { id: input.id },
+    }).config({ name: "pc-cancel-load-product" })
+
+    const productLockKey = transform(
+      { changedProducts },
+      ({ changedProducts }) =>
+        (changedProducts as { product_id: string }[]).map((change) =>
+          productEditLockKey(change.product_id),
+        ),
+    )
+
+    // Not on a sub-workflow, where the save that runs it holds this lock.
+    acquireLockStep({ key: productLockKey, timeout: 10, ttl: 60 }).config({
+      name: "pc-cancel-acquire-product-lock",
+    })
+
     const { data: changes } = useQueryGraphStep({
       entity: "product_change",
       fields: ["id", "status"],
@@ -60,6 +82,10 @@ export const cancelProductChangeWorkflow: ReturnWorkflow<
     cancelProductChangeStep({
       id: input.id,
       canceled_by: input.canceled_by,
+    })
+
+    releaseLockStep({ key: productLockKey }).config({
+      name: "pc-cancel-release-product-lock",
     })
 
     emitEventStep({

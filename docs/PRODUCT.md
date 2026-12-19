@@ -45,19 +45,20 @@ The product has three audiences:
 
 ### Master Products & Offers
 - **Master products** form a single shared catalog — products are *not* seller-owned. Creating a product adds it to the shared catalog; the creator only gets attribution on unreviewed submissions.
-- A **product–seller link** acts as an allowlist controlling which sellers may sell which products.
-- Product status lifecycle: `draft` → `proposed` → `published`, or → `rejected`. Vendor-created products default to `proposed`. Visibility: vendors see their own submissions (any status) plus published products not allowlisted to others; admins see everything; the store sees published products of visible sellers.
+- Every seller may offer on every published product. A **product–seller link** names the store an operator made a product for: that store sees it while unpublished and changes it (alone with the operator when it is the only store named); it does not limit who offers.
+- Product status lifecycle: `draft` → `proposed` → `published`, or → `rejected`. Vendor-created products default to `proposed`. Visibility: vendors see their own submissions (any status) plus every published product; admins see everything; the store sees published products of visible sellers.
 - **Offers** are how a seller sells against a master product. An offer carries the seller's own SKU (unique per seller), price (offer-scoped pricing rule), inventory (offer-scoped, not variant-scoped), and shipping profile. Cart/order line items record which offer was purchased.
 
 ### Product Requests & Change Pipeline
 - All product edits flow through a review pipeline of immutable `ProductChange` records — a full audit trail of who changed what and who approved it.
 - `ProductChangeAction` types: `UPDATE`, `VARIANT_ADD` / `VARIANT_UPDATE` / `VARIANT_REMOVE`, `ATTRIBUTE_ADD` / `ATTRIBUTE_UPDATE` / `ATTRIBUTE_REMOVE`, `STATUS_CHANGE`, `PRODUCT_ADD`, `PRODUCT_DELETE`.
 - Status lifecycle: `pending` → `confirmed` / `declined` / `canceled`, or `requires_action` when a revision is requested. Low-risk edits auto-confirm without operator review.
+- A store's further saves join its open request. A field set back to its live value is taken out of the request, and a request left with nothing is canceled.
 - Vendors see their own pending edits and revision requests on product pages.
 
 ### Catalog & Inventory
 - Marketplace-wide master products, variants, collections, categories, tags, and types; sellers list via offers (see above), which carry vendor-scoped price, inventory, and shipping.
-- **Product attributes** — an operator-managed, typed attribute catalog with five types: `multi_select`, `single_select`, `text`, `unit`, `toggle`. A `multi_select` attribute marked `is_variant_axis` generates product variants (backed by native Medusa `ProductOption`). Attributes can be global (shared catalog) or inline/product-scoped (one-off); an `is_filterable` flag exposes them as storefront filters. Products attach attributes through a single batch endpoint.
+- **Product attributes** — an operator-managed, typed attribute catalog with five types: `multi_select`, `single_select`, `text`, `unit`, `toggle`. A `multi_select` attribute marked `is_variant_axis` generates product variants (backed by native Medusa `ProductOption`). Attributes can be global (shared catalog) or inline/product-scoped (one-off); an `is_filterable` flag exposes them as storefront filters, and an `is_internal` flag keeps an attribute operator-only (hidden from the Vendor and Store APIs, and rejected in vendor writes). Products attach attributes through a single batch endpoint.
 - Price lists and price preferences per vendor and region.
 - Inventory items and stock locations (offer-scoped stock).
 - Bulk product CSV import / export.
@@ -144,7 +145,7 @@ The product has three audiences:
 ### AI Integration
 - `llms.txt` exposes the full documentation to any LLM.
 - MCP server lets editors (Cursor, VS Code, Claude Code) search Mercur docs live.
-- Pre-built **Skills** ship in every project to guide agents through page, form, tab, and component migrations.
+- A `mercur` **skill**, published in [mercurjs/skills](https://github.com/mercurjs/skills) and installed with `bunx skills add mercurjs/skills`: the marketplace rules that differ from plain Medusa, the common pitfalls, and reference files for routes, workflows, the typed client and panel extensions.
 - The typed client, monorepo layout, exposed workflows, dashboard SDK, and pluggable payout providers give AI agents structured contracts to extend rather than guess at.
 
 ## System Layout
@@ -173,8 +174,8 @@ The product has three audiences:
 
 - **Runtime**: Node.js + Bun. The repo enforces `bun` as the only package manager.
 - **Database**: PostgreSQL (Medusa requirement).
-- **Framework lock**: peer-pinned to `@medusajs/framework` `>=2.22.3` across core and providers (the workspace resolves 2.22.3).
-- **Languages**: TypeScript end-to-end; React 18 for the dashboards.
+- **Framework lock**: peer-pinned to `@medusajs/framework` `>=2.22.3 <2.24.0` across core and providers (the workspace resolves 2.23.2). The dashboards need Medusa UI 4.3, so they require 2.23.
+- **Languages**: TypeScript end-to-end; React 19 for the dashboards.
 - **License**: MIT, open-core. No transaction fees, no commercial lock-in, no hosted vendor required.
 - **Payout providers**: only Stripe Connect ships out of the box (in the Stripe connector plugin); others implement `IPayoutProvider` from `@mercurjs/types`.
 

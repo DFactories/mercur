@@ -10,7 +10,6 @@ import {
   useExtendableTable,
 } from "@mercurjs/dashboard-shared";
 import { ActionMenu } from "@components/common/action-menu";
-import { ProductChangeGate } from "@components/common/product-change-gate";
 import { _DataTable } from "@components/table/data-table";
 import { useUpdateCollectionProducts } from "@hooks/api/collections";
 import { useProducts } from "@hooks/api/products";
@@ -18,6 +17,11 @@ import { useProductTableColumns } from "@hooks/table/columns/use-product-table-c
 import { useProductTableFilters } from "@hooks/table/filters/use-product-table-filters";
 import { useProductTableQuery } from "@hooks/table/query/use-product-table-query";
 import { useDataTable } from "@hooks/use-data-table";
+import {
+  canChangeProduct,
+  canLinkProduct,
+  isQueuedForReview,
+} from "@lib/product-change";
 import { ExtendedAdminProduct } from "@custom-types/products";
 import { keepPreviousData } from "@tanstack/react-query";
 
@@ -56,8 +60,7 @@ export const CollectionProductSection = ({
     getRowId: (row) => row.id,
     count,
     enablePagination: true,
-    // The bulk remove takes only the products this store may change.
-    enableRowSelection: (row) => row.original.is_editable !== false,
+    enableRowSelection: (row) => canLinkProduct(row.original),
     pageSize: PAGE_SIZE,
     meta: {
       collectionId: collection.id,
@@ -89,11 +92,13 @@ export const CollectionProductSection = ({
         remove: ids,
       },
       {
-        onSuccess: () => {
+        onSuccess: (response) => {
           toast.success(
-            t("collections.products.remove.successToast", {
-              count: ids.length,
-            }),
+            isQueuedForReview(response)
+              ? t("products.edit.requestSuccessToast")
+              : t("collections.products.remove.successToast", {
+                  count: ids.length,
+                }),
           );
         },
         onError: (e) => {
@@ -174,6 +179,10 @@ const ProductActions = ({
   const { t } = useTranslation();
   const prompt = usePrompt();
   const { mutateAsync } = useUpdateCollectionProducts(collectionId);
+  const lock = (allowed: boolean, tooltip: string) => ({
+    disabled: !allowed,
+    disabledTooltip: t(tooltip),
+  });
 
   const handleRemove = async () => {
     const res = await prompt({
@@ -194,11 +203,13 @@ const ProductActions = ({
         remove: [product.id],
       },
       {
-        onSuccess: () => {
+        onSuccess: (response) => {
           toast.success(
-            t("collections.products.remove.successToast", {
-              count: 1,
-            }),
+            isQueuedForReview(response)
+              ? t("products.edit.requestSuccessToast")
+              : t("collections.products.remove.successToast", {
+                  count: 1,
+                }),
           );
         },
         onError: (e) => {
@@ -209,34 +220,34 @@ const ProductActions = ({
   };
 
   return (
-    <ProductChangeGate product={product}>
-      <ActionMenu
-        groups={[
-          {
-            actions: [
-              {
-                icon: <PencilSquare />,
-                permission: "products:edit",
-                label: t("actions.edit"),
-                to: `/products/${product.id}/edit`,
-              },
-            ],
-          },
-          {
-            actions: [
-              {
-                icon: <Trash />,
-                // Taking a product out of the collection changes the product.
-                permission: ["product_collections:edit", "products:edit"],
-                requireAll: true,
-                label: t("actions.remove"),
-                onClick: handleRemove,
-              },
-            ],
-          },
-        ]}
-      />
-    </ProductChangeGate>
+    <ActionMenu
+      groups={[
+        {
+          actions: [
+            {
+              icon: <PencilSquare />,
+              permission: "products:edit",
+              label: t("actions.edit"),
+              to: `/products/${product.id}/edit`,
+              ...lock(canChangeProduct(product), "products.changeLocked"),
+            },
+          ],
+        },
+        {
+          actions: [
+            {
+              icon: <Trash />,
+              // Taking a product out of the collection changes the product.
+              permission: ["product_collections:edit", "products:edit"],
+              requireAll: true,
+              label: t("actions.remove"),
+              onClick: handleRemove,
+              ...lock(canLinkProduct(product), "products.linkLocked"),
+            },
+          ],
+        },
+      ]}
+    />
   );
 };
 

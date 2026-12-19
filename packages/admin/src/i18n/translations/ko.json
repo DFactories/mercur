@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "보기가 생성되었습니다",
-      "createFailed": "보기 생성에 실패했습니다",
-      "updateActiveFailed": "활성 보기 업데이트에 실패했습니다",
-      "updated": "보기가 업데이트되었습니다",
-      "updateFailed": "보기 업데이트에 실패했습니다",
-      "deleted": "보기가 삭제되었습니다",
-      "deleteFailed": "보기 삭제에 실패했습니다"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "규칙 이름",
-      "attribute": "속성",
-      "fee": "수수료"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "알 수 없는 오류가 발생했습니다",
@@ -2833,12 +2815,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "휴무 시작일을 입력해야 합니다",
-        "closedFromInPast": "휴무 시작일은 과거 날짜로 설정할 수 없습니다"
-      }
-    },
     "domain": "스토어",
     "manageYourStoresDetails": "스토어의 상세 정보를 관리합니다",
     "editStore": "스토어 편집",
@@ -2949,6 +2925,10 @@
         "closedFrom": "휴점 시작일",
         "closedTo": "휴점 종료일",
         "closedToHint": "비워두면 스토어는 무기한 휴점 상태로 유지됩니다."
+      },
+      "validation": {
+        "closedFromRequired": "휴무 시작일을 입력해야 합니다",
+        "closedFromInPast": "휴무 시작일은 과거 날짜로 설정할 수 없습니다"
       }
     }
   },
@@ -3817,6 +3797,15 @@
         "confirmText": "업데이트",
         "cancelText": "취소"
       }
+    },
+    "toasts": {
+      "created": "보기가 생성되었습니다",
+      "createFailed": "보기 생성에 실패했습니다",
+      "updateActiveFailed": "활성 보기 업데이트에 실패했습니다",
+      "updated": "보기가 업데이트되었습니다",
+      "updateFailed": "보기 업데이트에 실패했습니다",
+      "deleted": "보기가 삭제되었습니다",
+      "deleteFailed": "보기 삭제에 실패했습니다"
     }
   },
   "requests": {
@@ -4087,6 +4076,11 @@
       "storesRequired": "하나 이상의 스토어를 선택해 주세요",
       "productTypesRequired": "하나 이상의 상품 유형을 선택해 주세요",
       "categoriesRequired": "하나 이상의 카테고리를 선택해 주세요"
+    },
+    "rulesTable": {
+      "name": "규칙 이름",
+      "attribute": "속성",
+      "fee": "수수료"
     }
   },
   "commissionRates": {

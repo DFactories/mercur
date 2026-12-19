@@ -40,6 +40,7 @@ yarn-error.log*
 
 apps/backend/.medusa
 integration-tests/.medusa
+integration-tests/static
 packages/modules/*
 .npmrc
 
@@ -61,3 +62,7 @@ docs/specs/
 
 # files the upload specs write while they run
 integration-tests/static/
+
+# load-test artefacts
+*.dump
+perf/results/*.csv

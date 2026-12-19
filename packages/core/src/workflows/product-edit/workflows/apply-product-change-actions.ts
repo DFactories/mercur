@@ -17,12 +17,16 @@ import {
   ProductAttributeBatchAdd,
   ProductAttributeBatchUpdate,
   ProductChangeActionType,
+  VariantAttributeBatchAdd,
+  VariantAttributeBatchInput,
 } from "@mercurjs/types"
 
 import {
   applyVariantImageLinksStep,
   checkOfferedRemovalsStep,
   updateProductChangeActionsStep,
+  validateRequestedImageLinksStep,
+  validateRequestedVariantsStep,
   type VariantImageLinks,
 } from "../steps"
 import { deleteOffersWorkflow } from "../../offer/workflows/delete-offers"
@@ -31,6 +35,7 @@ import {
   type CollapsibleProductChangeAction,
 } from "../utils/collapse-product-change-actions"
 import { applyProductAttributeChangeActionsWorkflow } from "./apply-product-attribute-change-actions"
+import { applyVariantAttributeChangeActionsWorkflow } from "./apply-variant-attribute-change-actions"
 
 export type ApplyProductChangeActionsWorkflowInput = {
   change_ids: string[]
@@ -40,7 +45,7 @@ type BucketedActions = {
   productUpdates: Array<Record<string, unknown> & { id: string }>
   variantCreates: Array<Record<string, unknown> & { product_id: string }>
   variantUpdates: Array<Record<string, unknown> & { id: string }>
-  variantImageLinks: VariantImageLinks[]
+  variantImageLinks: Array<VariantImageLinks & { product_id: string }>
   variantDeletes: string[]
   variantRemovals: Array<{ variant_id: string; requested_by: string | null }>
   attributeBatch: {
@@ -49,6 +54,7 @@ type BucketedActions = {
     remove: string[]
     update: ProductAttributeBatchUpdate[]
   } | null
+  variantAttributeBatches: VariantAttributeBatchInput[]
   productsToDelete: string[]
   productRemovals: Array<{ product_id: string; requested_by: string | null }>
   pendingActionIds: string[]
@@ -63,6 +69,9 @@ const HANDLED_ACTION_TYPES = new Set<string>([
   ProductChangeActionType.ATTRIBUTE_ADD,
   ProductChangeActionType.ATTRIBUTE_REMOVE,
   ProductChangeActionType.ATTRIBUTE_UPDATE,
+  ProductChangeActionType.VARIANT_ATTRIBUTE_ADD,
+  ProductChangeActionType.VARIANT_ATTRIBUTE_REMOVE,
+  ProductChangeActionType.VARIANT_ATTRIBUTE_UPDATE,
   ProductChangeActionType.PRODUCT_DELETE,
 ])
 
@@ -117,7 +126,7 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
         Record<string, unknown> & { product_id: string }
       > = []
       const variantUpdates: Array<Record<string, unknown> & { id: string }> = []
-      const variantImageLinks: VariantImageLinks[] = []
+      const variantImageLinks: BucketedActions["variantImageLinks"] = []
       const variantDeletes: string[] = []
       let attributeBatch: BucketedActions["attributeBatch"] = null
       const ensureAttributeBatch = (productId: string) => {
@@ -128,6 +137,24 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
           update: [],
         }
         return attributeBatch
+      }
+      const variantAttributeBatches = new Map<string, VariantAttributeBatchInput>()
+      const ensureVariantAttributeBatch = (
+        productId: string,
+        variantId: string,
+      ) => {
+        let batch = variantAttributeBatches.get(variantId)
+        if (!batch) {
+          batch = {
+            product_id: productId,
+            variant_id: variantId,
+            add: [],
+            remove: [],
+            update: [],
+          }
+          variantAttributeBatches.set(variantId, batch)
+        }
+        return batch as Required<VariantAttributeBatchInput>
       }
       const productsToDelete = new Set<string>()
       const pendingActionIds: string[] = []
@@ -193,7 +220,12 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
             const add = images?.add ?? []
             const remove = images?.remove ?? []
             if (add.length || remove.length) {
-              variantImageLinks.push({ variant_id, add, remove })
+              variantImageLinks.push({
+                variant_id,
+                product_id: productId,
+                add,
+                remove,
+              })
             }
             if (Object.keys(scalarFields).length) {
               variantUpdates.push({ id: variant_id, ...scalarFields })
@@ -226,6 +258,35 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
             ).update
             if (!update) break
             ensureAttributeBatch(productId).update.push(update)
+            break
+          }
+          case ProductChangeActionType.VARIANT_ATTRIBUTE_ADD: {
+            const { variant_id, attribute } = details as {
+              variant_id?: string
+              attribute?: VariantAttributeBatchAdd
+            }
+            if (!variant_id || !attribute) break
+            ensureVariantAttributeBatch(productId, variant_id).add.push(attribute)
+            break
+          }
+          case ProductChangeActionType.VARIANT_ATTRIBUTE_REMOVE: {
+            const { variant_id, attribute_id } = details as {
+              variant_id?: string
+              attribute_id?: string
+            }
+            if (!variant_id || !attribute_id) break
+            ensureVariantAttributeBatch(productId, variant_id).remove.push(
+              attribute_id,
+            )
+            break
+          }
+          case ProductChangeActionType.VARIANT_ATTRIBUTE_UPDATE: {
+            const { variant_id, update } = details as {
+              variant_id?: string
+              update?: ProductAttributeBatchUpdate
+            }
+            if (!variant_id || !update) break
+            ensureVariantAttributeBatch(productId, variant_id).update.push(update)
             break
           }
           case ProductChangeActionType.PRODUCT_DELETE: {
@@ -263,6 +324,7 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
           ),
         })),
         attributeBatch,
+        variantAttributeBatches: Array.from(variantAttributeBatches.values()),
         productsToDelete: Array.from(productsToDelete),
         productRemovals: Array.from(productsToDelete).map((product_id) => ({
           product_id,
@@ -275,6 +337,37 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
         pendingActionIds,
       }
       },
+    )
+
+    validateRequestedVariantsStep(
+      transform({ buckets }, ({ buckets }) => ({
+        variant_ids: [
+          ...buckets.variantUpdates.map(({ id }) => id),
+          ...buckets.variantImageLinks.map(({ variant_id }) => variant_id),
+        ],
+      })),
+    )
+
+    validateRequestedImageLinksStep(
+      transform({ buckets }, ({ buckets }) => ({
+        links: buckets.variantImageLinks
+          .filter(({ add }) => add.length)
+          .map(({ product_id, add }) => ({ product_id, image_ids: add })),
+        kept: Object.fromEntries(
+          buckets.productUpdates.flatMap<[string, string[]]>(({ id, images }) =>
+            Array.isArray(images)
+              ? [
+                  [
+                    id,
+                    (images as { id?: string }[]).flatMap((image) =>
+                      image.id ? [image.id] : [],
+                    ),
+                  ],
+                ]
+              : [],
+          ),
+        ),
+      })),
     )
 
     const removals = checkOfferedRemovalsStep(
@@ -354,6 +447,12 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
         add: buckets.attributeBatch?.add ?? [],
         remove: buckets.attributeBatch?.remove ?? [],
         update: buckets.attributeBatch?.update ?? [],
+      })),
+    })
+
+    applyVariantAttributeChangeActionsWorkflow.runAsStep({
+      input: transform({ buckets }, ({ buckets }) => ({
+        batches: buckets.variantAttributeBatches,
       })),
     })
 

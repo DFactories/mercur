@@ -30,12 +30,16 @@ export const VendorGetPriceListsParams = createFindParams({
   })
 )
 
+// As on the offer itself: a list price is what the buyer pays while the list is
+// active, so 0 gives the offer away and a negative amount pays the buyer.
+const PriceListAmount = z.number().positive()
+
 export type VendorCreatePriceListPriceType = z.infer<
   typeof VendorCreatePriceListPrice
 >
 export const VendorCreatePriceListPrice = z.object({
   currency_code: z.string(),
-  amount: z.number(),
+  amount: PriceListAmount,
   variant_id: z.string(),
   min_quantity: z.number().nullish(),
   max_quantity: z.number().nullish(),
@@ -48,7 +52,7 @@ export type VendorUpdatePriceListPriceType = z.infer<
 export const VendorUpdatePriceListPrice = z.object({
   id: z.string(),
   currency_code: z.string().optional(),
-  amount: z.number().optional(),
+  amount: PriceListAmount.optional(),
   variant_id: z.string(),
   min_quantity: z.number().nullish(),
   max_quantity: z.number().nullish(),

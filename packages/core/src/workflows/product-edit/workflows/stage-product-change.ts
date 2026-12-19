@@ -1,9 +1,11 @@
 import {
+  createHook,
   createWorkflow,
   transform,
   when,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
+import { z } from "@medusajs/framework/zod"
 import {
   acquireLockStep,
   emitEventStep,
@@ -22,8 +24,13 @@ import {
   createProductChangeActionsStep,
   createProductChangesStep,
 } from "../steps"
+import {
+  collapseProductChangeActions,
+  type CollapsibleProductChangeAction,
+} from "../utils/collapse-product-change-actions"
 import { productChangeLockKey } from "../utils/product-change-lock"
 import { autoConfirmProductChangeWorkflow } from "./auto-confirm-product-change"
+import { cancelProductChangeWorkflow } from "./cancel-product-change"
 
 export type StageProductChangeWorkflowInput = {
   product_id: string
@@ -39,13 +46,24 @@ export type StageProductChangeWorkflowInput = {
    * to it instead of opening a second request.
    */
   existing_change_id?: string | null
+  no_notification?: boolean
 }
 
 export const stageProductChangeWorkflowId = "stage-product-change"
 
+const autoConfirmResult = z
+  .object({ auto_confirm: z.boolean().optional() })
+  .optional()
+
 export const stageProductChangeWorkflow = createWorkflow(
   stageProductChangeWorkflowId,
   function (input: StageProductChangeWorkflowInput) {
+    const { data: products } = useQueryGraphStep({
+      entity: "product",
+      fields: ["id", "status"],
+      filters: transform({ input }, ({ input }) => ({ id: input.product_id })),
+    }).config({ name: "stage-product-change-load-product" })
+
     const createdChangeId = when(
       "stage-create-product-change",
       { input },
@@ -81,8 +99,9 @@ export const stageProductChangeWorkflow = createWorkflow(
 
       emitEventStep({
         eventName: ProductChangeWorkflowEvents.CREATED,
-        data: transform({ changes }, ({ changes }) => ({
+        data: transform({ input, changes }, ({ input, changes }) => ({
           id: changes[0]?.id,
+          no_notification: input.no_notification,
         })),
       }).config({ name: "emit-product-change-created" })
 
@@ -98,7 +117,14 @@ export const stageProductChangeWorkflow = createWorkflow(
         productChangeLockKey(input.existing_change_id as string),
       )
 
-      acquireLockStep({ key: lockKey, timeout: 10, ttl: 30 })
+      // Every caller runs this workflow as a step, where Medusa skips a lock
+      // step unless it is told otherwise.
+      acquireLockStep({
+        key: lockKey,
+        timeout: 10,
+        ttl: 30,
+        executeOnSubWorkflow: true,
+      })
 
       const appended = appendProductChangeActionsStep(
         transform({ input }, ({ input }) => ({
@@ -107,7 +133,7 @@ export const stageProductChangeWorkflow = createWorkflow(
         })),
       )
 
-      releaseLockStep({ key: lockKey })
+      releaseLockStep({ key: lockKey, executeOnSubWorkflow: true })
 
       return appended
     })
@@ -138,12 +164,106 @@ export const stageProductChangeWorkflow = createWorkflow(
         (input.existing_change_id ?? createdChangeId) as string,
     )
 
+    const { data: stagedChanges } = useQueryGraphStep({
+      entity: "product_change",
+      fields: ["*"],
+      filters: transform({ changeId }, ({ changeId }) => ({ id: changeId })),
+    }).config({ name: "stage-load-change-for-hook" })
+
+    const setAutoConfirm = createHook(
+      "setAutoConfirm",
+      {
+        product: transform({ products }, ({ products }) => products[0]),
+        product_change: transform(
+          { stagedChanges },
+          ({ stagedChanges }) => stagedChanges[0],
+        ),
+        actions: transform({ input, changeId }, ({ input, changeId }) =>
+          input.actions.map(
+            (a) =>
+              ({
+                ...a,
+                product_change_id: changeId,
+              }) as CreateProductChangeActionDTO,
+          ),
+        ),
+        created_by: input.created_by,
+      },
+      { resultValidator: autoConfirmResult },
+    )
+    const setAutoConfirmResult = setAutoConfirm.getResult()
+
+    // A save joining an open request never forces it through: the request is
+    // confirmed only if everything in it is low risk.
     autoConfirmProductChangeWorkflow.runAsStep({
-      input: transform({ changeId, input }, ({ changeId, input }) => ({
-        change_id: changeId,
-        confirmed_by: input.created_by,
-        force: !input.existing_change_id && !!input.auto_confirm,
-      })),
+      input: transform(
+        { changeId, input, setAutoConfirmResult },
+        ({ changeId, input, setAutoConfirmResult }) => ({
+          change_id: changeId,
+          confirmed_by: input.created_by,
+          no_notification: input.no_notification,
+          force:
+            !input.existing_change_id &&
+            (setAutoConfirmResult?.auto_confirm ?? !!input.auto_confirm),
+        }),
+      ),
+    })
+
+    // Held while deciding, so a save appending at the same moment is either
+    // counted here or refused for joining a canceled request, never lost.
+    const stagedLockKey = transform({ changeId }, ({ changeId }) =>
+      productChangeLockKey(changeId),
+    )
+
+    acquireLockStep({
+      key: stagedLockKey,
+      timeout: 10,
+      ttl: 30,
+      executeOnSubWorkflow: true,
+    }).config({
+      name: "stage-lock-staged-change",
+    })
+
+    const { data: staged } = useQueryGraphStep({
+      entity: "product_change",
+      fields: [
+        "id",
+        "status",
+        "actions.id",
+        "actions.product_id",
+        "actions.action",
+        "actions.details",
+        "actions.ordering",
+        "actions.created_at",
+      ],
+      filters: transform({ changeId }, ({ changeId }) => ({ id: changeId })),
+    }).config({ name: "stage-load-staged-actions" })
+
+    // Saves that cancel out (a field set back to its live value, or a save
+    // that changed nothing) leave the operator nothing to review.
+    when(
+      "stage-cancel-empty-product-change",
+      { staged },
+      ({ staged }) => {
+        const change = staged[0] as
+          | { status: string; actions?: CollapsibleProductChangeAction[] | null }
+          | undefined
+        return (
+          change?.status === ProductChangeStatus.PENDING &&
+          !collapseProductChangeActions(change.actions ?? []).length
+        )
+      },
+    ).then(() => {
+      cancelProductChangeWorkflow.runAsStep({
+        input: transform({ changeId, input }, ({ changeId, input }) => ({
+          id: changeId,
+          canceled_by: input.created_by,
+        })),
+      })
+    })
+
+    releaseLockStep({ key: stagedLockKey, executeOnSubWorkflow: true }).config({
+      name: "stage-unlock-staged-change",
     })
 
     const { data: changes } = useQueryGraphStep({
@@ -157,6 +277,7 @@ export const stageProductChangeWorkflow = createWorkflow(
         { changes },
         ({ changes }) => changes[0] as unknown as ProductChangeDTO,
       ),
+      { hooks: [setAutoConfirm] },
     )
   },
 )

@@ -47,6 +47,7 @@ import { useShippingOptions } from "../../../../../hooks/api/shipping-options"
 import { useStockLocations } from "../../../../../hooks/api/stock-locations"
 import { sdk } from "../../../../../lib/client"
 import { currencies } from "../../../../../lib/data/currencies"
+import { latinDigitInput } from "../../../../../lib/number-helper"
 import { getStylizedAmount } from "../../../../../lib/money-amount-helpers"
 import { ReturnShippingPlaceholder } from "../../../common/placeholders"
 import { AddReturnItemsTable } from "../add-return-items-table"
@@ -449,7 +450,7 @@ export const ReturnCreateForm = ({
               <Heading level="h2" data-testid="order-create-return-inbound-heading">{t("orders.returns.inbound")}</Heading>
               <StackedFocusModal id="items" data-testid="order-create-return-add-items-modal">
                 <StackedFocusModal.Trigger asChild>
-                  <button type="button" className="focus-visible:shadow-borders-focus transition-fg txt-compact-small-plus cursor-pointer text-blue-500 outline-none hover:text-blue-400" data-testid="order-create-return-add-items-button">
+                  <button type="button" className="focus-visible:shadow-borders-focus transition-fg txt-compact-small-plus cursor-pointer text-blue-500 outline-hidden hover:text-blue-400" data-testid="order-create-return-add-items-button">
                     {t("actions.addItems")}
                   </button>
                 </StackedFocusModal.Trigger>
@@ -712,6 +713,7 @@ export const ReturnCreateForm = ({
                   )}
                   {isShippingPriceEdit ? (
                     <CurrencyInput
+                      {...latinDigitInput}
                       id="js-shipping-input"
                       onBlur={() => {
                         let actionId

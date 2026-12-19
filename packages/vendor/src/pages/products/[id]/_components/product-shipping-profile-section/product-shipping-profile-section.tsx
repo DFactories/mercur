@@ -6,6 +6,7 @@ import { DisplayExtensionZone } from "@mercurjs/dashboard-shared"
 
 import { SidebarLink } from "@components/common/sidebar-link/sidebar-link"
 import { ActionMenu } from "@components/common/action-menu"
+import { canChangeProduct } from "@lib/product-change"
 
 export const ProductShippingProfileSection = ({
   product,
@@ -29,6 +30,8 @@ export const ProductShippingProfileSection = ({
                   label: t("actions.edit"),
                   to: "shipping-profile",
                   icon: <PencilSquare />,
+                  disabled: !canChangeProduct(product),
+                  disabledTooltip: t("products.changeLocked"),
                 },
               ],
             },

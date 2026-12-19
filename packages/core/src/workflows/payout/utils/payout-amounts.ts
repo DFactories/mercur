@@ -31,6 +31,7 @@ export type PayoutOrder = FulfillableOrder & {
   id: string
   status: string
   canceled_at: Date | string | null
+  created_at?: Date | string | null
   total: BigNumberInput
   currency_code: string
   credit_lines?: { amount: BigNumberInput; reference?: string | null }[] | null
@@ -67,6 +68,7 @@ export const PAYOUT_ORDER_FIELDS = [
   "id",
   "status",
   "canceled_at",
+  "created_at",
   "total",
   "currency_code",
   ...ORDER_FULFILLMENT_FIELDS,
@@ -103,6 +105,65 @@ export const REVERSAL_ORDER_FIELDS = [
 ]
 
 const RETRIABLE = [PayoutStatus.FAILED, PayoutStatus.ON_HOLD]
+
+/**
+ * Payouts made before `payout.order_id` existed that the upgrade could not tie
+ * to an order. The system provider of the 2.3 line stored no order on them, so
+ * a paid one is invisible to `planOrderPayouts` and its order would be paid
+ * again. Only the statuses that may have moved money count.
+ */
+export const UNATTRIBUTED_PAYOUT_STATUSES = [PayoutStatus.PAID, PayoutStatus.PROCESSING, PayoutStatus.PENDING]
+
+export const UNATTRIBUTED_PAYOUT_FIELDS = ["id", "status", "account_id", "created_at", "metadata", "seller.id"]
+
+/**
+ * Set by backfill-payout-orders. `unattributed_at_upgrade` marks a payout it
+ * could not tie to any order; `duplicate_of_order_id` marks a further payout of
+ * an order that already has its settled one, so it covers no other order.
+ */
+export const LegacyPayoutMetadata = {
+  UNATTRIBUTED: "unattributed_at_upgrade",
+  DUPLICATE_OF: "duplicate_of_order_id",
+} as const
+
+export type UnattributedPayout = {
+  id: string
+  account_id?: string | null
+  created_at?: Date | string | null
+  metadata?: Record<string, unknown> | null
+  seller?: { id: string } | null
+}
+
+/**
+ * A payout cannot settle an order placed after it, so only orders the seller
+ * placed before its latest unattributed payout are in doubt. An order with no
+ * known creation time is in doubt too.
+ */
+export function coveredByUnattributedPayout(
+  order: Pick<PayoutOrder, "created_at" | "seller">,
+  unattributed: UnattributedPayout[]
+): boolean {
+  const seller = order.seller
+  if (!seller) {
+    return false
+  }
+
+  const placedAt = order.created_at ? new Date(order.created_at).getTime() : null
+
+  return unattributed.some((payout) => {
+    if (payout.metadata?.[LegacyPayoutMetadata.DUPLICATE_OF]) {
+      return false
+    }
+    const sameSeller =
+      payout.seller?.id === seller.id ||
+      (!!payout.account_id && payout.account_id === seller.payout_account?.id)
+    if (!sameSeller) {
+      return false
+    }
+    const paidAt = payout.created_at ? new Date(payout.created_at).getTime() : null
+    return placedAt === null || paidAt === null || paidAt >= placedAt
+  })
+}
 
 const sum = (rows: AmountRow[] | null | undefined) =>
   (rows ?? []).reduce<BigNumberInput>((acc, row) => MathBN.add(acc, row.raw_amount ?? row.amount), 0)
@@ -175,6 +236,31 @@ export function grossTotalOf(order: Pick<PayoutOrder, "total" | "credit_lines">)
   return (order.credit_lines ?? [])
     .filter((line) => line.reference !== STORE_CREDIT_REFERENCE)
     .reduce<BigNumberInput>((acc, line) => MathBN.add(acc, line.amount), order.total)
+}
+
+/**
+ * What the 2.3 line paid for an order is `total - commission`, stored as a JS
+ * number, while Medusa keeps totals at 20 decimal places (a tax-inclusive line
+ * leaves a tail like 1234567.000000000000000000004). So both sides are compared
+ * at the currency's precision. The total before refunds counts too, for a
+ * refund booked after that payout.
+ */
+export function legacyPayoutAmountOf(
+  order: Pick<PayoutOrder, "total" | "credit_lines" | "currency_code">,
+  commission_lines: Pick<CommissionLine, "amount">[],
+  paid: BigNumberInput
+): { matches: boolean; expected: string } {
+  const digits = getCurrencyDecimalDigits(order.currency_code)
+  const commission = commission_lines.reduce<BigNumberInput>((acc, line) => MathBN.add(acc, line.amount ?? 0), 0)
+  const expected = [order.total, grossTotalOf(order)].map((total) =>
+    MathBN.convert(MathBN.sub(total, commission), digits)
+  )
+  const paidRounded = MathBN.convert(paid, digits)
+
+  return {
+    matches: expected.some((amount) => MathBN.eq(paidRounded, amount)),
+    expected: expected[0].toFixed(digits),
+  }
 }
 
 export function paymentStateOf(order: Pick<PayoutOrder, "payment_collections">): PaymentState {
@@ -340,27 +426,37 @@ export type OrderPayoutsPlan = {
     data: Record<string, unknown>
   }[]
   counts: Record<string, number>
+  unattributed_order_ids: string[]
 }
 
 /**
  * A payout that is paid, processing or aborted is left alone; one on hold or
  * failed is re-decided. A refund that landed before the payout cannot be
  * reversed later, so the payout is built net of it and carries its commission share.
+ * An order an unattributed payout may already have settled is skipped and
+ * counted as `unattributed_payout` until that payout names its order.
  */
 export function planOrderPayouts(input: {
   orders: PayoutOrder[]
   commission_lines: CommissionLine[]
   payouts: PayoutDTO[]
+  unattributed_payouts?: UnattributedPayout[]
   required_fulfillment_status: FulfillmentStatus
 }): OrderPayoutsPlan {
   const commissions = commissionTotalsOf(input.orders, input.commission_lines)
   const existing = new Map(input.payouts.map((payout) => [payout.order_id as string, payout]))
-  const plan: OrderPayoutsPlan = { create: [], update: [], counts: {} }
+  const plan: OrderPayoutsPlan = { create: [], update: [], counts: {}, unattributed_order_ids: [] }
   const statuses: string[] = []
 
   for (const order of input.orders) {
     const current = existing.get(order.id)
     if (current && !RETRIABLE.includes(current.status)) {
+      continue
+    }
+
+    if (coveredByUnattributedPayout(order, input.unattributed_payouts ?? [])) {
+      statuses.push("unattributed_payout")
+      plan.unattributed_order_ids.push(order.id)
       continue
     }
 

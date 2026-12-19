@@ -5,11 +5,24 @@ import {
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { HttpTypes } from "@mercurjs/types"
 
+import { validateSellerCustomerGroup } from "../customer-groups/helpers"
+import { keepOwnCustomerGroups } from "./helpers"
+import { VendorGetCustomersParamsType } from "./validators"
+
 export const GET = async (
-  req: AuthenticatedMedusaRequest,
+  req: AuthenticatedMedusaRequest<unknown, VendorGetCustomersParamsType>,
   res: MedusaResponse<HttpTypes.VendorCustomerListResponse>
 ) => {
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+  const sellerId = req.seller_context!.seller_id
+
+  if (req.validatedQuery.groups) {
+    await validateSellerCustomerGroup(
+      req.scope,
+      sellerId,
+      req.validatedQuery.groups
+    )
+  }
 
   const { data: customers, metadata } = await query.graph({
     entity: "customer",
@@ -17,6 +30,8 @@ export const GET = async (
     filters: req.filterableFields,
     pagination: req.queryConfig.pagination,
   })
+
+  await keepOwnCustomerGroups(req.scope, sellerId, customers)
 
   res.json({
     customers,

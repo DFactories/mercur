@@ -9,6 +9,7 @@ import { Link } from "react-router-dom"
 import { ActionMenu } from "../../../../../components/common/action-menu"
 import { useSalesChannel, useStockLocation } from "../../../../../hooks/api"
 import { useRegion } from "../../../../../hooks/api/regions"
+import { offerFeatures } from "../../../../../lib/offer-features"
 
 type MarketplaceGeneralSectionProps = {
   store: AdminStore
@@ -147,16 +148,18 @@ export const MarketplaceGeneralSection = ({ store }: MarketplaceGeneralSectionPr
           )}
         </div>
       </div>
-      <div className="text-ui-fg-subtle grid grid-cols-2 px-6 py-4" data-testid="store-general-section-leadtime">
-        <Text size="small" leading="compact" weight="plus" data-testid="store-general-section-leadtime-label">
-          {t("marketplace.defaultLeadtime")}
-        </Text>
-        <Text size="small" leading="compact" data-testid="store-general-section-leadtime-value">
-          {defaultLeadtime === null
-            ? "-"
-            : t("marketplace.leadtimeDays", { count: defaultLeadtime })}
-        </Text>
-      </div>
+      {offerFeatures.leadtime && (
+        <div className="text-ui-fg-subtle grid grid-cols-2 px-6 py-4" data-testid="store-general-section-leadtime">
+          <Text size="small" leading="compact" weight="plus" data-testid="store-general-section-leadtime-label">
+            {t("marketplace.defaultLeadtime")}
+          </Text>
+          <Text size="small" leading="compact" data-testid="store-general-section-leadtime-value">
+            {defaultLeadtime === null
+              ? "-"
+              : t("marketplace.leadtimeDays", { count: defaultLeadtime })}
+          </Text>
+        </div>
+      )}
     </Container>
   )
 }

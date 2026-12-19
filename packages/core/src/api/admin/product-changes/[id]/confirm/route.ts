@@ -15,6 +15,10 @@ export const POST = async (
       ids: [req.params.id],
       confirmed_by: req.auth_context?.actor_id,
       internal_note: req.validatedBody?.internal_note,
+      revisions:
+        req.validatedBody?.revision === undefined
+          ? undefined
+          : { [req.params.id]: req.validatedBody.revision },
       additional_data: req.validatedBody?.additional_data,
     },
   })

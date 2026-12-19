@@ -4,6 +4,7 @@ import { z } from "zod"
 
 import { AddressSchema, EmailSchema } from "../../lib/schemas"
 import { EditOfferSchema } from "../../pages/offers/[id]/edit/edit-offer-form/schema"
+import { PricingFormSchema } from "../../pages/offers/[id]/pricing/pricing-form/schema"
 import { CreateOfferSchema } from "../../pages/offers/create/create-offer-form/schema"
 import { PricingCreateSchema } from "../../pages/price-lists/create/price-list-create-form/schema"
 import { installZodErrorMap } from "../zod-error-map"
@@ -75,6 +76,18 @@ describe("Persian zod messages", () => {
       }
     }
     expect(codes.size).toBe(11)
+  })
+
+  // In a browser the offer pricing form kept «۱۲۵۰۰۰» in a re-entered price
+  // cell, and Save stopped with no request and no message.
+  test("gives a price the offer pricing form cannot read a message", () => {
+    const result = PricingFormSchema.safeParse({
+      prices: [{ id: "offer_1", currency_prices: { irr: "۱۲۵۰۰۰" } }],
+    })
+    expect(result.success).toBe(false)
+    const message = result.error?.issues[0]?.message
+    expect(typeof message).toBe("string")
+    expect(message).not.toBe("")
   })
 
   test("another language keeps zod's own message", async () => {

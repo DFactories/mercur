@@ -14,6 +14,8 @@ type SellerPriceListPriceInput = {
 
 type SellerOffer = { id: string; variant_id: string }
 
+const ALLOWED_PRICE_RULES = new Set(["offer_id", "region_id"])
+
 export const validateSellerPriceList = async (
   scope: MedusaContainer,
   sellerId: string,
@@ -59,6 +61,18 @@ export const scopePricesToSellerOffers = async <
 ): Promise<T[]> => {
   if (!prices.length) {
     return prices
+  }
+
+  for (const price of prices) {
+    const unsupported = Object.keys(price.rules ?? {}).find(
+      (attribute) => !ALLOWED_PRICE_RULES.has(attribute)
+    )
+    if (unsupported) {
+      throw new MedusaError(
+        MedusaError.Types.INVALID_DATA,
+        `Price rule ${unsupported} is not allowed`
+      )
+    }
   }
 
   const query = scope.resolve(ContainerRegistrationKeys.QUERY)

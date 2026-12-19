@@ -18,6 +18,7 @@ import {
   useQueryGraphStep,
 } from "@medusajs/medusa/core-flows"
 import {
+  AttributeScope,
   AttributeType,
   CreateProductAttributeValueDTO,
   MercurModules,
@@ -33,8 +34,12 @@ import {
   createProductAttributeValuesStep,
   renameScopedAttributesStep,
   type ScopedAxisValuesPlan,
+  SCALAR_VALUE_TYPES,
   syncScopedAxisValuesStep,
   updateProductAttributeValuesStep,
+  validateProductAttributesScopeStep,
+  validateProductAttributeValueRefsStep,
+  validateProductAttributeValuesStep,
 } from "../steps"
 
 export type UpdateProductAttributesOnProductWorkflowInput = {
@@ -62,15 +67,62 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
       },
       fields: [
         "id",
+        "name",
         "type",
+        "scope",
         "is_variant_axis",
         "product_id",
         "product_option_id",
+        "validation",
         "values.id",
         "values.name",
         "values.product_option_value_id",
       ],
     }).config({ name: "upd-pa-attributes" })
+
+    validateProductAttributesScopeStep(
+      transform({ attributesQuery }, ({ attributesQuery }) => {
+        const attributes = (attributesQuery.data ?? []) as ProductAttributeDTO[]
+        return {
+          expected: AttributeScope.PRODUCT,
+          requested_ids: attributes.map((a) => a.id),
+          attributes: attributes.map((a) => ({
+            id: a.id,
+            name: a.name,
+            scope: a.scope,
+          })),
+        }
+      }),
+    )
+
+    validateProductAttributeValuesStep(
+      transform({ input, attributesQuery }, ({ input, attributesQuery }) => {
+        const attrsById = new Map(
+          ((attributesQuery.data ?? []) as ProductAttributeDTO[]).map((a) => [
+            a.id,
+            a,
+          ]),
+        )
+        return input.update.flatMap((ref) => {
+          const attr = attrsById.get(ref.id)
+          if (
+            ref.value === undefined ||
+            !attr ||
+            !SCALAR_VALUE_TYPES.includes(attr.type)
+          ) {
+            return []
+          }
+          return [
+            {
+              name: attr.name,
+              type: attr.type,
+              validation: attr.validation,
+              value: ref.value,
+            },
+          ]
+        })
+      }),
+    )
 
     const productQuery = useQueryGraphStep({
       entity: "product",
@@ -89,11 +141,12 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
       { input, productQuery },
       ({ input, productQuery }) => {
         const linkedByAttr = new Map<string, string[]>()
-        for (const v of (productQuery.data?.product_attribute_values ?? []) as {
-          id: string
-          attribute?: { id: string }
-        }[]) {
-          if (!v.attribute) {
+        // A link to a deleted value row reads back as undefined.
+        for (const v of (productQuery.data?.product_attribute_values ?? []) as (
+          | { id: string; attribute?: { id: string } }
+          | undefined
+        )[]) {
+          if (!v?.attribute) {
             continue
           }
           const list = linkedByAttr.get(v.attribute.id) ?? []
@@ -115,6 +168,39 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
           }
         })
       },
+    )
+
+    validateProductAttributeValueRefsStep(
+      transform(
+        { input, attributesQuery, resolvedUpdate },
+        ({ input, attributesQuery, resolvedUpdate }) => {
+          const attrsById = new Map(
+            ((attributesQuery.data ?? []) as ProductAttributeDTO[]).map(
+              (a) => [a.id, a],
+            ),
+          )
+          return resolvedUpdate.flatMap((ref) => {
+            const attr = attrsById.get(ref.id)
+            return attr
+              ? [
+                  {
+                    product_id: input.product_id,
+                    attribute: {
+                      id: attr.id,
+                      name: attr.name,
+                      type: attr.type,
+                      product_id: attr.product_id,
+                      value_ids: (attr.values ?? []).map((v) => v.id),
+                    },
+                    value_ids: (ref.add ?? []).filter(
+                      (a): a is string => typeof a === "string",
+                    ),
+                  },
+                ]
+              : []
+          })
+        },
+      ),
     )
 
     // The formatter reads the selected axis subset from the pivot (native
@@ -197,23 +283,16 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
       ({ subsetPlan }) => subsetPlan.updates.length > 0,
     ).then(() => updateProductOptionValuesOnProductStep(subsetPlan.updates))
 
-    when(
-      { subsetPlan },
-      ({ subsetPlan }) => subsetPlan.dismissLinks.length > 0,
-    ).then(() =>
-      dismissRemoteLinkStep(subsetPlan.dismissLinks).config({
-        name: "upd-pa-axis-dismiss-links",
-      }),
-    )
+    // The link steps stay out of when(): before Medusa 2.22.7 a step renamed there rolls back
+    // with no input (medusajs/medusa#17162), so a failed save kept its link changes. An empty
+    // list is a no-op.
+    dismissRemoteLinkStep(subsetPlan.dismissLinks).config({
+      name: "upd-pa-axis-dismiss-links",
+    })
 
-    when(
-      { subsetPlan },
-      ({ subsetPlan }) => subsetPlan.addLinks.length > 0,
-    ).then(() =>
-      createRemoteLinkStep(subsetPlan.addLinks).config({
-        name: "upd-pa-axis-add-links",
-      }),
-    )
+    createRemoteLinkStep(subsetPlan.addLinks).config({
+      name: "upd-pa-axis-add-links",
+    })
 
     const swapPlan = transform(
       { input, attributesQuery, productQuery, resolvedUpdate },
@@ -226,11 +305,12 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
           ]),
         )
         const linkedByAttr = new Map<string, string[]>()
-        for (const v of (productQuery.data?.product_attribute_values ?? []) as {
-          id: string
-          attribute?: { id: string }
-        }[]) {
-          if (!v.attribute) {
+        // A link to a deleted value row reads back as undefined.
+        for (const v of (productQuery.data?.product_attribute_values ?? []) as (
+          | { id: string; attribute?: { id: string } }
+          | undefined
+        )[]) {
+          if (!v?.attribute) {
             continue
           }
           const list = linkedByAttr.get(v.attribute.id) ?? []
@@ -253,10 +333,7 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
           if (!attr) {
             continue
           }
-          if (
-            attr.type === AttributeType.TEXT ||
-            attr.type === AttributeType.UNIT
-          ) {
+          if (SCALAR_VALUE_TYPES.includes(attr.type)) {
             const linkedValueIds = linkedByAttr.get(ref.id) ?? []
             if (linkedValueIds.length > 0) {
               for (const vid of linkedValueIds) {
@@ -324,18 +401,11 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
       },
     )
 
-    when(
-      { swapPlan },
-      ({ swapPlan }) => swapPlan.dismissLinks.length > 0,
-    ).then(() =>
-      dismissRemoteLinkStep(swapPlan.dismissLinks).config({
-        name: "upd-pa-dismiss-value-links",
-      }),
-    )
+    dismissRemoteLinkStep(swapPlan.dismissLinks).config({
+      name: "upd-pa-dismiss-value-links",
+    })
 
-    when({ swapLinks }, ({ swapLinks }) => swapLinks.length > 0).then(() =>
-      createRemoteLinkStep(swapLinks).config({ name: "upd-pa-value-links" }),
-    )
+    createRemoteLinkStep(swapLinks).config({ name: "upd-pa-value-links" })
 
     const scopedPlans = transform(
       { attributesQuery, resolvedUpdate },
@@ -391,26 +461,28 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
       },
     )
 
+    dismissRemoteLinkStep(scopedLinks.dismiss).config({
+      name: "upd-pa-exclusive-dismiss-links",
+    })
+
     when(
       { scopedLinks },
       ({ scopedLinks }) => scopedLinks.dismiss.length > 0,
     ).then(() => {
-      dismissRemoteLinkStep(scopedLinks.dismiss).config({
-        name: "upd-pa-exclusive-dismiss-links",
-      })
       emitEventStep({
         eventName: ProductAttributeValueWorkflowEvents.DELETED,
         data: scopedLinks.deleted,
       }).config({ name: "upd-pa-exclusive-values-deleted" })
     })
 
+    createRemoteLinkStep(scopedLinks.add).config({
+      name: "upd-pa-exclusive-add-links",
+    })
+
     when(
       { scopedLinks },
       ({ scopedLinks }) => scopedLinks.add.length > 0,
     ).then(() => {
-      createRemoteLinkStep(scopedLinks.add).config({
-        name: "upd-pa-exclusive-add-links",
-      })
       emitEventStep({
         eventName: ProductAttributeValueWorkflowEvents.CREATED,
         data: scopedLinks.created,
@@ -418,8 +490,8 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
     })
 
     const renames = transform(
-      { attributesQuery, resolvedUpdate },
-      ({ attributesQuery, resolvedUpdate }) => {
+      { input, attributesQuery, resolvedUpdate },
+      ({ input, attributesQuery, resolvedUpdate }) => {
         const attrsById = new Map(
           ((attributesQuery.data ?? []) as ProductAttributeDTO[]).map((a) => [
             a.id,
@@ -432,7 +504,8 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
             return (
               ref.title !== undefined &&
               ref.title.trim().length > 0 &&
-              !!attr?.product_id
+              !!attr?.product_id &&
+              attr.product_id === input.product_id
             )
           })
           .map((ref) => ({

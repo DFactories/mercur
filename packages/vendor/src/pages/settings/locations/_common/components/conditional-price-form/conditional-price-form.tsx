@@ -36,6 +36,7 @@ import { StackedFocusModal } from "@components/modals"
 import { KeyboundForm } from "@components/utilities/keybound-form"
 import { useCombinedRefs } from "@hooks/use-combined-refs"
 import { castNumber } from "@lib/cast-number"
+import { latinDigitInput } from "@lib/number-helper"
 import { CurrencyInfo } from "@lib/data/currencies"
 import { getLocaleAmount } from "@lib/money-amount-helpers"
 import { CreateShippingOptionSchemaType } from "../../../location-service-zone-shipping-option-create/components/create-shipping-options-form/schema"
@@ -329,10 +330,12 @@ const ConditionalPriceItem = ({
                   <div className="flex flex-col gap-y-1">
                     <Form.Control>
                       <CurrencyInput
+                        {...latinDigitInput}
                         className="bg-ui-bg-field-component hover:bg-ui-bg-field-component-hover focus-visible:bg-ui-bg-field-component-hover"
                         placeholder={formatValue({
                           value: "0",
                           decimalScale: currency.decimal_digits,
+                          intlConfig: latinDigitInput.intlConfig,
                         })}
                         decimalScale={currency.decimal_digits}
                         symbol={currency.symbol_native}
@@ -447,10 +450,12 @@ const OperatorInput = <
           <div className="flex flex-col gap-y-1">
             <Form.Control>
               <CurrencyInput
+                {...latinDigitInput}
                 className="bg-ui-bg-field-component hover:bg-ui-bg-field-component-hover focus-visible:bg-ui-bg-field-component-hover"
                 placeholder={formatValue({
                   value: placeholder,
                   decimalScale: currency.decimal_digits,
+                  intlConfig: latinDigitInput.intlConfig,
                 })}
                 decimalScale={currency.decimal_digits}
                 symbol={currency.symbol_native}
@@ -519,6 +524,7 @@ const ReadOnlyConditions = ({
               </Label>
             </div>
             <CurrencyInput
+              {...latinDigitInput}
               className="bg-ui-bg-field-component hover:bg-ui-bg-field-component-hover focus-visible:bg-ui-bg-field-component-hover"
               symbol={currency.symbol_native}
               code={currency.code}
@@ -539,6 +545,7 @@ const ReadOnlyConditions = ({
                 </Label>
               </div>
               <CurrencyInput
+                {...latinDigitInput}
                 className="bg-ui-bg-field-component hover:bg-ui-bg-field-component-hover focus-visible:bg-ui-bg-field-component-hover"
                 symbol={currency.symbol_native}
                 code={currency.code}
@@ -560,6 +567,7 @@ const ReadOnlyConditions = ({
                 </Label>
               </div>
               <CurrencyInput
+                {...latinDigitInput}
                 className="bg-ui-bg-field-component hover:bg-ui-bg-field-component-hover focus-visible:bg-ui-bg-field-component-hover"
                 symbol={currency.symbol_native}
                 code={currency.code}

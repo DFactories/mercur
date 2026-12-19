@@ -49,6 +49,7 @@ const ATTRIBUTE_TYPE_LABELS: Record<string, string> = {
   unit: "attributes.type.unit",
   toggle: "attributes.type.toggle",
   text: "attributes.type.text_area",
+  date: "attributes.type.date",
 }
 
 type DerivesMap = Record<string, Record<string, string[]>>
@@ -132,13 +133,18 @@ const Content = ({ productId }: { productId: string }) => {
     ?.categories?.[0]?.id
 
   const attributesQuery = useMemo(
-    () => ({ ...searchParams, category_id: categoryId || undefined }),
+    () => ({
+      ...searchParams,
+      category_id: categoryId || undefined,
+      scope: "product",
+    }),
     [searchParams, categoryId]
   )
 
   const { product_attributes, count, isLoading, isError, error } =
     useProductAttributes(attributesQuery, {
       placeholderData: keepPreviousData,
+      enabled: !!product,
     })
 
   const assignedIds = useMemo(

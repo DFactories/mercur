@@ -15,7 +15,12 @@ export const createProductChangeActionsStep = createStep(
     const service = container.resolve<ProductChangeModuleService>(
       MercurModules.PRODUCT_EDIT,
     )
-    const created = await service.createProductChangeActions(data)
+    // collapseProductChangeActions tells saves apart by created_at, which the
+    // ORM would otherwise stamp row by row as the clock moves.
+    const created_at = new Date()
+    const created = await service.createProductChangeActions(
+      data.map((action) => ({ ...action, created_at })),
+    )
     return new StepResponse(
       created,
       created.map((a) => a.id),

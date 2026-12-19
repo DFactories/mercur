@@ -16,7 +16,7 @@ import { ActionMenu } from "@components/common/action-menu";
 import { ProductChangeGate } from "@components/common/product-change-gate";
 import { _DataTable } from "@components/table/data-table";
 import { useDeleteProduct, useProducts } from "@hooks/api/products";
-import { isQueuedForReview } from "@lib/product-change";
+import { canChangeProduct, isQueuedForReview } from "@lib/product-change";
 import { useProductTableColumns } from "@hooks/table/columns/use-product-table-columns";
 import { useProductTableFilters } from "@hooks/table/filters/use-product-table-filters";
 import { useProductTableQuery } from "@hooks/table/query/use-product-table-query";
@@ -121,6 +121,10 @@ const ProductActions = ({ product }: { product: ExtendedAdminProduct }) => {
   const { t } = useTranslation();
   const prompt = usePrompt();
   const { mutateAsync } = useDeleteProduct(product.id);
+  const lock = {
+    disabled: !canChangeProduct(product),
+    disabledTooltip: t("products.changeLocked"),
+  };
 
   const handleDelete = async () => {
     const res = await prompt({
@@ -173,6 +177,7 @@ const ProductActions = ({ product }: { product: ExtendedAdminProduct }) => {
                 icon: <PencilSquare />,
                 permission: "products:edit",
                 label: t("actions.edit"),
+                ...lock,
                 to: `/products/${product.id}/edit`,
               },
             ],
@@ -183,6 +188,7 @@ const ProductActions = ({ product }: { product: ExtendedAdminProduct }) => {
                 icon: <Trash />,
                 permission: "products:manage",
                 label: t("actions.delete"),
+                ...lock,
                 onClick: handleDelete,
               },
             ],

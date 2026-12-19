@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next"
 import { OfferDTO } from "@mercurjs/types"
 
 import { NoRecords } from "../../../../../../components/common/empty-table-content"
+import { offerFeatures } from "../../../../../../lib/offer-features"
 
 /**
  * Sidebar "Shipping Configuration" card of the read-only admin Offer
@@ -47,16 +48,18 @@ export const OfferVariantShippingSection = ({
       ) : (
         <NoRecords className="h-40" />
       )}
-      <div className="text-ui-fg-subtle grid grid-cols-2 border-t px-6 py-4">
-        <Text size="small" leading="compact" weight="plus">
-          {t("offers.fields.leadtime")}
-        </Text>
-        <Text size="small" leading="compact" data-testid="offer-variant-leadtime">
-          {offer.leadtime_to_ship === null || offer.leadtime_to_ship === undefined
-            ? t("offers.fields.storeDefault")
-            : t("marketplace.leadtimeDays", { count: offer.leadtime_to_ship })}
-        </Text>
-      </div>
+      {offerFeatures.leadtime && (
+        <div className="text-ui-fg-subtle grid grid-cols-2 border-t px-6 py-4">
+          <Text size="small" leading="compact" weight="plus">
+            {t("offers.fields.leadtime")}
+          </Text>
+          <Text size="small" leading="compact" data-testid="offer-variant-leadtime">
+            {offer.leadtime_to_ship === null || offer.leadtime_to_ship === undefined
+              ? t("offers.fields.storeDefault")
+              : t("marketplace.leadtimeDays", { count: offer.leadtime_to_ship })}
+          </Text>
+        </div>
+      )}
     </Container>
   )
 }

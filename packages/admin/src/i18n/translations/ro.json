@@ -1,22 +1,4 @@
 {
-  "views": {
-    "toasts": {
-      "created": "Vizualizare creată",
-      "createFailed": "Crearea vizualizării a eșuat",
-      "updateActiveFailed": "Actualizarea vizualizării active a eșuat",
-      "updated": "Vizualizare actualizată",
-      "updateFailed": "Actualizarea vizualizării a eșuat",
-      "deleted": "Vizualizarea a fost ștearsă cu succes",
-      "deleteFailed": "Ștergerea vizualizării a eșuat"
-    }
-  },
-  "commissions": {
-    "rulesTable": {
-      "name": "Numele regulii",
-      "attribute": "Atribut",
-      "fee": "Comision"
-    }
-  },
   "$schema": "./$schema.json",
   "general": {
     "unknownError": "A apărut o eroare necunoscută",
@@ -2836,12 +2818,6 @@
     }
   },
   "store": {
-    "scheduledClosure": {
-      "validation": {
-        "closedFromRequired": "Data de început a închiderii este obligatorie",
-        "closedFromInPast": "Data de început a închiderii nu poate fi în trecut"
-      }
-    },
     "domain": "Magazin",
     "manageYourStoresDetails": "Gestionați detaliile magazinului dvs",
     "editStore": "Editează magazinul",
@@ -2952,6 +2928,10 @@
         "closedFrom": "Închis de la",
         "closedTo": "Închis până la",
         "closedToHint": "Dacă este gol, magazinul va rămâne închis pe termen nedefinit."
+      },
+      "validation": {
+        "closedFromRequired": "Data de început a închiderii este obligatorie",
+        "closedFromInPast": "Data de început a închiderii nu poate fi în trecut"
       }
     }
   },
@@ -3821,6 +3801,15 @@
         "confirmText": "Actualizează",
         "cancelText": "Anula"
       }
+    },
+    "toasts": {
+      "created": "Vizualizare creată",
+      "createFailed": "Crearea vizualizării a eșuat",
+      "updateActiveFailed": "Actualizarea vizualizării active a eșuat",
+      "updated": "Vizualizare actualizată",
+      "updateFailed": "Actualizarea vizualizării a eșuat",
+      "deleted": "Vizualizarea a fost ștearsă cu succes",
+      "deleteFailed": "Ștergerea vizualizării a eșuat"
     }
   },
   "requests": {
@@ -4091,6 +4080,11 @@
       "storesRequired": "Vă rugăm selectați cel puțin un magazin",
       "productTypesRequired": "Vă rugăm selectați cel puțin un tip de produs",
       "categoriesRequired": "Vă rugăm selectați cel puțin o categorie"
+    },
+    "rulesTable": {
+      "name": "Numele regulii",
+      "attribute": "Atribut",
+      "fee": "Comision"
     }
   },
   "commissionRates": {

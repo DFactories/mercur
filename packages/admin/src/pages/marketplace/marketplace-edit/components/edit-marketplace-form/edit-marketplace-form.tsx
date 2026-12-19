@@ -20,6 +20,7 @@ import { KeyboundForm } from "../../../../../components/utilities/keybound-form"
 import { useUpdateStore } from "../../../../../hooks/api/store"
 import { useComboboxData } from "../../../../../hooks/use-combobox-data"
 import { sdk } from "../../../../../lib/client"
+import { offerFeatures } from "../../../../../lib/offer-features"
 import { useDocumentDirection } from "../../../../../hooks/use-document-direction"
 
 type EditMarketplaceFormProps = {
@@ -98,12 +99,16 @@ export const EditMarketplaceForm = ({ store }: EditMarketplaceFormProps) => {
 
     const normalizedMutation: HttpTypes.AdminUpdateStore = {
       ...rest,
-      metadata: {
-        ...(store.metadata ?? {}),
-        [MARKETPLACE_DEFAULT_LEADTIME_KEY]: default_leadtime_to_ship
-          ? Number(default_leadtime_to_ship)
-          : null,
-      },
+      ...(offerFeatures.leadtime
+        ? {
+            metadata: {
+              ...(store.metadata ?? {}),
+              [MARKETPLACE_DEFAULT_LEADTIME_KEY]: default_leadtime_to_ship
+                ? Number(default_leadtime_to_ship)
+                : null,
+            },
+          }
+        : {}),
       supported_currencies: store.supported_currencies?.map((c) => ({
         ...c,
         is_default: c.currency_code === default_currency_code,
@@ -266,29 +271,31 @@ export const EditMarketplaceForm = ({ store }: EditMarketplaceFormProps) => {
                 )
               }}
             />
-            <Form.Field
-              control={form.control}
-              name="default_leadtime_to_ship"
-              render={({ field }) => (
-                <Form.Item data-testid="store-edit-form-leadtime-item">
-                  <Form.Label optional data-testid="store-edit-form-leadtime-label">
-                    {t("marketplace.defaultLeadtime")}
-                  </Form.Label>
-                  <Form.Control data-testid="store-edit-form-leadtime-control">
-                    <Input
-                      type="number"
-                      min={0}
-                      step={1}
-                      inputMode="numeric"
-                      {...field}
-                      data-testid="store-edit-form-leadtime-input"
-                    />
-                  </Form.Control>
-                  <Form.Hint>{t("marketplace.defaultLeadtimeHint")}</Form.Hint>
-                  <Form.ErrorMessage data-testid="store-edit-form-leadtime-error" />
-                </Form.Item>
-              )}
-            />
+            {offerFeatures.leadtime && (
+              <Form.Field
+                control={form.control}
+                name="default_leadtime_to_ship"
+                render={({ field }) => (
+                  <Form.Item data-testid="store-edit-form-leadtime-item">
+                    <Form.Label optional data-testid="store-edit-form-leadtime-label">
+                      {t("marketplace.defaultLeadtime")}
+                    </Form.Label>
+                    <Form.Control data-testid="store-edit-form-leadtime-control">
+                      <Input
+                        type="number"
+                        min={0}
+                        step={1}
+                        inputMode="numeric"
+                        {...field}
+                        data-testid="store-edit-form-leadtime-input"
+                      />
+                    </Form.Control>
+                    <Form.Hint>{t("marketplace.defaultLeadtimeHint")}</Form.Hint>
+                    <Form.ErrorMessage data-testid="store-edit-form-leadtime-error" />
+                  </Form.Item>
+                )}
+              />
+            )}
           </div>
         </RouteDrawer.Body>
         <RouteDrawer.Footer data-testid="store-edit-form-footer">

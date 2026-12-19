@@ -23,7 +23,7 @@ import { INavItem } from "../nav-item";
  */
 export const useCoreRoutes = (): Omit<INavItem, "pathname">[] => {
   const { t } = useTranslation();
-  const inboxEnabled = useFeatureFlag("product_request");
+  const requestsEnabled = useFeatureFlag("product_request");
 
   return [
     {
@@ -43,8 +43,8 @@ export const useCoreRoutes = (): Omit<INavItem, "pathname">[] => {
       label: t("products.domain"),
       to: "/products",
       items: [
-        ...(inboxEnabled
-          ? [{ label: t("products.inbox.domain"), to: "/products/inbox" }]
+        ...(requestsEnabled
+          ? [{ label: t("products.requests.domain"), to: "/products/requests" }]
           : []),
         {
           label: t("offers.domain"),

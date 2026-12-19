@@ -6,6 +6,7 @@ import {
 import {
   ProductAttributeBatchInput,
   ProductChangeDTO,
+  VariantAttributeBatchInput,
 } from "@mercurjs/types";
 import {
   InfiniteData,
@@ -17,6 +18,11 @@ import {
   UseQueryOptions,
 } from "@tanstack/react-query";
 import { sdk } from "../../lib/client";
+import {
+  withPendingAttributes,
+  withPendingValues,
+  withPendingVariantValues,
+} from "../../lib/product-change";
 import { queryClient } from "../../lib/query-client";
 import { queryKeysFactory } from "../../lib/query-key-factory";
 import { inventoryItemsQueryKeys } from "./inventory.tsx";
@@ -129,6 +135,43 @@ export const useProductChange = (
   });
 
   return { ...data, ...rest };
+};
+
+/**
+ * The product for an edit form: live, with the store's open request on top
+ * (see withPendingValues and withPendingAttributes). Both are read fresh when
+ * the form opens, since a form reads its defaults once and would send a stale
+ * value back as an edit.
+ */
+export const usePendingProduct = (
+  id: string,
+  query?: Omit<
+    InferClientInput<typeof sdk.vendor.products.$id.query>,
+    "$id"
+  >
+) => {
+  const live = useProduct(id, query, {
+    queryKey: productsQueryKeys.detail(id, query),
+    refetchOnMount: "always",
+  });
+  const pending = useProductChange(id, {
+    refetchOnMount: "always",
+    retry: false,
+  });
+  const isLoading = !live.isFetchedAfterMount || !pending.isFetchedAfterMount;
+
+  return {
+    product:
+      live.product &&
+      withPendingAttributes(
+        withPendingValues(live.product, pending.product_change),
+        pending.product_change
+      ),
+    isLoading,
+    isPending: isLoading,
+    isError: live.isError || pending.isError,
+    error: live.error ?? pending.error,
+  };
 };
 
 // --- Product mutations ---
@@ -290,6 +333,36 @@ export const useProductVariant = (
   });
 
   return { ...data, ...rest };
+};
+
+/** The variant for an edit form, read like usePendingProduct. */
+export const usePendingProductVariant = (
+  productId: string,
+  variantId: string,
+  query?: Omit<
+    InferClientInput<typeof sdk.vendor.products.$id.variants.$variantId.query>,
+    "$id" | "$variantId"
+  >
+) => {
+  const live = useProductVariant(productId, variantId, query, {
+    queryKey: variantsQueryKeys.detail(variantId, query),
+    refetchOnMount: "always",
+  });
+  const pending = useProductChange(productId, {
+    refetchOnMount: "always",
+    retry: false,
+  });
+  const isLoading = !live.isFetchedAfterMount || !pending.isFetchedAfterMount;
+
+  return {
+    variant:
+      live.variant &&
+      withPendingVariantValues(live.variant, pending.product_change),
+    isLoading,
+    isPending: isLoading,
+    isError: live.isError || pending.isError,
+    error: live.error ?? pending.error,
+  };
 };
 
 export const useProductVariants = (
@@ -470,6 +543,44 @@ export const useBatchProductAttributes = (
       queryClient.invalidateQueries({
         queryKey: productAttributesQueryKeys.lists(),
       });
+      queryClient.invalidateQueries({
+        queryKey: productsQueryKeys.detail(productId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: productChangeQueryKeys.detail(productId),
+      });
+      options?.onSuccess?.(data, variables, context);
+    },
+    ...options,
+  });
+};
+
+export type VariantAttributeBatchPayload = Omit<
+  VariantAttributeBatchInput,
+  "product_id" | "variant_id"
+>;
+
+export const useBatchVariantAttributes = (
+  productId: string,
+  variantId: string,
+  options?: UseMutationOptions<
+    ProductChangeResponse,
+    ClientError,
+    VariantAttributeBatchPayload
+  >
+) => {
+  return useMutation({
+    mutationFn: (payload) =>
+      sdk.vendor.products.$id.variants.$variantId.attributes.batch.mutate({
+        $id: productId,
+        $variantId: variantId,
+        ...payload,
+      }) as Promise<ProductChangeResponse>,
+    onSuccess: (data, variables, context) => {
+      queryClient.invalidateQueries({
+        queryKey: variantsQueryKeys.detail(variantId),
+      });
+      queryClient.invalidateQueries({ queryKey: variantsQueryKeys.lists() });
       queryClient.invalidateQueries({
         queryKey: productsQueryKeys.detail(productId),
       });

@@ -6,7 +6,8 @@ import {
 } from "@medusajs/framework/http"
 import { HttpTypes as VendorHttpTypes } from "@mercurjs/types"
 
-import { ensureSellerCanChangeProducts } from "../../../products/helpers"
+import { resolveOfferedRemovals } from "../../../../../workflows/product-edit/steps/check-offered-removals"
+import { ensureSellerOwnsProduct } from "../../../products/helpers"
 import { refetchSalesChannel } from "../../helpers"
 
 export const POST = async (
@@ -16,11 +17,22 @@ export const POST = async (
   const { id } = req.params
   const { add, remove } = req.validatedBody
 
-  await ensureSellerCanChangeProducts(
-    req.scope,
-    req.seller_context!.seller_id,
-    [...(add ?? []), ...(remove ?? [])]
-  )
+  const sellerId = req.seller_context!.seller_id
+
+  // A removal is a change too: unchecked, any store could take any product
+  // off a channel.
+  await ensureSellerOwnsProduct(req.scope, sellerId, [
+    ...(add ?? []),
+    ...(remove ?? []),
+  ])
+  // Nor may the maker take it off a channel another store sells it through.
+  await resolveOfferedRemovals(req.scope, {
+    variants: [],
+    products: (remove ?? []).map((product_id) => ({
+      product_id,
+      requested_by: sellerId,
+    })),
+  })
 
   await linkProductsToSalesChannelWorkflow(req.scope).run({
     input: {

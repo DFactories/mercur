@@ -1,5 +1,8 @@
 import { clx, Input, Text } from "@medusajs/ui";
-import { getNumberOfDecimalPlaces } from "../../../lib/number-helper";
+import {
+  getNumberOfDecimalPlaces,
+  latinDigitInput,
+} from "../../../lib/number-helper";
 import {
   ComponentProps,
   ElementRef,
@@ -84,9 +87,10 @@ export const PercentageInput = forwardRef<
           decimalScale={resolvedDecimalScale}
           decimalsLimit={resolvedDecimalsLimit}
           value={value}
+          {...latinDigitInput}
           {...props}
           className={clx(
-            "caret-ui-fg-base bg-ui-bg-field shadow-buttons-neutral transition-fg txt-compact-small flex w-full select-none appearance-none items-center justify-between rounded-md px-2 py-1.5 pl-10 text-left outline-none",
+            "caret-ui-fg-base bg-ui-bg-field shadow-buttons-neutral transition-fg txt-compact-small flex w-full select-none appearance-none items-center justify-between rounded-md px-2 py-1.5 pl-10 text-left outline-hidden",
             "placeholder:text-ui-fg-muted text-ui-fg-base",
             "hover:bg-ui-bg-field-hover",
             "focus-visible:shadow-borders-interactive-with-active data-[state=open]:!shadow-borders-interactive-with-active",

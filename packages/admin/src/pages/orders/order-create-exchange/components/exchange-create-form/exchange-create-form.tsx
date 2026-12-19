@@ -32,6 +32,7 @@ import {
   useUpdateExchangeOutboundShipping,
 } from "../../../../../hooks/api/exchanges.tsx";
 import { currencies } from "../../../../../lib/data/currencies.ts";
+import { latinDigitInput } from "../../../../../lib/number-helper.ts";
 import { ExchangeInboundSection } from "./exchange-inbound-section.tsx";
 import { ExchangeOutboundSection } from "./exchange-outbound-section.tsx";
 
@@ -393,6 +394,7 @@ export const ExchangeCreateForm = ({
 
                   {isInboundShippingPriceEdit ? (
                     <CurrencyInput
+                      {...latinDigitInput}
                       id="js-inbound-shipping-input"
                       onBlur={() => {
                         let actionId;
@@ -469,6 +471,7 @@ export const ExchangeCreateForm = ({
 
                   {isOutboundShippingPriceEdit ? (
                     <CurrencyInput
+                      {...latinDigitInput}
                       id="js-outbound-shipping-input"
                       onBlur={() => {
                         let actionId;

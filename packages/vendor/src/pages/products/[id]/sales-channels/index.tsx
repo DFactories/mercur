@@ -2,12 +2,12 @@
 import { useParams } from "react-router-dom"
 
 import { RouteFocusModal } from "@components/modals"
-import { useProduct } from "@hooks/api/products"
+import { usePendingProduct } from "@hooks/api/products"
 import { EditSalesChannelsForm } from "./edit-sales-channels-form"
 
 export const Component = () => {
   const { id } = useParams()
-  const { product, isLoading, isError, error } = useProduct(id!)
+  const { product, isLoading, isError, error } = usePendingProduct(id!)
 
   if (isError) {
     throw error

@@ -21,6 +21,7 @@ export const POST = async (
       id: req.params.id,
       declined_by: req.auth_context?.actor_id,
       declined_reason: req.validatedBody?.reason,
+      revision: req.validatedBody?.revision,
       additional_data: req.validatedBody?.additional_data,
     },
   })

@@ -74,6 +74,8 @@ export const CORE_ROUTE_PERMISSIONS: CoreRoutePermission[] = [
   { pattern: /^\/admin\/users\/me$/, key: "users", methods: { GET: undefined, POST: undefined } },
   { pattern: /^\/admin\/users(\/|$)/, key: "users" },
   { pattern: /^\/admin\/rbac(\/|$)/, key: "users" },
+  // Medusa 2.23 added the audit log: who did what, across every user.
+  { pattern: /^\/admin\/audit-logs(\/|$)/, key: "users" },
   { pattern: /^\/admin\/api-keys(\/|$)/, key: "api_keys" },
   { pattern: /^\/admin\/(translations|locales)(\/|$)/, key: "translations" },
   { pattern: /^\/admin\/notifications(\/|$)/, key: "notifications" },

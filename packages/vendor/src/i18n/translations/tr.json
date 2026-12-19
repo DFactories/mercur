@@ -1526,7 +1526,14 @@
         "production_failure": "Üretim hatası",
         "other": "Diğer"
       },
-      "noteHint": "Bu talep için dahili bir not ekleyin (yalnızca ekibiniz tarafından görülebilir)."
+      "noteHint": "Bu talep için dahili bir not ekleyin (yalnızca ekibiniz tarafından görülebilir).",
+      "confirmTitle": "Talebi onayla",
+      "emptyItemsError": "Lütfen siparişten en az bir ürün ekleyin",
+      "emptyState": {
+        "title": "Henüz kayıt yok",
+        "inboundDescription": "Talebi oluşturmak için siparişten en az bir ürün ekleyin",
+        "outboundDescription": "İsteğe bağlı olarak yedek olarak göndermek istediğiniz ürünleri ekleyebilirsiniz"
+      }
     },
     "exchanges": {
       "create": "Değişim Oluştur",
@@ -1540,6 +1547,11 @@
       "outboundShippingHint": "Hangi yöntemi kullanmak istediğinizi seçin.",
       "refundAmount": "Tahmini fark",
       "activeChangeError": "Bu siparişte aktif bir değişiklik işlemi var. Lütfen önceki değişikliği tamamlayın veya iptal edin.",
+      "emptyOutboundItemsError": "Lütfen değişimde gönderilecek en az bir ürün ekleyin",
+      "emptyState": {
+        "inboundDescription": "Değişimi oluşturmak için siparişten en az bir ürün ekleyin",
+        "outboundDescription": "Değişimde göndermek istediğiniz en az bir ürün ekleyin"
+      },
       "actions": {
         "cancelExchange": {
           "successToast": "Değişim başarıyla iptal edildi."

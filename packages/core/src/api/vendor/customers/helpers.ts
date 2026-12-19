@@ -36,3 +36,45 @@ export const validateSellerCustomer = async (
     )
   }
 }
+
+/**
+ * A buyer belongs to the customer groups of every store that serves it. A
+ * group asked for without its id (`groups.name`, `groups.customers.email`)
+ * comes back without one, or as no record at all, so it cannot be told apart
+ * and is dropped too.
+ */
+export const keepOwnCustomerGroups = async (
+  scope: MedusaContainer,
+  sellerId: string,
+  customers: { groups?: ({ id?: string } | undefined)[] | null }[]
+) => {
+  const groupIds = customers.flatMap((customer) =>
+    (customer.groups ?? []).flatMap((group) => (group?.id ? [group.id] : []))
+  )
+
+  const ownedGroupIds = new Set<string>()
+  if (groupIds.length) {
+    const query = scope.resolve(ContainerRegistrationKeys.QUERY)
+
+    const { data: ownedLinks } = await query.graph({
+      entity: "customer_group_seller",
+      fields: ["customer_group_id"],
+      filters: {
+        seller_id: sellerId,
+        customer_group_id: groupIds,
+      },
+    })
+
+    for (const link of ownedLinks) {
+      ownedGroupIds.add(link.customer_group_id)
+    }
+  }
+
+  for (const customer of customers) {
+    if (customer.groups) {
+      customer.groups = customer.groups.filter(
+        (group) => !!group?.id && ownedGroupIds.has(group.id)
+      )
+    }
+  }
+}

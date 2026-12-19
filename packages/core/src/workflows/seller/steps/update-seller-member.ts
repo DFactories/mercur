@@ -2,6 +2,7 @@ import { StepResponse, createStep } from "@medusajs/framework/workflows-sdk"
 import { MercurModules } from "@mercurjs/types"
 
 import SellerModuleService from "../../../modules/seller/service"
+import { assertSellerRoleIds } from "../../../modules/seller/utils/seller-roles"
 
 type UpdateSellerMembersStepInput = {
   selector: Record<string, unknown>
@@ -11,6 +12,7 @@ type UpdateSellerMembersStepInput = {
 export const updateSellerMembersStep = createStep(
   "update-seller-members",
   async ({ selector, update }: UpdateSellerMembersStepInput, { container }) => {
+    assertSellerRoleIds([update.role_id])
     const service = container.resolve<SellerModuleService>(MercurModules.SELLER)
     const prev = await service.listSellerMembers(selector)
 

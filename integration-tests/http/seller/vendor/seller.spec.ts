@@ -115,6 +115,64 @@ medusaIntegrationTestRunner({
           )
         })
 
+        it("should refuse to create a seller when seller registration is disabled", async () => {
+          const { headers } = await createUnregisteredToken()
+          const featureFlagRouter = appContainer.resolve(
+            ContainerRegistrationKeys.FEATURE_FLAG_ROUTER
+          )
+
+          featureFlagRouter.setFlag("seller_registration", false)
+
+          try {
+            const response = await api
+              .post(
+                `/vendor/sellers`,
+                {
+                  name: "Disabled Vendor",
+                  email: "disabled-vendor@test.com",
+                  member_email: "disabled-vendor-member@test.com",
+                  currency_code: "usd",
+                },
+                headers
+              )
+              .catch((e) => e.response)
+
+            expect(response.status).toEqual(400)
+            expect(response.data.message).toEqual(
+              "Seller registration is disabled"
+            )
+          } finally {
+            featureFlagRouter.setFlag("seller_registration", true)
+          }
+
+          const query = appContainer.resolve(ContainerRegistrationKeys.QUERY)
+          const { data: sellers } = await query.graph({
+            entity: "seller",
+            fields: ["id"],
+            filters: { email: "disabled-vendor@test.com" },
+          })
+          expect(sellers).toEqual([])
+        })
+
+        it("should sanitize the description on create", async () => {
+          const { headers } = await createUnregisteredToken()
+
+          const response = await api.post(
+            `/vendor/sellers`,
+            {
+              name: "Rich Vendor",
+              email: "richvendor@test.com",
+              member_email: "richvendor-member@test.com",
+              currency_code: "usd",
+              description: '<p>Hello</p><img src=x onerror="alert(1)">',
+            },
+            headers
+          )
+
+          expect(response.status).toEqual(201)
+          expect(response.data.seller.description).toEqual('<p>Hello</p><img src="x" />')
+        })
+
         it("should auto-generate handle from name", async () => {
           const { headers } = await createUnregisteredToken()
 
@@ -554,6 +612,30 @@ medusaIntegrationTestRunner({
             .catch((e: any) => e.response)
 
           expect(response.status).toEqual(400)
+        })
+
+        it("strips scripts and event handlers from the description", async () => {
+          const response = await api.post(
+            `/vendor/sellers/${sellerA.id}`,
+            {
+              description:
+                '<p>Nice shop</p><img src=x onerror="alert(1)"><script>alert(2)</script>',
+            },
+            headersA
+          )
+
+          expect(response.status).toEqual(200)
+          expect(response.data.seller.description).toEqual('<p>Nice shop</p><img src="x" />')
+        })
+
+        it("keeps a plain-text description unchanged", async () => {
+          const response = await api.post(
+            `/vendor/sellers/${sellerA.id}`,
+            { description: "Tom & Jerry\n5 < 6" },
+            headersA
+          )
+
+          expect(response.data.seller.description).toEqual("Tom & Jerry\n5 < 6")
         })
 
         it("accepts http(s) website urls", async () => {
@@ -1322,20 +1404,39 @@ medusaIntegrationTestRunner({
           })
           const productId = (result as { id: string }[])[0].id
 
-          const response = await api.get(
-            `/vendor/products/${productId}?fields=+sellers.*,+sellers.payment_details.*,+sellers.member_invites.*`,
-            headersB
-          )
+          // A path into another store is refused outright, not stripped.
+          const response = await api
+            .get(
+              `/vendor/products/${productId}?fields=+sellers.*,+sellers.payment_details.*,+sellers.member_invites.*`,
+              headersB
+            )
+            .catch((e: any) => e.response)
 
-          expect(response.status).toEqual(200)
-          expect(response.data.product.sellers).toBeUndefined()
+          expect(response.status).toEqual(400)
+          expect(response.data.message).toContain("is not available on this route")
           expect(JSON.stringify(response.data)).not.toContain("DE89370400440532013000")
           expect(JSON.stringify(response.data)).not.toContain("09120000421")
+
+          const plain = await api.get(`/vendor/products/${productId}`, headersB)
+          expect(plain.status).toEqual(200)
+          expect(JSON.stringify(plain.data)).not.toContain("DE89370400440532013000")
+          expect(JSON.stringify(plain.data)).not.toContain("09120000421")
         })
 
         it("keeps the seller's own payment details readable while blocking traversal out of it", async () => {
+          const traversal = await api
+            .get(
+              `/vendor/sellers/${sellerA.id}?fields=+payment_details.*,+customers.sellers.payment_details.*`,
+              headersA
+            )
+            .catch((e: any) => e.response)
+
+          expect(traversal.status).toEqual(400)
+          expect(traversal.data.message).toContain("is not available on this route")
+          expect(JSON.stringify(traversal.data)).not.toContain("DE89370400440532013000")
+
           const response = await api.get(
-            `/vendor/sellers/${sellerA.id}?fields=+payment_details.*,+customers.sellers.payment_details.*`,
+            `/vendor/sellers/${sellerA.id}?fields=+payment_details.*`,
             headersA
           )
 
@@ -1349,8 +1450,15 @@ medusaIntegrationTestRunner({
         it("does not expose invite tokens on the seller's own invite list", async () => {
           await inviteIntoSellerA("09120000422")
 
+          const asked = await api
+            .get(`/vendor/sellers/${sellerA.id}/members/invites?fields=+token`, headersA)
+            .catch((e: any) => e.response)
+
+          expect(asked.status).toEqual(400)
+          expect(asked.data.message).toContain("is not available on this route")
+
           const response = await api.get(
-            `/vendor/sellers/${sellerA.id}/members/invites?fields=+token`,
+            `/vendor/sellers/${sellerA.id}/members/invites`,
             headersA
           )
 

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 import { useParams } from "react-router-dom"
 
 import { RouteFocusModal } from "@components/modals"
-import { useProductVariant } from "@hooks/api/products"
+import { usePendingProductVariant } from "@hooks/api/products"
 
 import { VARIANT_DETAIL_FIELDS } from "../loader"
 import { EditVariantMediaForm } from "./edit-variant-media-form"
@@ -13,7 +13,7 @@ export const Component = () => {
   const { id, product_id, variant_id } = useParams()
   const productId = id || product_id
 
-  const { variant, isLoading, isError, error } = useProductVariant(
+  const { variant, isLoading, isError, error } = usePendingProductVariant(
     productId!,
     variant_id!,
     { fields: VARIANT_DETAIL_FIELDS }

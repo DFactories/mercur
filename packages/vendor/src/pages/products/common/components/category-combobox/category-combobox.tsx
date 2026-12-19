@@ -5,7 +5,7 @@ import {
   TrianglesMini,
   XMarkMini,
 } from "@medusajs/icons";
-import { AdminProductCategoryResponse } from "@medusajs/types";
+import { ProductCategoryDTO } from "@medusajs/types";
 import { Divider, Text, clx } from "@medusajs/ui";
 import { Popover as RadixPopover } from "radix-ui";
 import { usePermissionGate } from "@mercurjs/dashboard-shared";
@@ -28,14 +28,12 @@ import { TextSkeleton } from "../../../../../components/common/skeleton";
 import { useProductCategories } from "../../../../../hooks/api/categories";
 import { useDebouncedSearch } from "../../../../../hooks/use-debounced-search";
 
-interface CategoryComboboxProps extends Omit<
+export interface CategoryComboboxProps extends Omit<
   ComponentPropsWithoutRef<"input">,
   "value" | "defaultValue" | "onChange"
 > {
   value: string[];
   onChange: (value: string[]) => void;
-  isSingleSelect?: boolean;
-  allowClear?: boolean;
 }
 
 type Level = {
@@ -49,7 +47,7 @@ const TAG_BASE_WIDTH = 28;
 export const CategoryCombobox = forwardRef<
   HTMLInputElement,
   CategoryComboboxProps
->(({ value, onChange, className, isSingleSelect: _isSingleSelect, allowClear: _allowClear, ...props }, ref) => {
+>(({ value, onChange, className, ...props }, ref) => {
   const innerRef = useRef<HTMLInputElement>(null);
 
   useImperativeHandle<HTMLInputElement | null, HTMLInputElement | null>(
@@ -129,7 +127,7 @@ export const CategoryCombobox = forwardRef<
 
   const handleSelect = useCallback(
     (option: ProductCategoryOption) => {
-      return (e: MouseEvent<HTMLButtonElement>) => {
+      return (e: Pick<Event, "preventDefault" | "stopPropagation">) => {
         e.preventDefault();
         e.stopPropagation();
 
@@ -227,7 +225,7 @@ export const CategoryCombobox = forwardRef<
 
         const index = showLevelUp ? focusedIndex - 1 : focusedIndex;
 
-        handleSelect(options[index])(e as any);
+        handleSelect(options[index])(e);
       }
     },
     [
@@ -294,7 +292,7 @@ export const CategoryCombobox = forwardRef<
                   e.preventDefault();
                   onChange([]);
                 }}
-                className="bg-ui-bg-base hover:bg-ui-bg-base-hover txt-compact-small-plus text-ui-fg-subtle focus-within:border-ui-fg-interactive transition-fg absolute start-0.5 top-0.5 flex h-[28px] items-center rounded-[4px] border py-[3px] ps-1.5 pe-1 outline-none"
+                className="bg-ui-bg-base hover:bg-ui-bg-base-hover txt-compact-small-plus text-ui-fg-subtle focus-within:border-ui-fg-interactive transition-fg absolute start-0.5 top-0.5 flex h-[28px] items-center rounded-[4px] border py-[3px] ps-1.5 pe-1 outline-hidden"
               >
                 <span className="tabular-nums">{value.length}</span>
                 <XMarkMini className="text-ui-fg-muted" />
@@ -314,7 +312,7 @@ export const CategoryCombobox = forwardRef<
                 onSearchValueChange(e.target.value);
               }}
               className={clx(
-                "txt-compact-small size-full cursor-pointer appearance-none bg-transparent pe-8 outline-none",
+                "txt-compact-small size-full cursor-pointer appearance-none bg-transparent pe-8 outline-hidden",
                 "hover:bg-ui-bg-field-hover",
                 "focus:cursor-text",
                 "placeholder:text-ui-fg-muted",
@@ -330,7 +328,7 @@ export const CategoryCombobox = forwardRef<
               type="button"
               disabled={gate.denied}
               onClick={() => handleOpenChange(true)}
-              className="text-ui-fg-muted transition-fg hover:bg-ui-bg-field-hover absolute end-0 flex size-8 items-center justify-center rounded-r outline-none"
+              className="text-ui-fg-muted transition-fg hover:bg-ui-bg-field-hover absolute end-0 flex size-8 items-center justify-center rounded-r-sm outline-hidden"
             >
               <TrianglesMini className="text-ui-fg-muted" />
             </button>
@@ -367,7 +365,7 @@ export const CategoryCombobox = forwardRef<
                 data-active={focusedIndex === 0}
                 
                 className={clx(
-                  "transition-fg grid w-full appearance-none grid-cols-[20px_1fr] items-center justify-center gap-2 rounded-md px-2 py-1.5 text-start outline-none",
+                  "transition-fg grid w-full appearance-none grid-cols-[20px_1fr] items-center justify-center gap-2 rounded-md px-2 py-1.5 text-start outline-hidden",
                   "data-[active=true]:bg-ui-bg-field-hover",
                 )}
                 type="button"
@@ -409,7 +407,7 @@ export const CategoryCombobox = forwardRef<
                   role="option"
                   aria-selected={false}
                   className={clx(
-                    "grid h-full w-full appearance-none grid-cols-[20px_1fr] items-center gap-2 overflow-hidden rounded-md px-2 py-1.5 text-start outline-none",
+                    "grid h-full w-full appearance-none grid-cols-[20px_1fr] items-center gap-2 overflow-hidden rounded-md px-2 py-1.5 text-start outline-hidden",
                     "data-[active=true]:bg-ui-bg-field-hover",
                   )}
                   onClick={handleSelect(option)}
@@ -434,7 +432,7 @@ export const CategoryCombobox = forwardRef<
                 {option.has_children && !searchValue && (
                   <button
                     className={clx(
-                      "text-ui-fg-muted flex size-8 appearance-none items-center justify-center rounded-md outline-none",
+                      "text-ui-fg-muted flex size-8 appearance-none items-center justify-center rounded-md outline-hidden",
                       "hover:bg-ui-bg-base-hover active:bg-ui-bg-base-pressed",
                     )}
                     type="button"
@@ -506,7 +504,7 @@ function getParentLabel(level: Level[]): string | null {
 }
 
 function getOptions(
-  categories: AdminProductCategoryResponse["product_category"][],
+  categories: ProductCategoryDTO[],
 ): ProductCategoryOption[] {
   return categories.map((cat) => {
     return {

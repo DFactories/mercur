@@ -23,7 +23,12 @@ before anything that pulls in core-flows.
 **In memory, never to disk.** A server boot has no business mutating installed
 packages, and workers would race each other doing it. `loader.ts` installs a
 `.js` loader hook and compiles the patched source in place of the original on
-first require.
+first require. Every patch is registered before `applyMercurPatches` requires a
+patched package: a file compiled once from its unpatched source stays unpatched
+in whatever composed it, and while the reload below rescues a workflow module,
+which re-registers under its id, a step's handler is held by every workflow
+composed around it. `load-order.unit.spec.ts` fails when a patched file is first
+compiled unpatched.
 
 `@mercurjs/core` is not always the first thing to pull in a target package —
 `@medusajs/test-utils` requires `@medusajs/core-flows` before it loads
@@ -114,10 +119,9 @@ clearer message than a failed hunk.
 4. Mark each change with a `// MERCUR:` comment saying *why*. Someone reading the
    patched file in `node_modules` while debugging needs that. The marker goes on
    the hunk that carries the change; a hunk that only serves it has none: the
-   `.d.ts` hunks that type a new hook (delivery, payment hooks), and the first
-   hunk of the seller-promotion-scope patch (the `seller.id` field and the two
-   `let`s that the marked hunk below it uses). The `@medusajs/index` hunk has
-   none either: the line it changes is SQL inside a template literal, where `//`
+   `.d.ts` hunks that type a new hook (delivery, payment hooks). The
+   `@medusajs/index` hunk has none either: the line it changes is SQL inside a
+   template literal, where `//`
    is not a comment but part of the statement sent to Postgres. Its why is the
    manifest's `reason`, which the boot error and the skip warning print.
 
@@ -185,12 +189,12 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   keeps one patched source per file: a second patch on `refund-payment.js` would
   drop the first.
 
-- **`@medusajs+core-flows@2.21.2-seller-promotion-scope.patch`** — scopes
-  `prepareAdjustmentsFromPromotionActionsStep` to the promotion's seller. The
-  promotion module computes adjustments for the whole cart and every cart refresh
-  goes through this step, so without it a seller's promotion lands on other
-  sellers' line items and shipping methods. A promotion with no seller link is
-  the platform's and still discounts anything. See GHSA-w4vq-6jvh-cfpg.
+- The seller-promotion-scope patch is gone. A seller's promotion is now scoped
+  by a target rule on `items.offer.seller_id` that Mercur adds to every seller
+  promotion (`sync-seller-promotion-scope`, and the `scope-seller-promotions`
+  migration script for promotions made before it), fed from the line ↔ offer
+  link rather than line metadata. Pinned in
+  `integration-tests/http/dfactories/seller-promotion-scope.spec.ts`.
 
 - **`@medusajs+core-flows@2.20.1-delivery-hook.patch`** — adds the
   `fulfillmentDelivered` hook to `markOrderFulfillmentAsDeliveredWorkflow`.
@@ -198,7 +202,7 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   payable, and that release must run in the delivery's own transaction, with
   compensation.
 
-- **`@medusajs+core-flows@2.22.3-line-offer-price.patch`** — prices each cart
+- **`@medusajs+core-flows@2.23.2-line-offer-price.patch`** — prices each cart
   line with its own offer. The offers of a variant share its price set and are
   told apart by an `offer_id` rule; `getVariantsAndItemsWithPrices` builds every
   line's context from one base, and the refresh's `setPricingContext` hook
@@ -211,7 +215,8 @@ Skipping a patch restores the upstream bug it corrects; the reason is logged.
   so the store's line update writes the line's own offer back into it
   (`api/store/carts/middlewares.ts`). The patch covers a forced refresh only: a
   quantity change is priced by the update hook, which names the line's own
-  offer. Pinned in `integration-tests/http/offer/cart/cart.spec.ts`.
+  offer. Pinned in `integration-tests/http/offer/cart/cart.spec.ts` and
+  `integration-tests/http/dfactories/cart-shared-variant-prices.spec.ts`.
 
 - **`@medusajs+index@2.22.3.patch`** — `Migration20250515161913` means to drop
   the index module's own old tables, `LIKE 'cat\_%'`, but in its JS template

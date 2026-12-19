@@ -1,11 +1,18 @@
 import { AdditionalData } from "@medusajs/framework/types"
 import {
+  createHook,
   createWorkflow,
-  transform,
-  WorkflowResponse,
+  type Hook,
   type ReturnWorkflow,
+  transform,
+  when,
+  WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
+import {
+  acquireLockStep,
+  releaseLockStep,
+  useQueryGraphStep,
+} from "@medusajs/medusa/core-flows"
 import {
   CreateProductChangeActionDTO,
   ProductChangeActionType,
@@ -15,8 +22,15 @@ import {
 import {
   checkOfferedRemovalsStep,
   normalizeVariantOptionsStep,
+  validateProductImagesStep,
   validateProductVariantsStep,
 } from "../steps"
+import {
+  collapseProductChangeActions,
+  type CollapsibleProductChangeAction,
+  sameFieldValue,
+} from "../utils/collapse-product-change-actions"
+import { productEditLockKey } from "../utils/product-change-lock"
 import { prepareProductEditWorkflow } from "./prepare-product-edit"
 import { stageProductChangeWorkflow } from "./stage-product-change"
 
@@ -47,6 +61,18 @@ export type ProductEditUpdateVariantsWorkflowInput = {
   operations: ProductEditVariantOperation[]
 } & AdditionalData
 
+export type ProductEditUpdateVariantsWorkflowHooks = [
+  Hook<"validate", { input: ProductEditUpdateVariantsWorkflowInput }, unknown>,
+  Hook<
+    "productChangeCreated",
+    {
+      product_change: ProductChangeDTO
+      additional_data: Record<string, unknown> | undefined
+    },
+    unknown
+  >,
+]
+
 export const productEditUpdateVariantsWorkflowId =
   "product-edit-update-variants"
 
@@ -55,10 +81,20 @@ const NON_EDITABLE_VARIANT_FIELDS = new Set(["manage_inventory"])
 export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
   ProductEditUpdateVariantsWorkflowInput,
   ProductChangeDTO,
-  []
+  ProductEditUpdateVariantsWorkflowHooks
 > = createWorkflow(
   productEditUpdateVariantsWorkflowId,
   function (input: ProductEditUpdateVariantsWorkflowInput) {
+    const validate = createHook("validate", { input })
+
+    const productLockKey = transform({ input }, ({ input }) =>
+      productEditLockKey(input.product_id),
+    )
+
+    acquireLockStep({ key: productLockKey, timeout: 10, ttl: 60 }).config({
+      name: "product-edit-acquire-lock",
+    })
+
     const editMode = prepareProductEditWorkflow.runAsStep({
       input: transform({ input }, ({ input }) => ({
         product_id: input.product_id,
@@ -107,6 +143,7 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
         "origin_country",
         "material",
         "variant_rank",
+        "thumbnail",
         "metadata",
         "options.value",
         "options.option.title",
@@ -124,6 +161,33 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
       variant_ids: variantIdsToLoad,
       variants: currentVariants,
     })
+
+    const { data: currentProducts } = useQueryGraphStep({
+      entity: "product",
+      fields: ["images.id"],
+      filters: transform({ input }, ({ input }) => ({ id: input.product_id })),
+    }).config({ name: "pc-load-product-images" })
+
+    validateProductImagesStep(
+      transform({ input, currentProducts }, ({ input, currentProducts }) => ({
+        image_ids: Array.from(
+          new Set(
+            (input.operations ?? []).flatMap((op) => {
+              if (op.type !== "update") {
+                return []
+              }
+              const delta = op.fields?.images as
+                | { add?: string[]; remove?: string[] }
+                | undefined
+              return [...(delta?.add ?? []), ...(delta?.remove ?? [])]
+            }),
+          ),
+        ),
+        images:
+          (currentProducts?.[0] as { images?: { id: string }[] } | undefined)
+            ?.images ?? [],
+      })),
+    )
 
     checkOfferedRemovalsStep(
       transform({ input }, ({ input }) => ({
@@ -145,9 +209,24 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
       operations: input.operations,
     })
 
+    const openActions = when(
+      "pc-load-open-request-when",
+      { editMode },
+      ({ editMode }) => !!editMode.existing_change_id,
+    ).then(() => {
+      const { data } = useQueryGraphStep({
+        entity: "product_change_action",
+        fields: ["id", "product_id", "action", "details", "ordering", "created_at"],
+        filters: transform({ editMode }, ({ editMode }) => ({
+          product_change_id: editMode.existing_change_id as string,
+        })),
+      }).config({ name: "pc-load-open-request-for-diff" })
+      return data
+    })
+
     const actions = transform(
-      { input, operations, currentVariants },
-      ({ input, operations, currentVariants }) => {
+      { input, operations, currentVariants, openActions },
+      ({ input, operations, currentVariants, openActions }) => {
         const acts: Array<
           Omit<CreateProductChangeActionDTO, "product_change_id">
         > = []
@@ -162,25 +241,24 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
           currentVariantsById.set(v.id, v)
         }
 
-        const normalize = (value: unknown): unknown => {
-          if (Array.isArray(value)) {
-            return value
-              .map((item) => {
-                if (item && typeof item === "object" && "id" in item) {
-                  return (item as { id: string }).id
-                }
-                if (item && typeof item === "object" && "url" in item) {
-                  return (item as { url: string }).url
-                }
-                return item
-              })
-              .sort()
+        // A variant field the store's open request already changes is
+        // compared with the requested value, so a save that sets it back to
+        // live is recorded and a save that resends the requested value is not.
+        const requestedByVariant = new Map<string, Record<string, unknown>>()
+        for (const action of collapseProductChangeActions(
+          (openActions ?? []) as CollapsibleProductChangeAction[],
+        )) {
+          const variantId = action.details?.variant_id
+          if (
+            action.action === ProductChangeActionType.VARIANT_UPDATE &&
+            typeof variantId === "string"
+          ) {
+            requestedByVariant.set(
+              variantId,
+              (action.details?.fields ?? {}) as Record<string, unknown>,
+            )
           }
-          return value ?? null
         }
-
-        const isEqual = (a: unknown, b: unknown): boolean =>
-          JSON.stringify(normalize(a)) === JSON.stringify(normalize(b))
 
         const toOptionsMap = (value: unknown): Record<string, string> => {
           const out: Record<string, string> = {}
@@ -204,19 +282,6 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
           return out
         }
 
-        const optionsEqual = (
-          a: Record<string, string>,
-          b: Record<string, string>,
-        ): boolean => {
-          const stable = (m: Record<string, string>) =>
-            JSON.stringify(
-              Object.keys(m)
-                .sort()
-                .map((k) => [k, m[k]]),
-            )
-          return stable(a) === stable(b)
-        }
-
         for (const op of (operations ?? []) as ProductEditVariantOperation[]) {
           switch (op.type) {
             case "add":
@@ -228,6 +293,7 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
               break
             case "update": {
               const current = currentVariantsById.get(op.variant_id) ?? {}
+              const requested = requestedByVariant.get(op.variant_id) ?? {}
               const changedFields: Record<string, unknown> = {}
               const previousFields: Record<string, unknown> = {}
               for (const [field, proposedValue] of Object.entries(
@@ -237,22 +303,31 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
 
                 if (field === "options") {
                   if (proposedValue === undefined) continue
-                  const currentOptions = toOptionsMap(current.options)
-                  if (optionsEqual(currentOptions, toOptionsMap(proposedValue)))
-                    continue
+                  const liveOptions = toOptionsMap(current.options)
+                  const base =
+                    "options" in requested
+                      ? toOptionsMap(requested.options)
+                      : liveOptions
+                  if (sameFieldValue(base, toOptionsMap(proposedValue))) continue
                   changedFields.options = proposedValue
-                  previousFields.options = currentOptions
+                  previousFields.options = liveOptions
                   continue
                 }
 
+                // A delta, netted against the request's own by collapse; an
+                // empty one changes nothing.
                 if (field === "images") {
-                  if (proposedValue !== undefined) {
-                    changedFields.images = proposedValue
+                  const delta = proposedValue as
+                    | { add?: string[]; remove?: string[] }
+                    | undefined
+                  if (delta?.add?.length || delta?.remove?.length) {
+                    changedFields.images = delta
                   }
                   continue
                 }
 
-                if (isEqual(current[field], proposedValue)) continue
+                const base = field in requested ? requested[field] : current[field]
+                if (sameFieldValue(base, proposedValue)) continue
 
                 changedFields[field] = proposedValue
                 previousFields[field] = current[field] ?? null
@@ -298,6 +373,17 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
       ),
     })
 
-    return new WorkflowResponse(change)
+    releaseLockStep({ key: productLockKey }).config({
+      name: "product-edit-release-lock",
+    })
+
+    const productChangeCreated = createHook("productChangeCreated", {
+      product_change: change,
+      additional_data: input.additional_data,
+    })
+
+    return new WorkflowResponse(change, {
+      hooks: [validate, productChangeCreated],
+    })
   },
 )

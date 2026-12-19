@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 
 import { PermissionActor, SellerRole } from "@mercurjs/types"
 
-import { getPermissionCatalog } from "../../permissions"
+import { getPermissionCatalog, satisfiesRight } from "../../permissions"
 import { DEFAULT_SELLER_ROLES } from "./seller-roles"
 import PermissionsModuleService from "./service"
 
@@ -85,6 +85,28 @@ describe("vendor surface", () => {
     expect(holders.sort()).toEqual(
       [SellerRole.SELLER_ADMINISTRATION, SellerRole.ACCOUNTING].sort()
     )
+  })
+
+  // Cost price, realized profit and the sales partner's commission are read
+  // behind `offers: edit`, the right that changes a price: the seats that price
+  // goods see them, Orders, Support and Accounting do not.
+  it("leaves offer pricing to the seats that change prices", async () => {
+    const pricers: string[] = []
+    for (const roleId of Object.keys(DEFAULT_SELLER_ROLES)) {
+      const map = await resolve({ roles: [roleId] })
+      if (satisfiesRight(map.offers, "edit")) pricers.push(roleId)
+    }
+
+    expect(pricers.sort()).toEqual(
+      [
+        SellerRole.SELLER_ADMINISTRATION,
+        SellerRole.INVENTORY_MANAGEMENT,
+        SellerRole.ASSISTED_OPERATOR,
+      ].sort()
+    )
+    expect(
+      satisfiesRight((await resolve({ is_owner: true, roles: [SellerRole.SUPPORT] })).offers, "edit")
+    ).toBe(true)
   })
 
   it("lets the assisted operator fill the store in, and no more", () => {

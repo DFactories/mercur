@@ -25,8 +25,8 @@ import { createShippingProfile } from "../../helpers/create-shipping-profile"
  *
  * A variant or a product another store sells on cannot be removed — not by a
  * store's request, not when the operator approves one, and not by the
- * operator's own variant delete. A store removing a variant it alone sells on
- * takes its own offers with it.
+ * operator's own variant delete, single or batch. A store removing a variant
+ * it alone sells on takes its own offers with it.
  */
 
 jest.setTimeout(120000)
@@ -210,6 +210,34 @@ medusaIntegrationTestRunner({
           'Variant "45" is on sale by Rival Store'
         )
         expect(await liveVariantIds(product.id)).toContain(product.v45)
+      })
+
+      it("refuses the operator's variant batch delete of a variant a store sells", async () => {
+        const product = await createSharedProduct()
+        const rivalOffer = await offer(rival, product.v45)
+        const batchDelete = (ids: string[]) =>
+          api
+            .post(
+              `/admin/products/${product.id}/variants/batch`,
+              { delete: ids },
+              adminHeaders
+            )
+            .catch(
+              (e: { response: { status: number; data: { message: string } } }) =>
+                e.response
+            )
+
+        const refused = await batchDelete([product.v45])
+
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toEqual(
+          'Variant "45" is on sale by Rival Store'
+        )
+        expect(await liveVariantIds(product.id)).toContain(product.v45)
+        expect(await liveOfferIds(rival.id)).toEqual([rivalOffer.id])
+
+        expect((await batchDelete([product.v50])).status).toEqual(200)
+        expect(await liveVariantIds(product.id)).toEqual([product.v45])
       })
 
       it("refuses a store's request to delete a product another store sells", async () => {

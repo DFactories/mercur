@@ -9,6 +9,7 @@ import { AdditionalData } from "@medusajs/framework/types"
 const ConfirmProductChange = z
   .object({
     internal_note: z.string().optional(),
+    revision: z.number().int().min(0).optional(),
   })
   .strict()
 export type AdminConfirmProductChangeType = z.infer<
@@ -31,6 +32,7 @@ export const AdminCancelProductChange = WithAdditionalData(CancelProductChange)
 const RejectProductChange = z
   .object({
     reason: z.string().optional(),
+    revision: z.number().int().min(0).optional(),
   })
   .strict()
 export type AdminRejectProductChangeType = z.infer<
@@ -38,7 +40,7 @@ export type AdminRejectProductChangeType = z.infer<
 > &
   AdditionalData
 export const AdminRejectProductChange = WithAdditionalData(RejectProductChange)
-const InboxType = z.enum(["new_product", "update", "delete"])
+const RequestType = z.enum(["new_product", "update", "delete"])
 
 export type AdminGetProductChangesParamsType = z.infer<
   typeof AdminGetProductChangesParams
@@ -52,7 +54,7 @@ export const AdminGetProductChangesParams = createFindParams({
     id: z.union([z.string(), z.array(z.string())]).optional(),
     product_id: z.union([z.string(), z.array(z.string())]).optional(),
     seller_id: z.union([z.string(), z.array(z.string())]).optional(),
-    type: z.union([InboxType, z.array(InboxType)]).optional(),
+    type: z.union([RequestType, z.array(RequestType)]).optional(),
     created_at: createOperatorMap().optional(),
     updated_at: createOperatorMap().optional(),
   })

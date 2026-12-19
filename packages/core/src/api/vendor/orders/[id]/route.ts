@@ -6,9 +6,10 @@ import {
 import { HttpTypes } from "@mercurjs/types"
 
 import {
-  normalizeOrderPaymentCollections,
+  keepOwnOfferPrices,
+  normalizeVendorOrderPayments,
   validateSellerOrder,
-  withCartPaymentCollectionFields,
+  withVendorOrderPaymentFields,
 } from "../helpers"
 
 export const GET = async (
@@ -22,12 +23,13 @@ export const GET = async (
   const workflow = getOrderDetailWorkflow(req.scope)
   const { result } = await workflow.run({
     input: {
-      fields: withCartPaymentCollectionFields(req.queryConfig.fields),
+      fields: withVendorOrderPaymentFields(req.queryConfig.fields),
       order_id: req.params.id,
     },
   })
 
-  normalizeOrderPaymentCollections(result as never)
+  normalizeVendorOrderPayments(result as never)
+  keepOwnOfferPrices(result)
 
   res.json({ order: result as HttpTypes.VendorOrderResponse["order"] })
 }

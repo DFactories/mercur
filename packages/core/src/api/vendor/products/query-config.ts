@@ -1,3 +1,24 @@
+export const vendorProductAllowedRelations = [
+  "sales_channels",
+  "tags",
+  "type",
+  // the operator's profile a producer picks for its product (its page reads it)
+  "shipping_profile",
+  // an attribute's values, for the product page's attribute editor
+  "product_attribute_values.attribute.values",
+  "variants.options.option",
+  "variants.offers.prices.price_rules",
+  "variants.offers.shipping_profile",
+  "variants.offers.inventory_items",
+]
+
+export const vendorProductVariantAllowedRelations = [
+  "options.option",
+  "images.variants",
+  "product.images.variants",
+  "inventory_items.inventory.location_levels",
+]
+
 export const vendorProductFields = [
   "id",
   "title",
@@ -50,14 +71,17 @@ export const vendorProductFields = [
   "product_attribute_values.attribute.name",
   "product_attribute_values.attribute.handle",
   "product_attribute_values.attribute.type",
+  "product_attribute_values.attribute.scope",
   "product_attribute_values.attribute.is_variant_axis",
   "product_attribute_values.attribute.is_required",
+  "product_attribute_values.attribute.is_internal",
   "product_attribute_values.attribute.rank",
   "scoped_attributes.id",
   "scoped_attributes.name",
   "scoped_attributes.handle",
   "scoped_attributes.type",
   "scoped_attributes.is_variant_axis",
+  "scoped_attributes.is_internal",
   "scoped_attributes.values.id",
   "scoped_attributes.values.name",
   "scoped_attributes.values.rank",
@@ -68,11 +92,13 @@ export const vendorProductRetrieveFields = [...vendorProductFields]
 export const vendorProductQueryConfig = {
   list: {
     defaults: vendorProductFields,
+    allowedRelations: vendorProductAllowedRelations,
     defaultLimit: 50,
     isList: true,
   },
   retrieve: {
     defaults: vendorProductRetrieveFields,
+    allowedRelations: vendorProductAllowedRelations,
     isList: false,
   },
 }
@@ -116,11 +142,13 @@ export const vendorProductVariantFields = [
 export const vendorProductVariantQueryConfig = {
   list: {
     defaults: vendorProductVariantFields,
+    allowedRelations: vendorProductVariantAllowedRelations,
     defaultLimit: 50,
     isList: true,
   },
   retrieve: {
     defaults: vendorProductVariantFields,
+    allowedRelations: vendorProductVariantAllowedRelations,
     isList: false,
   },
 }

@@ -748,8 +748,8 @@
         "label": "Stores"
       },
       "globally_available": {
-        "label": "Globally available",
-        "hint": "When unchecked, only the selected stores will be able to offer this product"
+        "label": "Not assigned to a store",
+        "hint": "When unchecked, a product the operator made belongs to the selected stores: they see it before it is published, and only they and the operator can change it. Once published, every store can offer on it either way."
       },
       "categories": {
         "label": "Categories"
@@ -840,6 +840,14 @@
           "updateLevel": "Inventory level updated successfully.",
           "itemsManageSuccess": "Inventory items successfully updated."
         }
+      },
+      "attributes": {
+        "header": "Variant attributes",
+        "description": "Attributes that describe this variant only",
+        "editHint": "Update the value of this attribute on the variant.",
+        "addSuccessToast": "Variant attributes added successfully.",
+        "updateSuccessToast": "Variant attribute updated successfully.",
+        "deleteSuccessToast": "Variant attribute removed successfully."
       }
     },
     "options": {
@@ -897,9 +905,9 @@
         }
       }
     },
-    "inbox": {
-      "domain": "Inbox",
-      "subtitle": "Review products and updates submitted by stores.",
+    "requests": {
+      "domain": "Requests",
+      "subtitle": "Review new products, updates and deletions requested by stores.",
       "fields": {
         "store": "Store",
         "type": "Type",
@@ -914,8 +922,8 @@
       "changeCount_one": "{{count}} change",
       "changeCount_other": "{{count}} changes",
       "empty": {
-        "heading": "Inbox is empty",
-        "description": "There is nothing waiting for review."
+        "heading": "No requests",
+        "description": "There are no store requests waiting for review."
       }
     }
   },
@@ -1527,6 +1535,8 @@
       "currentItemsDescription": "Adjust item quantity or remove.",
       "addItemsDescription": "You can add new items to the order.",
       "addItems": "Add items",
+      "offerNoPriceTooltip": "This offer has no {{currency}} price",
+      "offerOutOfStockTooltip": "This offer is out of stock",
       "amountPaid": "Amount paid",
       "newTotal": "New total",
       "differenceDue": "Difference due",
@@ -3089,9 +3099,11 @@
     "inviteUser": "Invite User",
     "inviteUserHint": "Invite a new user to your store.",
     "sendInvite": "Send invite",
+    "inviteSentToast": "Invite sent to {{email}}",
     "pendingInvites": "Pending Invites",
     "deleteInviteWarning": "You are about to delete the invite for {{email}}. This action cannot be undone.",
     "resendInvite": "Resend invite",
+    "inviteResentToast": "Invite resent to {{email}}",
     "copyInviteLink": "Copy invite link",
     "expiredOnDate": "Expired on {{date}}",
     "validFromUntil": "Valid from <0>{{from}}</0> - <1>{{until}}</1>",
@@ -3582,6 +3594,7 @@
         "details": "Details",
         "type": "Type"
       },
+      "typeDescription": "Choose how values for this attribute are entered and validated.",
       "titleRequired": "Please enter a title",
       "possibleValuesRequired": "Please add at least one value",
       "categoriesRequired": "Please select at least one category",
@@ -3643,17 +3656,33 @@
       "isRequiredHint": "If checked, a value must be set to this attribute.",
       "isFilterable": "Filterable attribute",
       "isFilterableHint": "If checked, customers will be able to filter products using this attribute.",
+      "isInternal": "Internal attribute",
+      "isInternalHint": "If checked, only admins can see and set this attribute. Vendors and the storefront never see it.",
+      "visibility": {
+        "label": "Visibility",
+        "internal": "Internal",
+        "public": "Public"
+      },
       "isGlobal": "Global attribute",
       "isGlobalHint": "If checked, this attribute applies to all products across all categories.",
       "isVariantAxis": "Use for variants",
-      "isVariantAxisHint": "If checked, this attribute will define product variants (e.g. size, color)."
+      "isVariantAxisHint": "If checked, this attribute will define product variants (e.g. size, color).",
+      "typePlaceholder": "Select a type",
+      "pattern": "Validation pattern",
+      "patternHint": "A regular expression the whole value must match, e.g. ^\\d{4}-Q[1-4]$ for 2026-Q4.",
+      "patternMessage": "Validation message",
+      "patternMessageHint": "Shown when a value does not match the pattern.",
+      "invalidPattern": "This is not a valid regular expression.",
+      "scope": "Level",
+      "scopeHint": "Product-level attributes describe the whole product. Variant-level attributes hold one value per variant."
     },
     "type": {
       "select": "Single Select",
       "multivalue": "Multi Select",
       "unit": "Unit",
       "toggle": "Toggle",
-      "text_area": "Text Area"
+      "text_area": "Text Area",
+      "date": "Date"
     },
     "selectCategory": {
       "title": "Select category",
@@ -3663,6 +3692,14 @@
     "hints": {
       "global": "When enabled, this attribute applies to all products regardless of category.",
       "categoryInheritance": "Child categories will inherit this attribute."
+    },
+    "scope": {
+      "product": "Product",
+      "variant": "Variant"
+    },
+    "scopeDescription": {
+      "product": "One value for the whole product. Variant axes always live here.",
+      "variant": "A separate value on each variant, like battery capacity or finish."
     }
   },
   "reviews": {
@@ -4185,6 +4222,8 @@
     "location": "Location",
     "quantity": "Quantity",
     "variant": "Variant",
+    "offer": "Offer",
+    "variantTitle": "Variant Title",
     "id": "ID",
     "parent": "Parent",
     "minSubtotal": "Min. Subtotal",
@@ -4782,11 +4821,15 @@
       "optionInUse": "This attribute is still used by the product's variants.",
       "optionValueInUse": "This value is used by variant \"{{detail}}\".",
       "requestJustReviewed": "The previous request on this product was just reviewed. Save your change again.",
+      "requestChangedSinceReview": "The store changed this request after you opened it. Review it again.",
+      "requestLinksMissingImage": "This request links a variant to an image the product will no longer have. Decline it and ask the store to send it again.",
+      "requestEditsMissingVariant": "This request changes a variant the product no longer has. Decline it and ask the store to send it again.",
       "variantOnSale": "Variant \"{{detail}}\" cannot be removed: {{detail2}} sells it.",
       "productOnSale": "This product cannot be deleted: {{detail}} sells it.",
       "variantOptionsTaken": "Variant \"{{detail}}\" already has these attribute values. To add a new variant, first add the new value to the product's variant attribute."
     },
     "shippingProviderNotEnabled": "No shipping provider is enabled for this location. Enable one under the location's fulfillment providers.",
+    "amountPositive": "A price must be greater than zero.",
     "refund": {
       "overOrder": "The refund is more than what is left of this order's payment. Enter a smaller amount.",
       "nothingLeft": "Nothing is left of this order's payment to refund.",

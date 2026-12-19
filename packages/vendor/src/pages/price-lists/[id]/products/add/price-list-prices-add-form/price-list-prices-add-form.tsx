@@ -84,8 +84,14 @@ export const PriceListPricesAddForm = ({
       );
     },
     (errors) => {
+      // `offers` carries a message of its own only when no price was typed at
+      // all; otherwise the error is a cell's.
       if (errors.offers) {
-        toast.error(t("priceLists.products.add.atLeastOnePrice"));
+        toast.error(
+          errors.offers.message
+            ? t("priceLists.products.add.atLeastOnePrice")
+            : t("priceLists.validation.amountPositive"),
+        );
       }
     },
   );
