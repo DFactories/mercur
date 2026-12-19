@@ -8,7 +8,7 @@ on:
   # its own fast regression gate; this is the broad net, and a PR is where there
   # is time for it.
   pull_request:
-    branches: [canary, main, "dfactories/**"]
+    branches: [canary, main, "dfactories/**", "upgrade/**", "up250/**"]
   push:
     branches: [canary, main]
 
