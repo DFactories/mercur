@@ -2,6 +2,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import {
   IOrderModuleService,
   IPricingModuleService,
+  IPromotionModuleService,
   IRegionModuleService,
   MedusaContainer,
 } from "@medusajs/framework/types"
@@ -10,6 +11,8 @@ import { MercurModules, PayoutStatus } from "@mercurjs/types"
 import { createOrRefreshSellerPayoutAccountWorkflow } from "@mercurjs/core/workflows"
 import backfillSellerRegions from "@mercurjs/core/migration-scripts/backfill-seller-regions"
 import backfillPayoutOrders from "@mercurjs/core/migration-scripts/backfill-payout-orders"
+import backfillOfferLinks from "@mercurjs/core/migration-scripts/backfill-offer-links"
+import scopeSellerPromotions from "@mercurjs/core/migration-scripts/scope-seller-promotions"
 
 import { createSellerUser } from "../../helpers/create-seller-user"
 
@@ -32,6 +35,14 @@ type OfferService = {
       created_by: string
     }[]
   ) => Promise<{ id: string }[]>
+  softDeleteOffers: (ids: string[]) => Promise<unknown>
+}
+
+type PgConnection = {
+  raw: (
+    sql: string,
+    bindings: string[]
+  ) => Promise<{ rows: { offer_id: string; target: string }[] }>
 }
 
 type PayoutService = {
@@ -226,6 +237,129 @@ medusaIntegrationTestRunner({
         expect(tagsOf(unknownOrder.id)).toEqual({ unattributed_at_upgrade: true })
         expect(tagsOf(bare.id)).toEqual({ unattributed_at_upgrade: true })
         expect(tagsOf(paidTransfer.id)).toBeNull()
+      })
+
+      it("gives each live offer made before the link tables its seller and product rows, once", async () => {
+        const offerModule = container.resolve<OfferService>(MercurModules.OFFER)
+        const knex = container.resolve<PgConnection>(
+          ContainerRegistrationKeys.PG_CONNECTION
+        )
+        const tag = `t${Date.now()}`
+        const [seller] = await container
+          .resolve<SellerService>(MercurModules.SELLER)
+          .createSellers([
+            { name: `Linked ${tag}`, handle: `linked-${tag}`, currency_code: "usd" },
+          ])
+        const offer = (sku: string) => ({
+          seller_id: seller.id,
+          variant_id: `variant_${tag}`,
+          product_id: `prod_${tag}`,
+          shipping_profile_id: `sp_${tag}`,
+          sku: `${sku}-${tag}`,
+          created_by: `mem_${tag}`,
+        })
+        const [live, gone] = await offerModule.createOffers([
+          offer("LIVE"),
+          offer("GONE"),
+        ])
+        await offerModule.softDeleteOffers([gone.id])
+
+        await backfillOfferLinks({ container, args: [] })
+        await backfillOfferLinks({ container, args: [] })
+
+        const rowsOf = async (table: string, column: string) =>
+          (
+            await knex.raw(
+              `select offer_id, "${column}" as target from "${table}" where offer_id in (?, ?)`,
+              [live.id, gone.id]
+            )
+          ).rows
+
+        expect(await rowsOf("offer_seller", "seller_id")).toEqual([
+          { offer_id: live.id, target: seller.id },
+        ])
+        expect(await rowsOf("offer_product", "product_id")).toEqual([
+          { offer_id: live.id, target: `prod_${tag}` },
+        ])
+      })
+
+      it("gives a store's promotion made before seller rules the rule of its target, once, and leaves the platform's alone", async () => {
+        const promotionModule: IPromotionModuleService = container.resolve(
+          Modules.PROMOTION
+        )
+        const link = container.resolve(ContainerRegistrationKeys.LINK)
+        const tag = `t${Date.now()}`
+        const [seller] = await container
+          .resolve<SellerService>(MercurModules.SELLER)
+          .createSellers([
+            { name: `Scoped ${tag}`, handle: `scoped-${tag}`, currency_code: "usd" },
+          ])
+        const promotion = (
+          code: string,
+          target_type: "items" | "shipping_methods"
+        ) => ({
+          code: `${code}-${tag}`.toUpperCase(),
+          type: "standard" as const,
+          status: "active" as const,
+          application_method: {
+            type: "percentage" as const,
+            target_type,
+            allocation: "across" as const,
+            value: 10,
+          },
+        })
+        const created = await promotionModule.createPromotions([
+          promotion("items", "items"),
+          promotion("shipping", "shipping_methods"),
+          promotion("platform", "items"),
+        ])
+        const [onItems, onShipping, platform] = ["items", "shipping", "platform"].map(
+          (code) => created.find((p) => p.code?.startsWith(code.toUpperCase()))!
+        )
+        for (const { id } of [onItems, onShipping]) {
+          await link.create({
+            [Modules.PROMOTION]: { promotion_id: id },
+            [MercurModules.SELLER]: { seller_id: seller.id },
+          })
+        }
+
+        await scopeSellerPromotions({ container, args: [] })
+        await scopeSellerPromotions({ container, args: [] })
+
+        const promotions = await promotionModule.listPromotions(
+          { id: [onItems.id, onShipping.id, platform.id] },
+          {
+            relations: [
+              "application_method.target_rules",
+              "application_method.target_rules.values",
+            ],
+          }
+        )
+        const rulesOf = (id: string) =>
+          (
+            promotions.find((p) => p.id === id)?.application_method
+              ?.target_rules ?? []
+          ).map((rule) => ({
+            attribute: rule.attribute,
+            operator: rule.operator,
+            values: (rule.values ?? []).map((value) => value.value),
+          }))
+
+        expect(rulesOf(onItems.id)).toEqual([
+          {
+            attribute: "items.offer.seller_id",
+            operator: "eq",
+            values: [seller.id],
+          },
+        ])
+        expect(rulesOf(onShipping.id)).toEqual([
+          {
+            attribute: "shipping_methods.metadata.seller_id",
+            operator: "eq",
+            values: [seller.id],
+          },
+        ])
+        expect(rulesOf(platform.id)).toEqual([])
       })
     })
   },
