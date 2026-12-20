@@ -523,6 +523,42 @@ medusaIntegrationTestRunner({
             expect(await payoutService.listPayouts({ order_id: before.id })).toHaveLength(0)
           })
 
+          it("does not send a pending payout on retry while its order is held back", async () => {
+            const order = await capture(await placeOrder(1))
+            const other = await capture(await placeOrder(1))
+            const {
+              data: [withAccount],
+            } = await query.graph({
+              entity: "seller",
+              fields: ["payout_account.id"],
+              filters: { id: seller.id },
+            })
+            // A payout of the old line that the upgrade tied to its order and left pending.
+            const pending = await payoutService.createPayouts({
+              account_id: withAccount.payout_account.id,
+              order_id: order.id,
+              amount: await paidOnOldLine(order),
+              currency_code: order.currency_code,
+              status: PayoutStatus.PENDING,
+              data: {},
+            })
+            const legacy = await legacyPayout(order.currency_code, await paidOnOldLine(other))
+
+            const retry = () =>
+              api.post(`/admin/payouts/${pending.id}/retry`, {}, adminHeaders).catch((e: any) => e.response)
+
+            const refused = await retry()
+            expect(refused.status).toEqual(400)
+            expect(refused.data.message).toContain("names no order")
+            expect((await payoutService.retrievePayout(pending.id)).status).toEqual(PayoutStatus.PENDING)
+
+            expect(await name(other.id, legacy.id)).toEqual("named")
+
+            const sent = await retry()
+            expect(sent.status).toEqual(200)
+            expect(sent.data.payout.status).toEqual(PayoutStatus.PAID)
+          })
+
           it("releases the other orders once it names its order", async () => {
             const unpaid = await capture(await placeOrder(1))
             const settled = await capture(await placeOrder(1))
