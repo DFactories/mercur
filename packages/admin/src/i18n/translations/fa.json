@@ -4081,7 +4081,7 @@
       "pending": "در انتظار",
       "on_hold": "معلق",
       "failed": "ناموفق",
-      "aborted": "لغو شده"
+      "aborted": "لغوشده"
     },
     "fields": {
       "order": "سفارش",
@@ -4863,11 +4863,11 @@
     },
     "resources": {
       "customer": "مشتری",
-      "customer_group": "گروه مشتریان",
+      "customer_group": "گروه مشتری",
       "order": "سفارش",
       "product": "محصول",
       "product_category": "دسته‌بندی محصول",
-      "product_collection": "مجموعه محصول",
+      "product_collection": "مجموعهٔ محصولات",
       "product_tag": "برچسب محصول",
       "product_type": "نوع محصول",
       "inventory": "موجودی",
@@ -4915,7 +4915,7 @@
     "image": "درج تصویر",
     "uploadingImage": "در حال بارگذاری تصویر...",
     "imageUploadFailed": "بارگذاری تصویر ناموفق بود",
-    "undo": "بازگشت",
+    "undo": "برگشت",
     "redo": "انجام دوباره"
   }
 }
