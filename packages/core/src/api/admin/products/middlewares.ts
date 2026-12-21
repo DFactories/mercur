@@ -20,6 +20,7 @@ import {
 } from "../../utils"
 import { rbacEnabled } from "../../utils/hide-seller-payment-details"
 import { resolveOfferedRemovals } from "../../../workflows/product-edit/steps/check-offered-removals"
+import { refuseTakenCombinations } from "../../../workflows/product-edit/steps/normalize-variant-options"
 import { getSellerProductIds } from "../../vendor/products/helpers"
 import {
   adminProductQueryConfig,
@@ -100,6 +101,28 @@ const guardBatchVariantDelete = async (
         requested_by: req.auth_context.actor_id,
       })),
       products: [],
+    })
+  }
+
+  return next()
+}
+
+// Medusa compares each `update` row with the variants as they were, never with
+// the batch's other rows: two rows moving into one free combination both get it.
+const guardBatchVariantCombinations = async (
+  req: AuthenticatedMedusaRequest<AdminBatchProductVariantsType>,
+  _res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  const candidates = (req.validatedBody.update ?? []).flatMap((row) =>
+    row.options ? [{ variant_id: row.id, options: row.options }] : []
+  )
+
+  if (candidates.length > 1) {
+    await refuseTakenCombinations(req.scope, req.params.id, {
+      removed: new Set(req.validatedBody.delete ?? []),
+      held: [],
+      candidates,
     })
   }
 
@@ -262,6 +285,7 @@ export const adminProductsMiddlewares: MiddlewareRoute[] = [
       validateAndTransformBody(AdminBatchProductVariants),
       guardBatchDelete,
       guardBatchVariantDelete,
+      guardBatchVariantCombinations,
       validateAndTransformQuery(
         AdminGetProductVariantParams,
         adminProductVariantQueryConfig.retrieve

@@ -134,6 +134,42 @@ medusaIntegrationTestRunner({
         expect(await optionValuesOf(variant.id)).toEqual(["A"])
       })
 
+      // Medusa compares each row with the variants as they were, never with
+      // the batch's other rows.
+      it("refuses two variant batch rows that move into one free combination", async () => {
+        await api.post(
+          `/admin/products/${productId}/variants`,
+          { title: "B", sku: "VW-B", options: { Size: "B" } },
+          adminHeaders
+        )
+        const [a, b] = await variantsOf(productId)
+
+        const refused = await api
+          .post(
+            `/admin/products/${productId}/variants/batch`,
+            {
+              update: [
+                { id: a.id, options: { Size: "C" } },
+                { id: b.id, options: { Size: "C" } },
+              ],
+            },
+            adminHeaders
+          )
+          .catch((e: { response: { status: number; data: { message: string } } }) => e.response)
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toEqual("Variant (A) with provided options already exists.")
+        expect(await optionValuesOf(a.id)).toEqual(["A"])
+        expect(await optionValuesOf(b.id)).toEqual(["B"])
+
+        const res = await api.post(
+          `/admin/products/${productId}/variants/batch`,
+          { update: [{ id: a.id, options: { Size: "C" } }] },
+          adminHeaders
+        )
+        expect(res.status).toEqual(200)
+        expect(await optionValuesOf(a.id)).toEqual(["C"])
+      })
+
       it("refuses a product update that carries variants and keeps the variants", async () => {
         const before = await variantsOf(productId)
 
