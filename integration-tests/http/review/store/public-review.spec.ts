@@ -223,7 +223,7 @@ medusaIntegrationTestRunner({
           ).toEqual([1, 5])
         })
 
-        it("exposes the reviewer's name but never their email, even when requested", async () => {
+        it("exposes the reviewer's first name but never their family name or email, even when requested", async () => {
           const product = await createProduct()
           const review = await seedReview({ reference: "product", id: product.id })
 
@@ -234,7 +234,12 @@ medusaIntegrationTestRunner({
             [MercurModules.REVIEW]: { review_id: review.id },
           })
 
-          for (const query of ["", "?fields=*customer", "?fields=+customer.email"]) {
+          for (const query of [
+            "",
+            "?fields=*customer",
+            "?fields=+customer.email",
+            "?fields=+customer.last_name",
+          ]) {
             const response = await api.get(
               `/store/products/${product.id}/reviews${query}`,
               storeHeaders
@@ -244,11 +249,9 @@ medusaIntegrationTestRunner({
             const reviewer = response.data.reviews[0].customer
 
             expect(reviewer).toEqual(
-              expect.objectContaining({
-                first_name: customer.first_name,
-                last_name: customer.last_name,
-              })
+              expect.objectContaining({ first_name: customer.first_name })
             )
+            expect(reviewer).not.toHaveProperty("last_name")
             expect(reviewer).not.toHaveProperty("email")
           }
         })

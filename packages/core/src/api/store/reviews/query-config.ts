@@ -53,14 +53,14 @@ export const storePublicReviewFields = [
   "customer_note",
   "seller_note",
   "customer.first_name",
-  "customer.last_name",
   "created_at",
   "updated_at",
 ]
 
 // Served without authentication, so requested fields are capped at the public
 // set: `*customer` or `+customer.email` would otherwise expose the reviewer's
-// contact details.
+// contact details. The family name stays out as well: a guest reads who
+// reviewed by first name only.
 export const storePublicReviewQueryConfig = {
   list: {
     defaults: storePublicReviewFields,
