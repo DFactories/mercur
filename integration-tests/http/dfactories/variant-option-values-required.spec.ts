@@ -1,3 +1,5 @@
+process.env.MEDUSA_FF_PRODUCT_REQUEST = "true"
+
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
@@ -16,6 +18,10 @@ import { createVendorProduct } from "../../helpers/create-product"
  * gave it the same value as its sibling and every attribute save failed with
  * «Variant "undefined" has same combination of option values». The admin
  * variant create had the same hole.
+ *
+ * Once filled in, a second variant on such a product repeats its sibling's
+ * placeholder value. Medusa refuses that only when the operator confirms the
+ * request, after the product update, so it is refused when the request is filed.
  */
 
 jest.setTimeout(120000)
@@ -69,6 +75,64 @@ medusaIntegrationTestRunner({
         const variants = await variantsOf(product.id)
         expect(variants.map((v) => v.title)).toEqual(["Default"])
         expect(variants.every((v) => (v.options ?? []).length > 0)).toBe(true)
+      })
+
+      const publishedNoAxis = async (title: string) => {
+        const product = await createVendorProduct(api, sellerHeaders, { title, status: "proposed" })
+        await api.post(`/admin/products/${product.id}/confirm`, {}, adminHeaders)
+        return product
+      }
+
+      const call = (request: Promise<{ status: number; data: Record<string, unknown> }>) =>
+        request.catch(
+          (e: { response: { status: number; data: Record<string, unknown> } }) => e.response
+        )
+
+      it("refuses a store's second variant on a published product with no axis when it is filed", async () => {
+        const product = await publishedNoAxis("Published no axis")
+
+        const refused = await call(
+          api.post(`/vendor/products/${product.id}/variants`, { title: "Second" }, sellerHeaders)
+        )
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toEqual("Variant (Default) with provided options already exists.")
+
+        const { data: adds } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+          entity: "product_change_action",
+          fields: ["id"],
+          filters: { product_id: product.id, action: "VARIANT_ADD" },
+        })
+        expect(adds).toEqual([])
+      })
+
+      it("counts the store's open request: a removal asked for frees the place, an add asked for takes it", async () => {
+        const product = await publishedNoAxis("Swap the only variant")
+
+        const removal = await call(
+          api.delete(`/vendor/products/${product.id}/variants/${product.variants[0].id}`, sellerHeaders)
+        )
+        expect(removal.status).toEqual(202)
+
+        const added = await call(
+          api.post(`/vendor/products/${product.id}/variants`, { title: "Replacement" }, sellerHeaders)
+        )
+        expect(added.status).toEqual(202)
+        expect((added.data.product_change as { status: string }).status).toEqual("pending")
+
+        const third = await call(
+          api.post(`/vendor/products/${product.id}/variants`, { title: "Third" }, sellerHeaders)
+        )
+        expect(third.status).toEqual(400)
+        expect(third.data.message).toEqual("Variant (Replacement) with provided options already exists.")
+
+        const changeId = (added.data.product_change as { id: string }).id
+        const confirmed = await api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders)
+        expect(confirmed.status).toEqual(200)
+
+        const variants = await variantsOf(product.id)
+        expect(variants.map((v) => [v.title, (v.options ?? []).map((o) => o.value)])).toEqual([
+          ["Replacement", ["__default__"]],
+        ])
       })
 
       it("refuses an operator's variant that leaves an axis without a value", async () => {

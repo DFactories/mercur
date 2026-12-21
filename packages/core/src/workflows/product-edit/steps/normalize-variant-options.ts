@@ -1,10 +1,13 @@
-import { MedusaError } from "@medusajs/framework/utils"
+import type { MedusaContainer } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
+import { ProductChangeActionType } from "@mercurjs/types"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
 import { loadProductAxisState } from "../../product-attribute/utils/load-product-axis-state"
 import { normalizeMatchText } from "../../../utils/normalize-match-text"
 import {
   type AxisOption,
+  type AxisVariant,
   DEFAULT_OPTION_TITLE,
   DEFAULT_OPTION_VALUE,
 } from "../../product-attribute/utils/variant-axes"
@@ -90,12 +93,71 @@ export const normalizeVariantOptions = (
   return normalized
 }
 
+type OpenAction = { action: string; details?: Record<string, unknown> | null }
+
+/**
+ * A product whose only option is the placeholder holds one variant: a second
+ * one gets the same `__default__` value, and Medusa refuses that only when the
+ * change is applied, after the product update, whose rollback does not bring
+ * images, tags or categories back. Counted with the store's open request, so a
+ * removal already asked for frees the place.
+ */
+const refuseSecondPlaceholderVariant = async (
+  container: MedusaContainer,
+  options: AxisOption[],
+  variants: AxisVariant[],
+  operations: VariantOperation[],
+  openActions: OpenAction[],
+) => {
+  const adds = operations.filter((op) => op.type === "add")
+  if (
+    !adds.length ||
+    options.length !== 1 ||
+    options[0].title !== DEFAULT_OPTION_TITLE
+  ) {
+    return
+  }
+
+  const removed = new Set<unknown>([
+    ...operations.flatMap((op) => (op.type === "remove" ? [op.variant_id] : [])),
+    ...openActions
+      .filter((a) => a.action === ProductChangeActionType.VARIANT_REMOVE)
+      .map((a) => a.details?.variant_id),
+  ])
+  const live = variants.filter((v) => !removed.has(v.id))
+  const openAdds = openActions.filter(
+    (a) => a.action === ProductChangeActionType.VARIANT_ADD,
+  )
+  if (live.length + openAdds.length + adds.length <= 1) {
+    return
+  }
+
+  const titleOf = (variant: unknown) =>
+    String((variant as { title?: unknown } | undefined)?.title ?? "")
+  let taken = titleOf(openAdds[0]?.details?.variant ?? adds[0].variant)
+  if (live.length) {
+    const { data } = await container
+      .resolve(ContainerRegistrationKeys.QUERY)
+      .graph({ entity: "variant", fields: ["title"], filters: { id: live[0].id } })
+    taken = titleOf(data[0])
+  }
+  // Medusa's own sentence, which both panels already translate.
+  throw new MedusaError(
+    MedusaError.Types.INVALID_DATA,
+    `Variant (${taken}) with provided options already exists.`,
+  )
+}
+
 export const normalizeVariantOptionsStepId = "pc-normalize-variant-options"
 
 export const normalizeVariantOptionsStep = createStep(
   normalizeVariantOptionsStepId,
   async (
-    input: { product_id: string; operations: VariantOperation[] },
+    input: {
+      product_id: string
+      operations: VariantOperation[]
+      open_actions?: OpenAction[]
+    },
     { container },
   ) => {
     // Every add, even one sent without options: Medusa checks a variant's
@@ -110,7 +172,10 @@ export const normalizeVariantOptionsStep = createStep(
       return new StepResponse(input.operations)
     }
 
-    const { options } = await loadProductAxisState(container, input.product_id)
+    const { options, variants } = await loadProductAxisState(
+      container,
+      input.product_id,
+    )
 
     const operations = input.operations.map((op) => {
       if (op.type === "add") {
@@ -139,6 +204,14 @@ export const normalizeVariantOptionsStep = createStep(
       }
       return op
     })
+
+    await refuseSecondPlaceholderVariant(
+      container,
+      options,
+      variants,
+      input.operations,
+      input.open_actions ?? [],
+    )
 
     return new StepResponse(operations)
   },
