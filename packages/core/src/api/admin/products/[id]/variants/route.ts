@@ -7,6 +7,8 @@ import { AdditionalData } from "@medusajs/framework/types"
 import { HttpTypes } from "@mercurjs/types"
 
 import { createProductVariantsWorkflow } from "@medusajs/medusa/core-flows"
+import { normalizeVariantOptions } from "../../../../../workflows/product-edit/steps/normalize-variant-options"
+import { loadProductAxisState } from "../../../../../workflows/product-attribute/utils/load-product-axis-state"
 import { AdminCreateProductVariantType } from "../../validators"
 
 export const GET = async (
@@ -40,6 +42,7 @@ export const POST = async (
   const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
   const productId = req.params.id
   const { additional_data, ...rest } = req.validatedBody
+  const { options } = await loadProductAxisState(req.scope, productId)
 
   await createProductVariantsWorkflow(req.scope).run({
     input: {
@@ -59,6 +62,9 @@ export const POST = async (
           weight: rest.weight ?? undefined,
           origin_country: rest.origin_country ?? undefined,
           metadata: rest.metadata ?? undefined,
+          // Medusa checks options only when some are sent: none would make a
+          // variant with none.
+          options: normalizeVariantOptions(options, rest.options ?? {}),
           // Stock sits on each store's offer, never on the master variant.
           manage_inventory: false,
           product_id: productId,

@@ -98,9 +98,11 @@ export const normalizeVariantOptionsStep = createStep(
     input: { product_id: string; operations: VariantOperation[] },
     { container },
   ) => {
+    // Every add, even one sent without options: Medusa checks a variant's
+    // options only when some are given, so one sent with none is made with none.
     const touchesOptions = input.operations.some(
       (op) =>
-        (op.type === "add" && asOptionMap(op.variant.options)) ||
+        op.type === "add" ||
         (op.type === "update" && asOptionMap(op.fields.options)),
     )
 
@@ -112,16 +114,16 @@ export const normalizeVariantOptionsStep = createStep(
 
     const operations = input.operations.map((op) => {
       if (op.type === "add") {
-        const given = asOptionMap(op.variant.options)
-        return given
-          ? {
-              ...op,
-              variant: {
-                ...op.variant,
-                options: normalizeVariantOptions(options, given),
-              },
-            }
-          : op
+        return {
+          ...op,
+          variant: {
+            ...op.variant,
+            options: normalizeVariantOptions(
+              options,
+              asOptionMap(op.variant.options) ?? {},
+            ),
+          },
+        }
       }
       if (op.type === "update") {
         const given = asOptionMap(op.fields.options)
