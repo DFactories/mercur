@@ -97,16 +97,56 @@ export const normalizeVariantOptions = (
 
 type OpenAction = { action: string; details?: Record<string, unknown> | null }
 
+export const VARIANT_OPTIONS_REQUESTED_MESSAGE =
+  "apiErrors.product.variantOptionsRequested"
+
+/**
+ * A variant, live or asked for, that holds a combination of values. One
+ * filed by another store's request is `hidden`: a refusal does not name it.
+ */
+type Holder = {
+  variant_id?: string
+  title?: unknown
+  options?: unknown
+  hidden?: boolean
+}
+
+const refuseTaken = async (container: MedusaContainer, holder: Holder) => {
+  if (holder.hidden) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      VARIANT_OPTIONS_REQUESTED_MESSAGE,
+    )
+  }
+  let title = holder.title
+  if (holder.variant_id) {
+    const { data } = await container
+      .resolve(ContainerRegistrationKeys.QUERY)
+      .graph({
+        entity: "variant",
+        fields: ["title"],
+        filters: { id: holder.variant_id },
+      })
+    title = (data[0] as { title?: unknown } | undefined)?.title
+  }
+  // Medusa's own sentence, which both panels already translate.
+  throw new MedusaError(
+    MedusaError.Types.INVALID_DATA,
+    `Variant (${String(title ?? "")}) with provided options already exists.`,
+  )
+}
+
 /**
  * A product whose only option is the placeholder holds one variant: a second
  * one gets the same `__default__` value, and Medusa refuses it only when the
  * change is applied, after the product update, whose rollback does not bring
- * images, tags or categories back.
+ * images, tags or categories back. Counted, not compared: a variant made
+ * before every add carried the placeholder holds the place with no value.
  */
 export const refuseSecondPlaceholderVariant = async (
   container: MedusaContainer,
   productId: string,
-  { removed, adds }: { removed: Set<unknown>; adds: unknown[] },
+  { removed, adds }: { removed: Set<unknown>; adds: Holder[] },
   state?: ProductAxisState,
 ) => {
   if (!adds.length) {
@@ -122,34 +162,82 @@ export const refuseSecondPlaceholderVariant = async (
   if (live.length + adds.length <= 1) {
     return
   }
-
-  const titleOf = (variant: unknown) =>
-    String((variant as { title?: unknown } | undefined)?.title ?? "")
-  let taken = titleOf(adds[0])
-  if (live.length) {
-    const { data } = await container
-      .resolve(ContainerRegistrationKeys.QUERY)
-      .graph({ entity: "variant", fields: ["title"], filters: { id: live[0].id } })
-    taken = titleOf(data[0])
-  }
-  // Medusa's own sentence, which both panels already translate.
-  throw new MedusaError(
-    MedusaError.Types.INVALID_DATA,
-    `Variant (${taken}) with provided options already exists.`,
-  )
+  await refuseTaken(container, live.length ? { variant_id: live[0].id } : adds[0])
 }
 
-// Every store's pending adds take the place, since any of them may be confirmed
-// first; only the filing store's own removals free it.
-const refuseSecondPlaceholderVariantOnFiling = async (
+// One key per combination; none when a value is missing, which Medusa never
+// counts as a match.
+const combinationOf = (options: AxisOption[], given: unknown) => {
+  const byTitle = new Map(
+    Object.entries(asOptionMap(given) ?? {}).map(([title, value]) => [
+      normalizeMatchText(title),
+      normalizeMatchText(value),
+    ]),
+  )
+  const values = options.map((o) => byTitle.get(normalizeMatchText(o.title)))
+  return values.length && values.every((v) => v !== undefined)
+    ? JSON.stringify(values)
+    : null
+}
+
+/**
+ * A new or changed variant may not take a combination a live variant (other
+ * than itself, and not being removed) or another one asked for already holds.
+ * Medusa compares live variants only, and when the change is applied, after
+ * the product update; two adds in one apply it does not compare at all.
+ * Candidates are checked in order, each holding its place for the next.
+ */
+export const refuseTakenCombinations = async (
+  container: MedusaContainer,
+  productId: string,
+  {
+    removed,
+    held,
+    candidates,
+  }: { removed: Set<unknown>; held: Holder[]; candidates: Holder[] },
+  state?: ProductAxisState,
+) => {
+  if (!candidates.length) {
+    return
+  }
+  const { options, variants } =
+    state ?? (await loadProductAxisState(container, productId))
+  const taken: Holder[] = [
+    ...variants
+      .filter((v) => !removed.has(v.id))
+      .map((v) => ({ variant_id: v.id, options: v.options })),
+    ...held,
+  ]
+  for (const candidate of candidates) {
+    const key = combinationOf(options, candidate.options)
+    const holder =
+      key &&
+      taken.find(
+        (h) =>
+          !(candidate.variant_id && h.variant_id === candidate.variant_id) &&
+          combinationOf(options, h.options) === key,
+      )
+    if (holder) {
+      await refuseTaken(container, holder)
+    }
+    taken.push(candidate)
+  }
+}
+
+// Every store's pending adds take their place, since any of them may be
+// confirmed first; only the filing store's own removals free one.
+const refuseTakenVariantsOnFiling = async (
   container: MedusaContainer,
   productId: string,
   state: ProductAxisState,
   operations: VariantOperation[],
   openActions: OpenAction[],
+  changeId: string | null | undefined,
 ) => {
-  const requested = operations.flatMap((op) =>
-    op.type === "add" ? [op.variant] : [],
+  const requested: Holder[] = operations.flatMap((op) =>
+    op.type === "add"
+      ? [{ title: op.variant.title, options: op.variant.options }]
+      : [],
   )
   if (!requested.length) {
     return
@@ -159,28 +247,39 @@ const refuseSecondPlaceholderVariantOnFiling = async (
     .resolve(ContainerRegistrationKeys.QUERY)
     .graph({
       entity: "product_change",
-      fields: ["actions.action", "actions.details"],
+      fields: ["id", "actions.action", "actions.details"],
       filters: { product_id: productId, status: ProductChangeStatus.PENDING },
     })
-  const pendingAdds = (pending as { actions?: OpenAction[] }[])
-    .flatMap((change) => change.actions ?? [])
-    .filter((a) => a.action === ProductChangeActionType.VARIANT_ADD)
-    .map((a) => a.details?.variant)
+  const addsOf = (actions: OpenAction[]) =>
+    actions
+      .filter((a) => a.action === ProductChangeActionType.VARIANT_ADD)
+      .map((a) => (a.details?.variant ?? {}) as Record<string, unknown>)
+  const own: Holder[] = addsOf(openActions).map((v) => ({
+    title: v.title,
+    options: v.options,
+  }))
+  const others: Holder[] = (pending as { id: string; actions?: OpenAction[] }[])
+    .filter((change) => change.id !== changeId)
+    .flatMap((change) => addsOf(change.actions ?? []))
+    .map((v) => ({ options: v.options, hidden: true }))
+
+  const removed = new Set<unknown>([
+    ...operations.flatMap((op) => (op.type === "remove" ? [op.variant_id] : [])),
+    ...openActions
+      .filter((a) => a.action === ProductChangeActionType.VARIANT_REMOVE)
+      .map((a) => a.details?.variant_id),
+  ])
 
   await refuseSecondPlaceholderVariant(
     container,
     productId,
-    {
-      removed: new Set<unknown>([
-        ...operations.flatMap((op) =>
-          op.type === "remove" ? [op.variant_id] : [],
-        ),
-        ...openActions
-          .filter((a) => a.action === ProductChangeActionType.VARIANT_REMOVE)
-          .map((a) => a.details?.variant_id),
-      ]),
-      adds: [...pendingAdds, ...requested],
-    },
+    { removed, adds: [...own, ...others, ...requested] },
+    state,
+  )
+  await refuseTakenCombinations(
+    container,
+    productId,
+    { removed, held: [...own, ...others], candidates: requested },
     state,
   )
 }
@@ -194,6 +293,7 @@ export const normalizeVariantOptionsStep = createStep(
       product_id: string
       operations: VariantOperation[]
       open_actions?: OpenAction[]
+      change_id?: string | null
     },
     { container },
   ) => {
@@ -240,12 +340,13 @@ export const normalizeVariantOptionsStep = createStep(
       return op
     })
 
-    await refuseSecondPlaceholderVariantOnFiling(
+    await refuseTakenVariantsOnFiling(
       container,
       input.product_id,
       state,
-      input.operations,
+      operations,
       input.open_actions ?? [],
+      input.change_id,
     )
 
     return new StepResponse(operations)

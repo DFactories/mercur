@@ -211,6 +211,10 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
           (openActions ?? []) as CollapsibleProductChangeAction[],
         ),
       ),
+      change_id: transform(
+        { editMode },
+        ({ editMode }) => editMode.existing_change_id ?? null,
+      ),
     })
 
     const actions = transform(

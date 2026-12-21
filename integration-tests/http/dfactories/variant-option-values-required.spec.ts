@@ -161,7 +161,8 @@ medusaIntegrationTestRunner({
           api.post(`/vendor/products/${product.id}/variants`, { title: "OtherY" }, otherHeaders)
         )
         expect(otherAdd.status).toEqual(400)
-        expect(otherAdd.data.message).toEqual("Variant (MakerX) with provided options already exists.")
+        // Another store's pending variant is not this store's to read.
+        expect(otherAdd.data.message).toEqual("apiErrors.product.variantOptionsRequested")
 
         const makerChange = (makerAdd.data.product_change as { id: string }).id
         const otherChange = (otherRemoval.data.product_change as { id: string }).id
@@ -226,6 +227,157 @@ medusaIntegrationTestRunner({
         const refused = await call(api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders))
         expect(refused.status).toEqual(400)
         expect(refused.data.message).toEqual("apiErrors.product.requestEditsMissingVariant")
+      })
+
+      const publishedWithAxis = async (title: string) => {
+        const product = await createVendorProduct(api, sellerHeaders, {
+          title,
+          status: "proposed",
+          attributes: [{ title: "Size", values: ["A", "B", "C"], is_variant_axis: true }],
+          variants: [{ title: "Size A", options: { Size: "A" } }],
+        })
+        await api.post(`/admin/products/${product.id}/confirm`, {}, adminHeaders)
+        return product
+      }
+
+      const pendingAddTitles = async (productId: string) => {
+        const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+          entity: "product_change_action",
+          fields: ["details"],
+          filters: { product_id: productId, action: "VARIANT_ADD" },
+        })
+        return (data as { details: { variant: { title: string } } }[])
+          .map((a) => a.details.variant.title)
+          .sort()
+      }
+
+      it("refuses on filing a value a live variant or an open request already holds, naming only what the store may read", async () => {
+        const product = await publishedWithAxis("Axis filing")
+        const otherHeaders = (
+          await createSellerUser(container, {
+            email: "variant-axis-other@test.com",
+            name: "Axis Other Store",
+          })
+        ).headers
+
+        const live = await call(
+          api.post(`/vendor/products/${product.id}/variants`, { title: "Again A", options: { Size: "A" } }, sellerHeaders)
+        )
+        expect(live.status).toEqual(400)
+        expect(live.data.message).toEqual("Variant (Size A) with provided options already exists.")
+
+        const first = await call(
+          api.post(`/vendor/products/${product.id}/variants`, { title: "Maker B", options: { Size: "B" } }, sellerHeaders)
+        )
+        expect(first.status).toEqual(202)
+
+        const own = await call(
+          api.post(`/vendor/products/${product.id}/variants`, { title: "Maker B again", options: { Size: "B" } }, sellerHeaders)
+        )
+        expect(own.status).toEqual(400)
+        expect(own.data.message).toEqual("Variant (Maker B) with provided options already exists.")
+
+        const other = await call(
+          api.post(`/vendor/products/${product.id}/variants`, { title: "Other B", options: { Size: "B" } }, otherHeaders)
+        )
+        expect(other.status).toEqual(400)
+        expect(other.data.message).toEqual("apiErrors.product.variantOptionsRequested")
+
+        const otherC = await call(
+          api.post(`/vendor/products/${product.id}/variants`, { title: "Other C", options: { Size: "C" } }, otherHeaders)
+        )
+        expect(otherC.status).toEqual(202)
+
+        expect(await pendingAddTitles(product.id)).toEqual(["Maker B", "Other C"])
+      })
+
+      const tagRequest = async (productId: string, value: string) => {
+        const tag = (await api.post(`/admin/product-tags`, { value }, adminHeaders)).data
+          .product_tag as { id: string }
+        expect(
+          (await call(api.post(`/vendor/products/${productId}`, { tags: [{ id: tag.id }] }, sellerHeaders)))
+            .status
+        ).toEqual(202)
+      }
+
+      const tagsAndVariantsOf = async (productId: string) => {
+        const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+          entity: "product",
+          fields: ["tags.id", "variants.title", "variants.options.value"],
+          filters: { id: productId },
+        })
+        const [after] = data as {
+          tags?: { id: string }[]
+          variants: { title: string; options: { value: string }[] }[]
+        }[]
+        return {
+          tags: after.tags ?? [],
+          variants: after.variants
+            .map((v) => [v.title, v.options.map((o) => o.value)])
+            .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+        }
+      }
+
+      it("checks a new variant's values against live variants on confirm, before anything is written", async () => {
+        const product = await publishedWithAxis("Axis add confirm")
+
+        const filed = await call(
+          api.post(`/vendor/products/${product.id}/variants`, { title: "Store B", options: { Size: "B" } }, sellerHeaders)
+        )
+        expect(filed.status).toEqual(202)
+        await tagRequest(product.id, "axis-add-recount")
+
+        await api.post(
+          `/admin/products/${product.id}/variants`,
+          { title: "Operator B", options: { Size: "B" } },
+          adminHeaders
+        )
+
+        const changeId = (filed.data.product_change as { id: string }).id
+        const refused = await call(api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders))
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toEqual("Variant (Operator B) with provided options already exists.")
+
+        expect(await tagsAndVariantsOf(product.id)).toEqual({
+          tags: [],
+          variants: [
+            ["Operator B", ["B"]],
+            ["Size A", ["A"]],
+          ],
+        })
+      })
+
+      it("checks a variant's changed values against live variants on confirm, before anything is written", async () => {
+        const product = await publishedWithAxis("Axis update confirm")
+
+        const filed = await call(
+          api.post(
+            `/vendor/products/${product.id}/variants/${product.variants[0].id}`,
+            { options: { Size: "C" } },
+            sellerHeaders
+          )
+        )
+        expect(filed.status).toEqual(202)
+        await tagRequest(product.id, "axis-update-recount")
+
+        await api.post(
+          `/admin/products/${product.id}/variants`,
+          { title: "Operator C", options: { Size: "C" } },
+          adminHeaders
+        )
+
+        const changeId = (filed.data.product_change as { id: string }).id
+        const refused = await call(api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders))
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toEqual("Variant (Operator C) with provided options already exists.")
+
+        expect(await tagsAndVariantsOf(product.id)).toEqual({
+          tags: [],
+          variants: [
+            ["Operator C", ["C"]],
+            ["Size A", ["A"]],
+          ],
+        })
       })
 
       it("refuses an operator's variant that leaves an axis without a value", async () => {

@@ -23,7 +23,7 @@ import {
   applyVariantImageLinksStep,
   checkOfferedRemovalsStep,
   updateProductChangeActionsStep,
-  validatePlaceholderVariantsStep,
+  validateVariantCombinationsStep,
   validateRequestedImageLinksStep,
   validateRequestedVariantsStep,
   type VariantImageLinks,
@@ -297,9 +297,10 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
       })),
     )
 
-    validatePlaceholderVariantsStep(
+    validateVariantCombinationsStep(
       transform({ buckets }, ({ buckets }) => ({
         creates: buckets.variantCreates,
+        updates: buckets.variantUpdates,
         deletes: buckets.variantDeletes,
       })),
     )
