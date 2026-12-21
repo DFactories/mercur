@@ -4567,6 +4567,7 @@
       "requestChangedSinceReview": "The store changed this request after you opened it. Review it again.",
       "requestLinksMissingImage": "This request links a variant to an image the product will no longer have. Decline it and ask the store to send it again.",
       "requestEditsMissingVariant": "This request changes or removes a variant the product no longer has. Decline it and ask the store to send it again.",
+      "requestVariantValuesStale": "The variant values in this request no longer match the product's variant attributes. Decline it and ask the store to send it again.",
       "variantOnSale": "Variant \"{{detail}}\" cannot be removed: {{detail2}} sells it.",
       "productOnSale": "This product cannot be deleted: {{detail}} sells it.",
       "variantOptionsTaken": "Variant \"{{detail}}\" already has these attribute values. To add a new variant, first add the new value to the product's variant attribute."

@@ -24,7 +24,7 @@ type VariantOperation =
   | { type: "update"; variant_id: string; fields: Record<string, unknown> }
   | { type: "remove"; variant_id: string }
 
-const asOptionMap = (value: unknown): Record<string, string> | undefined =>
+export const asOptionMap = (value: unknown): Record<string, string> | undefined =>
   value && typeof value === "object" && !Array.isArray(value)
     ? Object.fromEntries(
         Object.entries(value as Record<string, unknown>).map(([k, v]) => [

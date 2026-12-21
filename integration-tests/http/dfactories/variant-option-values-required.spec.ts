@@ -380,6 +380,106 @@ medusaIntegrationTestRunner({
         })
       })
 
+      const sizeOf = async (productId: string) => {
+        const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+          entity: "product_attribute",
+          fields: ["id", "name", "values.id", "values.name"],
+          filters: { product_id: productId },
+        })
+        return (data as { id: string; name: string; values: { id: string; name: string }[] }[]).find(
+          (a) => a.name === "Size"
+        )!
+      }
+
+      it("checks a new variant's values against the product's axis on confirm, before anything is written", async () => {
+        const product = await publishedWithAxis("Axis value gone")
+
+        const filed = await call(
+          api.post(`/vendor/products/${product.id}/variants`, { title: "Store C", options: { Size: "C" } }, sellerHeaders)
+        )
+        expect(filed.status).toEqual(202)
+        await tagRequest(product.id, "axis-value-gone")
+
+        const size = await sizeOf(product.id)
+        const removed = await api.post(
+          `/admin/products/${product.id}/attributes/batch`,
+          { update: [{ id: size.id, remove: [size.values.find((v) => v.name === "C")!.id] }] },
+          adminHeaders
+        )
+        expect(removed.status).toEqual(200)
+
+        const changeId = (filed.data.product_change as { id: string }).id
+        const refused = await call(api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders))
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toEqual("apiErrors.product.requestVariantValuesStale")
+
+        expect(await tagsAndVariantsOf(product.id)).toEqual({
+          tags: [],
+          variants: [["Size A", ["A"]]],
+        })
+      })
+
+      it("checks a new variant's values against an axis added since it was filed, before anything is written", async () => {
+        const product = await publishedWithAxis("Axis added")
+
+        const filed = await call(
+          api.post(`/vendor/products/${product.id}/variants`, { title: "Store B", options: { Size: "B" } }, sellerHeaders)
+        )
+        expect(filed.status).toEqual(202)
+        await tagRequest(product.id, "axis-added")
+
+        const added = await api.post(
+          `/admin/products/${product.id}/attributes/batch`,
+          { add: [{ title: "Color", values: ["Red"], is_variant_axis: true }] },
+          adminHeaders
+        )
+        expect(added.status).toEqual(200)
+
+        const changeId = (filed.data.product_change as { id: string }).id
+        const refused = await call(api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders))
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toEqual("apiErrors.product.requestVariantValuesStale")
+
+        const after = await tagsAndVariantsOf(product.id)
+        expect(after.tags).toEqual([])
+        expect(after.variants.map(([title]) => title)).toEqual(["Size A"])
+      })
+
+      it("refuses on confirm a staged update that clears a variant's values", async () => {
+        const product = await publishedNoAxis("Values cleared")
+        const variantId = product.variants[0].id
+
+        const filed = await call(
+          api.post(`/vendor/products/${product.id}/variants/${variantId}`, { title: "Renamed" }, sellerHeaders)
+        )
+        expect(filed.status).toEqual(202)
+        const changeId = (filed.data.product_change as { id: string }).id
+
+        // No route files `{}`; only a request staged before filing normalised
+        // options can hold one.
+        const service = container.resolve<{
+          listProductChangeActions: (
+            filters: Record<string, unknown>
+          ) => Promise<{ id: string; details: { fields: Record<string, unknown> } }[]>
+          updateProductChangeActions: (data: Record<string, unknown>[]) => Promise<unknown>
+        }>("product_edit")
+        const [action] = await service.listProductChangeActions({
+          product_change_id: changeId,
+          action: "VARIANT_UPDATE",
+        })
+        await service.updateProductChangeActions([
+          { id: action.id, details: { ...action.details, fields: { ...action.details.fields, options: {} } } },
+        ])
+
+        const refused = await call(api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders))
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toEqual("apiErrors.product.requestVariantValuesStale")
+
+        const [variant] = await variantsOf(product.id)
+        expect(variant.title).toEqual("Default")
+        expect((variant.options ?? []).map((o) => o.value)).toEqual(["__default__"])
+      })
+
       it("refuses an operator's variant that leaves an axis without a value", async () => {
         const { result } = await createProductsWorkflow(container).run({
           input: {
