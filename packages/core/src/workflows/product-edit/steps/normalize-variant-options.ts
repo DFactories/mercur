@@ -1,13 +1,15 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
-import { ProductChangeActionType } from "@mercurjs/types"
+import { ProductChangeActionType, ProductChangeStatus } from "@mercurjs/types"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
-import { loadProductAxisState } from "../../product-attribute/utils/load-product-axis-state"
+import {
+  loadProductAxisState,
+  type ProductAxisState,
+} from "../../product-attribute/utils/load-product-axis-state"
 import { normalizeMatchText } from "../../../utils/normalize-match-text"
 import {
   type AxisOption,
-  type AxisVariant,
   DEFAULT_OPTION_TITLE,
   DEFAULT_OPTION_VALUE,
 } from "../../product-attribute/utils/variant-axes"
@@ -97,44 +99,33 @@ type OpenAction = { action: string; details?: Record<string, unknown> | null }
 
 /**
  * A product whose only option is the placeholder holds one variant: a second
- * one gets the same `__default__` value, and Medusa refuses that only when the
+ * one gets the same `__default__` value, and Medusa refuses it only when the
  * change is applied, after the product update, whose rollback does not bring
- * images, tags or categories back. Counted with the store's open request, so a
- * removal already asked for frees the place.
+ * images, tags or categories back.
  */
-const refuseSecondPlaceholderVariant = async (
+export const refuseSecondPlaceholderVariant = async (
   container: MedusaContainer,
-  options: AxisOption[],
-  variants: AxisVariant[],
-  operations: VariantOperation[],
-  openActions: OpenAction[],
+  productId: string,
+  { removed, adds }: { removed: Set<unknown>; adds: unknown[] },
+  state?: ProductAxisState,
 ) => {
-  const adds = operations.filter((op) => op.type === "add")
-  if (
-    !adds.length ||
-    options.length !== 1 ||
-    options[0].title !== DEFAULT_OPTION_TITLE
-  ) {
+  if (!adds.length) {
+    return
+  }
+  const { options, variants } =
+    state ?? (await loadProductAxisState(container, productId))
+  if (options.length !== 1 || options[0].title !== DEFAULT_OPTION_TITLE) {
     return
   }
 
-  const removed = new Set<unknown>([
-    ...operations.flatMap((op) => (op.type === "remove" ? [op.variant_id] : [])),
-    ...openActions
-      .filter((a) => a.action === ProductChangeActionType.VARIANT_REMOVE)
-      .map((a) => a.details?.variant_id),
-  ])
   const live = variants.filter((v) => !removed.has(v.id))
-  const openAdds = openActions.filter(
-    (a) => a.action === ProductChangeActionType.VARIANT_ADD,
-  )
-  if (live.length + openAdds.length + adds.length <= 1) {
+  if (live.length + adds.length <= 1) {
     return
   }
 
   const titleOf = (variant: unknown) =>
     String((variant as { title?: unknown } | undefined)?.title ?? "")
-  let taken = titleOf(openAdds[0]?.details?.variant ?? adds[0].variant)
+  let taken = titleOf(adds[0])
   if (live.length) {
     const { data } = await container
       .resolve(ContainerRegistrationKeys.QUERY)
@@ -145,6 +136,52 @@ const refuseSecondPlaceholderVariant = async (
   throw new MedusaError(
     MedusaError.Types.INVALID_DATA,
     `Variant (${taken}) with provided options already exists.`,
+  )
+}
+
+// Every store's pending adds take the place, since any of them may be confirmed
+// first; only the filing store's own removals free it.
+const refuseSecondPlaceholderVariantOnFiling = async (
+  container: MedusaContainer,
+  productId: string,
+  state: ProductAxisState,
+  operations: VariantOperation[],
+  openActions: OpenAction[],
+) => {
+  const requested = operations.flatMap((op) =>
+    op.type === "add" ? [op.variant] : [],
+  )
+  if (!requested.length) {
+    return
+  }
+
+  const { data: pending } = await container
+    .resolve(ContainerRegistrationKeys.QUERY)
+    .graph({
+      entity: "product_change",
+      fields: ["actions.action", "actions.details"],
+      filters: { product_id: productId, status: ProductChangeStatus.PENDING },
+    })
+  const pendingAdds = (pending as { actions?: OpenAction[] }[])
+    .flatMap((change) => change.actions ?? [])
+    .filter((a) => a.action === ProductChangeActionType.VARIANT_ADD)
+    .map((a) => a.details?.variant)
+
+  await refuseSecondPlaceholderVariant(
+    container,
+    productId,
+    {
+      removed: new Set<unknown>([
+        ...operations.flatMap((op) =>
+          op.type === "remove" ? [op.variant_id] : [],
+        ),
+        ...openActions
+          .filter((a) => a.action === ProductChangeActionType.VARIANT_REMOVE)
+          .map((a) => a.details?.variant_id),
+      ]),
+      adds: [...pendingAdds, ...requested],
+    },
+    state,
   )
 }
 
@@ -172,10 +209,8 @@ export const normalizeVariantOptionsStep = createStep(
       return new StepResponse(input.operations)
     }
 
-    const { options, variants } = await loadProductAxisState(
-      container,
-      input.product_id,
-    )
+    const state = await loadProductAxisState(container, input.product_id)
+    const { options } = state
 
     const operations = input.operations.map((op) => {
       if (op.type === "add") {
@@ -205,10 +240,10 @@ export const normalizeVariantOptionsStep = createStep(
       return op
     })
 
-    await refuseSecondPlaceholderVariant(
+    await refuseSecondPlaceholderVariantOnFiling(
       container,
-      options,
-      variants,
+      input.product_id,
+      state,
       input.operations,
       input.open_actions ?? [],
     )

@@ -135,6 +135,99 @@ medusaIntegrationTestRunner({
         ])
       })
 
+      it("counts every store's pending adds when filing; confirm refuses a removal of a variant already gone", async () => {
+        const product = await publishedNoAxis("Two stores")
+        const otherHeaders = (
+          await createSellerUser(container, {
+            email: "variant-options-other@test.com",
+            name: "Other Store",
+          })
+        ).headers
+        const v0 = product.variants[0].id
+
+        expect(
+          (await call(api.delete(`/vendor/products/${product.id}/variants/${v0}`, sellerHeaders))).status
+        ).toEqual(202)
+        const makerAdd = await call(
+          api.post(`/vendor/products/${product.id}/variants`, { title: "MakerX" }, sellerHeaders)
+        )
+        expect(makerAdd.status).toEqual(202)
+
+        const otherRemoval = await call(
+          api.delete(`/vendor/products/${product.id}/variants/${v0}`, otherHeaders)
+        )
+        expect(otherRemoval.status).toEqual(202)
+        const otherAdd = await call(
+          api.post(`/vendor/products/${product.id}/variants`, { title: "OtherY" }, otherHeaders)
+        )
+        expect(otherAdd.status).toEqual(400)
+        expect(otherAdd.data.message).toEqual("Variant (MakerX) with provided options already exists.")
+
+        const makerChange = (makerAdd.data.product_change as { id: string }).id
+        const otherChange = (otherRemoval.data.product_change as { id: string }).id
+        expect(
+          (await api.post(`/admin/product-changes/${makerChange}/confirm`, {}, adminHeaders)).status
+        ).toEqual(200)
+        const stale = await call(
+          api.post(`/admin/product-changes/${otherChange}/confirm`, {}, adminHeaders)
+        )
+        expect(stale.status).toEqual(400)
+        expect(stale.data.message).toEqual("apiErrors.product.requestEditsMissingVariant")
+
+        const variants = await variantsOf(product.id)
+        expect(variants.map((v) => [v.title, (v.options ?? []).map((o) => o.value)])).toEqual([
+          ["MakerX", ["__default__"]],
+        ])
+      })
+
+      it("counts the placeholder's place again on confirm, before anything is written", async () => {
+        const product = await publishedNoAxis("Taken before confirm")
+        await api.delete(`/admin/products/${product.id}/variants/${product.variants[0].id}`, adminHeaders)
+        const tag = (await api.post(`/admin/product-tags`, { value: "placeholder-recount" }, adminHeaders))
+          .data.product_tag as { id: string }
+
+        const filed = await call(
+          api.post(`/vendor/products/${product.id}/variants`, { title: "Store variant" }, sellerHeaders)
+        )
+        expect(filed.status).toEqual(202)
+        expect(
+          (await call(api.post(`/vendor/products/${product.id}`, { tags: [{ id: tag.id }] }, sellerHeaders)))
+            .status
+        ).toEqual(202)
+
+        await api.post(`/admin/products/${product.id}/variants`, { title: "Operator variant" }, adminHeaders)
+
+        const changeId = (filed.data.product_change as { id: string }).id
+        const refused = await call(api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders))
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toEqual(
+          "Variant (Operator variant) with provided options already exists."
+        )
+
+        const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+          entity: "product",
+          fields: ["tags.id", "variants.title"],
+          filters: { id: product.id },
+        })
+        const [after] = data as { tags?: { id: string }[]; variants: { title: string }[] }[]
+        expect(after.tags ?? []).toEqual([])
+        expect(after.variants.map((v) => v.title)).toEqual(["Operator variant"])
+      })
+
+      it("refuses on confirm a store's removal of a variant that is already gone", async () => {
+        const product = await publishedNoAxis("Removed twice")
+        const v0 = product.variants[0].id
+
+        const removal = await call(api.delete(`/vendor/products/${product.id}/variants/${v0}`, sellerHeaders))
+        expect(removal.status).toEqual(202)
+        await api.delete(`/admin/products/${product.id}/variants/${v0}`, adminHeaders)
+
+        const changeId = (removal.data.product_change as { id: string }).id
+        const refused = await call(api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders))
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toEqual("apiErrors.product.requestEditsMissingVariant")
+      })
+
       it("refuses an operator's variant that leaves an axis without a value", async () => {
         const { result } = await createProductsWorkflow(container).run({
           input: {

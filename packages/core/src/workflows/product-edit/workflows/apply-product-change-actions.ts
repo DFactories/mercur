@@ -23,6 +23,7 @@ import {
   applyVariantImageLinksStep,
   checkOfferedRemovalsStep,
   updateProductChangeActionsStep,
+  validatePlaceholderVariantsStep,
   validateRequestedImageLinksStep,
   validateRequestedVariantsStep,
   type VariantImageLinks,
@@ -289,7 +290,17 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
         variant_ids: [
           ...buckets.variantUpdates.map(({ id }) => id),
           ...buckets.variantImageLinks.map(({ variant_id }) => variant_id),
+          // A removal of a variant already gone would otherwise pass, and a
+          // later failure's rollback brings that variant back.
+          ...buckets.variantDeletes,
         ],
+      })),
+    )
+
+    validatePlaceholderVariantsStep(
+      transform({ buckets }, ({ buckets }) => ({
+        creates: buckets.variantCreates,
+        deletes: buckets.variantDeletes,
       })),
     )
 
