@@ -9,7 +9,11 @@ import {
   validateAndTransformBody,
   validateAndTransformQuery,
 } from "@medusajs/framework"
-import { PolicyOperation } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  MedusaError,
+  PolicyOperation,
+} from "@medusajs/framework/utils"
 
 import { createLinkBody } from "@medusajs/medusa/api/utils/validators"
 
@@ -83,6 +87,39 @@ const guardBatchDelete = (
     resource: "product",
     operation: PolicyOperation.delete,
   })(req, res, next)
+}
+
+// Medusa writes each row under its variant's own product, past that product's
+// checks; the single variant routes refuse a variant of another product too.
+const guardBatchVariantsOnProduct = async (
+  req: AuthenticatedMedusaRequest<AdminBatchProductVariantsType>,
+  _res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  const ids = [
+    ...(req.validatedBody.update ?? []).map((row) => row.id),
+    ...(req.validatedBody.delete ?? []),
+  ]
+
+  if (ids.length) {
+    const { data } = await req.scope
+      .resolve(ContainerRegistrationKeys.QUERY)
+      .graph({
+        entity: "product_variant",
+        fields: ["id"],
+        filters: { id: ids, product_id: req.params.id },
+      })
+    const found = new Set((data as { id: string }[]).map((v) => v.id))
+    const missing = ids.find((id) => !found.has(id))
+    if (missing) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        `Variant with id ${missing} was not found on product ${req.params.id}`
+      )
+    }
+  }
+
+  return next()
 }
 
 // The single variant delete route refuses a variant another store sells; the
@@ -284,6 +321,7 @@ export const adminProductsMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       validateAndTransformBody(AdminBatchProductVariants),
       guardBatchDelete,
+      guardBatchVariantsOnProduct,
       guardBatchVariantDelete,
       guardBatchVariantCombinations,
       validateAndTransformQuery(

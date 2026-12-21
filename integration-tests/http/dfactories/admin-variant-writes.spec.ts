@@ -170,6 +170,45 @@ medusaIntegrationTestRunner({
         expect(await optionValuesOf(a.id)).toEqual(["C"])
       })
 
+      // Medusa writes each row under its variant's own product, past that
+      // product's checks.
+      it("refuses variant batch rows for another product's variants", async () => {
+        const { result } = await createProductsWorkflow(container).run({
+          input: {
+            products: [
+              {
+                title: "Other product",
+                status: "published" as const,
+                options: [{ title: "Color", values: ["Red", "Blue", "Green"] }],
+                variants: [
+                  { title: "Red", sku: "VW-RED", manage_inventory: false, options: { Color: "Red" } },
+                  { title: "Blue", sku: "VW-BLUE", manage_inventory: false, options: { Color: "Blue" } },
+                ],
+              },
+            ],
+          },
+        })
+        const [blue, red] = await variantsOf(result[0].id)
+
+        expect(
+          await statusOf(() =>
+            api.post(
+              `/admin/products/${productId}/variants/batch`,
+              { update: [{ id: red.id, options: { Color: "Green" } }] },
+              adminHeaders
+            )
+          )
+        ).toEqual(404)
+        expect(
+          await statusOf(() =>
+            api.post(`/admin/products/${productId}/variants/batch`, { delete: [blue.id] }, adminHeaders)
+          )
+        ).toEqual(404)
+
+        expect(await optionValuesOf(red.id)).toEqual(["Red"])
+        expect((await variantsOf(result[0].id)).map((v) => v.sku)).toEqual(["VW-BLUE", "VW-RED"])
+      })
+
       it("refuses a product update that carries variants and keeps the variants", async () => {
         const before = await variantsOf(productId)
 
