@@ -144,6 +144,16 @@ medusaIntegrationTestRunner({
           })
         ).headers
         const v0 = product.variants[0].id
+        // A removal is asked for only by a store the product is made for.
+        const { data: stores } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+          entity: "seller",
+          fields: ["id"],
+        })
+        await api.post(
+          `/admin/products/${product.id}/sellers`,
+          { add: (stores as { id: string }[]).map((s) => s.id), remove: [] },
+          adminHeaders
+        )
 
         expect(
           (await call(api.delete(`/vendor/products/${product.id}/variants/${v0}`, sellerHeaders))).status
