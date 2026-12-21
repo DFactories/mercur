@@ -125,7 +125,13 @@ const UpdateProductVariant = z
     // an `offer_id` rule. A price sent here would land in the same set with no
     // rule at all, matching every pricing context — a price belonging to no
     // seller. Variant create has always refused them; update now agrees.
-    options: matchTextRecord().optional(),
+    // Medusa reads `{}` as an options change with nothing to count and
+    // removes every value the variant holds.
+    options: matchTextRecord()
+      .refine((options) => Object.keys(options).length > 0, {
+        message: "Send a value for every option of the product, or leave options out.",
+      })
+      .optional(),
   })
   .strict()
 

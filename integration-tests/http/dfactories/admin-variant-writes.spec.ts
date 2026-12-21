@@ -89,6 +89,51 @@ medusaIntegrationTestRunner({
         expect((await variantsOf(productId)).map((v) => v.sku)).toEqual(["VW-A"])
       })
 
+      const optionValuesOf = async (variantId: string) => {
+        const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+          entity: "product_variant",
+          fields: ["options.value"],
+          filters: { id: variantId },
+        })
+        return ((data[0] as { options?: { value: string }[] }).options ?? []).map((o) => o.value)
+      }
+
+      // Medusa reads `{}` as an options change with nothing to count, and
+      // replaces the variant's option rows with none.
+      it("refuses an empty options map on a variant update and keeps its values", async () => {
+        const [variant] = await variantsOf(productId)
+
+        expect(
+          await statusOf(() =>
+            api.post(`/admin/products/${productId}/variants/${variant.id}`, { options: {} }, adminHeaders)
+          )
+        ).toEqual(400)
+        expect(await optionValuesOf(variant.id)).toEqual(["A"])
+
+        const res = await api.post(
+          `/admin/products/${productId}/variants/${variant.id}`,
+          { options: { Size: "B" } },
+          adminHeaders
+        )
+        expect(res.status).toEqual(200)
+        expect(await optionValuesOf(variant.id)).toEqual(["B"])
+      })
+
+      it("refuses an empty options map in the variant batch's update and keeps its values", async () => {
+        const [variant] = await variantsOf(productId)
+
+        expect(
+          await statusOf(() =>
+            api.post(
+              `/admin/products/${productId}/variants/batch`,
+              { update: [{ id: variant.id, options: {} }] },
+              adminHeaders
+            )
+          )
+        ).toEqual(400)
+        expect(await optionValuesOf(variant.id)).toEqual(["A"])
+      })
+
       it("refuses a product update that carries variants and keeps the variants", async () => {
         const before = await variantsOf(productId)
 
