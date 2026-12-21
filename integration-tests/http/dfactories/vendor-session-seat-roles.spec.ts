@@ -418,6 +418,51 @@ medusaIntegrationTestRunner({
         ])
       })
 
+      it("shows a seat with a role its own store's team and open invites, never an invite token and never another store's team", async () => {
+        // The role map gives every built-in role `members: view`. This holds
+        // where that reading ends.
+        await container.resolve<SellerModule>("seller").createSellerMembers({
+          seller_id: c.sellerId,
+          member_id: a.ownerId,
+          role_id: SellerRole.ORDER_MANAGEMENT,
+          is_owner: false,
+        })
+        const team = (sellerId: string) => `/vendor/sellers/${sellerId}/members`
+        const seats: [string, Store, Store][] = [
+          [SellerRole.SUPPORT, c, b],
+          [SellerRole.INVENTORY_MANAGEMENT, c, a],
+          [SellerRole.ACCOUNTING, b, a],
+          [SellerRole.ORDER_MANAGEMENT, a, c],
+        ]
+
+        for (const [role, member, store] of seats) {
+          const headers = bearer(member.ownerId, store.sellerId)
+          const members = await call("get", team(store.sellerId), headers)
+          const invites = await call("get", `${team(store.sellerId)}/invites`, headers)
+          const token = await call("get", `${team(store.sellerId)}/invites?fields=id,token`, headers)
+          const elsewhere = [a, b, c].find(
+            (other) => other !== store && other !== member
+          ) as Store
+          const otherStore = await call("get", team(elsewhere.sellerId), headers)
+
+          expect([role, members.status, invites.status, token.status, otherStore.status]).toEqual([
+            role,
+            200,
+            200,
+            400,
+            404,
+          ])
+          expect(JSON.stringify(invites.data)).not.toContain('"token"')
+        }
+
+        // A's owner sits on B with no role.
+        const roleless = await call("get", team(b.sellerId), bearer(a.ownerId, b.sellerId))
+        expect([roleless.status, roleless.data.message]).toEqual([
+          403,
+          "Missing required permission: members:view",
+        ])
+      })
+
       it("sorts no store list or team list by bank details, so no pivot spells out another store's account", async () => {
         // A's owner holds no role on B but may write A's own account. Review r1
         // rebuilt B's IBAN by writing guesses as A's and reading which store
