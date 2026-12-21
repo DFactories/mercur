@@ -10,6 +10,7 @@ import {
   grossTotalOf,
   legacyPayoutAmountOf,
   planOrderPayouts,
+  retryCoveredByUnattributedPayout,
 } from "../payout-amounts"
 import { sentToProvider } from "../sent-to-provider"
 
@@ -257,6 +258,27 @@ describe("planOrderPayouts", () => {
 
     it("counts an order with no known creation time as covered", () => {
       expect(coveredByUnattributedPayout({ seller: { id: "sel_1" }, created_at: null }, [legacy])).toBe(true)
+    })
+
+    it("weighs a pending payout's retry against its order's store", () => {
+      const own = { account_id: "pacc_9", seller: { id: "sel_9" } }
+      expect(retryCoveredByUnattributedPayout(own, placed("2026-10-20T00:00:00Z"), [legacy])).toBe(true)
+      expect(retryCoveredByUnattributedPayout(own, placed("2026-11-02T00:00:00Z"), [legacy])).toBe(false)
+    })
+
+    it("weighs the payout's own store when its order is gone or names no store", () => {
+      const sameAccount = { ...legacy, seller: null, account_id: "pacc_1" }
+      for (const order of [undefined, null, { seller: null, created_at: "2026-11-02T00:00:00Z" }]) {
+        expect(retryCoveredByUnattributedPayout({ seller: { id: "sel_1" } }, order, [legacy])).toBe(true)
+        expect(retryCoveredByUnattributedPayout({ account_id: "pacc_1" }, order, [sameAccount])).toBe(true)
+        expect(retryCoveredByUnattributedPayout({ account_id: "pacc_9", seller: { id: "sel_9" } }, order, [legacy])).toBe(false)
+        expect(retryCoveredByUnattributedPayout({}, order, [{ ...legacy, seller: null, account_id: null }])).toBe(false)
+        expect(
+          retryCoveredByUnattributedPayout({ seller: { id: "sel_1" } }, order, [
+            { ...legacy, metadata: { duplicate_of_order_id: "order_7" } },
+          ])
+        ).toBe(false)
+      }
     })
   })
 })

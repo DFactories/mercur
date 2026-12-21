@@ -28,7 +28,7 @@ export const retryPayoutWorkflowId = "retry-payout"
 export const retryPayoutWorkflow = createWorkflow(retryPayoutWorkflowId, function (input: RetryPayoutWorkflowInput) {
   const { data: payout } = useQueryGraphStep({
     entity: "payout",
-    fields: ["id", "status", "order_id", "metadata"],
+    fields: ["id", "status", "order_id", "account_id", "seller.id", "metadata"],
     filters: { id: input.id },
     options: { isList: false, throwIfKeyNotFound: true },
   }).config({ name: "retry-payout-query" })

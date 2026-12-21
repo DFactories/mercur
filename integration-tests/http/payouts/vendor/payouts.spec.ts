@@ -564,6 +564,34 @@ medusaIntegrationTestRunner({
             expect(sent.data.payout.status).toEqual(PayoutStatus.PAID)
           })
 
+          it("does not send a pending payout on retry when its order is gone or names no store", async () => {
+            const other = await capture(await placeOrder(1))
+            const legacy = await legacyPayout(other.currency_code, await paidOnOldLine(other))
+            const storeless = await appContainer.resolve(Modules.ORDER).createOrders({
+              currency_code: other.currency_code,
+              email: "buyer@test.com",
+              items: [{ title: "Item", quantity: 1, unit_price: 10 }],
+            })
+
+            for (const orderId of [storeless.id, "order_gone"]) {
+              const pending = await payoutService.createPayouts({
+                account_id: legacy.account_id,
+                order_id: orderId,
+                amount: 10,
+                currency_code: other.currency_code,
+                status: PayoutStatus.PENDING,
+                data: {},
+              })
+
+              const refused = await api
+                .post(`/admin/payouts/${pending.id}/retry`, {}, adminHeaders)
+                .catch((e: any) => e.response)
+              expect(refused.status).toEqual(400)
+              expect(refused.data.message).toContain("names no order")
+              expect((await payoutService.retrievePayout(pending.id)).status).toEqual(PayoutStatus.PENDING)
+            }
+          })
+
           it("releases the other orders once it names its order", async () => {
             const unpaid = await capture(await placeOrder(1))
             const settled = await capture(await placeOrder(1))

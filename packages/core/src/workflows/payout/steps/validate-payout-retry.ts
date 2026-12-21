@@ -6,7 +6,7 @@ import {
   LegacyPayoutMetadata,
   PayoutOrder,
   UnattributedPayout,
-  coveredByUnattributedPayout,
+  retryCoveredByUnattributedPayout,
 } from "../utils/payout-amounts"
 
 export type ValidatePayoutRetryStepInput = {
@@ -14,6 +14,8 @@ export type ValidatePayoutRetryStepInput = {
     id: string
     status: PayoutStatus
     order_id?: string | null
+    account_id?: string | null
+    seller?: { id: string } | null
     metadata?: Record<string, unknown> | null
   }
   /** For a pending payout of an order: that order and the pre-upgrade payouts that name no order. */
@@ -50,7 +52,7 @@ export const validatePayoutRetryStep = createStep(
 
     // createOrderPayoutsWorkflow holds such an order back; sending its
     // pending payout from here would go around that.
-    if (held_back?.order && coveredByUnattributedPayout(held_back.order, held_back.unattributed_payouts)) {
+    if (held_back && retryCoveredByUnattributedPayout(payout, held_back.order, held_back.unattributed_payouts)) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
         `Payout ${payout.id} cannot be retried: a payout made before the upgrade that names no order may have settled its order. Name that payout's order first`
