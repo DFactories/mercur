@@ -9,7 +9,11 @@ import {
   validateAndTransformBody,
   validateAndTransformQuery,
 } from "@medusajs/framework"
-import { PolicyOperation } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  MedusaError,
+  PolicyOperation,
+} from "@medusajs/framework/utils"
 
 import { createLinkBody } from "@medusajs/medusa/api/utils/validators"
 
@@ -20,6 +24,7 @@ import {
 } from "../../utils"
 import { rbacEnabled } from "../../utils/hide-seller-payment-details"
 import { resolveOfferedRemovals } from "../../../workflows/product-edit/steps/check-offered-removals"
+import { refuseTakenCombinations } from "../../../workflows/product-edit/steps/normalize-variant-options"
 import { getSellerProductIds } from "../../vendor/products/helpers"
 import {
   adminProductQueryConfig,
@@ -84,6 +89,39 @@ const guardBatchDelete = (
   })(req, res, next)
 }
 
+// Medusa writes each row under its variant's own product, past that product's
+// checks; the single variant routes refuse a variant of another product too.
+const guardBatchVariantsOnProduct = async (
+  req: AuthenticatedMedusaRequest<AdminBatchProductVariantsType>,
+  _res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  const ids = [
+    ...(req.validatedBody.update ?? []).map((row) => row.id),
+    ...(req.validatedBody.delete ?? []),
+  ]
+
+  if (ids.length) {
+    const { data } = await req.scope
+      .resolve(ContainerRegistrationKeys.QUERY)
+      .graph({
+        entity: "product_variant",
+        fields: ["id"],
+        filters: { id: ids, product_id: req.params.id },
+      })
+    const found = new Set((data as { id: string }[]).map((v) => v.id))
+    const missing = ids.find((id) => !found.has(id))
+    if (missing) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_FOUND,
+        `Variant with id ${missing} was not found on product ${req.params.id}`
+      )
+    }
+  }
+
+  return next()
+}
+
 // The single variant delete route refuses a variant another store sells; the
 // batch's `delete` list must too.
 const guardBatchVariantDelete = async (
@@ -100,6 +138,28 @@ const guardBatchVariantDelete = async (
         requested_by: req.auth_context.actor_id,
       })),
       products: [],
+    })
+  }
+
+  return next()
+}
+
+// Medusa compares each `update` row with the variants as they were, never with
+// the batch's other rows: two rows moving into one free combination both get it.
+const guardBatchVariantCombinations = async (
+  req: AuthenticatedMedusaRequest<AdminBatchProductVariantsType>,
+  _res: MedusaResponse,
+  next: MedusaNextFunction
+) => {
+  const candidates = (req.validatedBody.update ?? []).flatMap((row) =>
+    row.options ? [{ variant_id: row.id, options: row.options }] : []
+  )
+
+  if (candidates.length > 1) {
+    await refuseTakenCombinations(req.scope, req.params.id, {
+      removed: new Set(req.validatedBody.delete ?? []),
+      held: [],
+      candidates,
     })
   }
 
@@ -261,7 +321,9 @@ export const adminProductsMiddlewares: MiddlewareRoute[] = [
     middlewares: [
       validateAndTransformBody(AdminBatchProductVariants),
       guardBatchDelete,
+      guardBatchVariantsOnProduct,
       guardBatchVariantDelete,
+      guardBatchVariantCombinations,
       validateAndTransformQuery(
         AdminGetProductVariantParams,
         adminProductVariantQueryConfig.retrieve

@@ -13896,6 +13896,9 @@
             },
             "variantOptionsTaken": {
               "type": "string"
+            },
+            "variantOptionsRequested": {
+              "type": "string"
             }
           },
           "additionalProperties": false

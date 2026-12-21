@@ -89,6 +89,126 @@ medusaIntegrationTestRunner({
         expect((await variantsOf(productId)).map((v) => v.sku)).toEqual(["VW-A"])
       })
 
+      const optionValuesOf = async (variantId: string) => {
+        const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+          entity: "product_variant",
+          fields: ["options.value"],
+          filters: { id: variantId },
+        })
+        return ((data[0] as { options?: { value: string }[] }).options ?? []).map((o) => o.value)
+      }
+
+      // Medusa reads `{}` as an options change with nothing to count, and
+      // replaces the variant's option rows with none.
+      it("refuses an empty options map on a variant update and keeps its values", async () => {
+        const [variant] = await variantsOf(productId)
+
+        expect(
+          await statusOf(() =>
+            api.post(`/admin/products/${productId}/variants/${variant.id}`, { options: {} }, adminHeaders)
+          )
+        ).toEqual(400)
+        expect(await optionValuesOf(variant.id)).toEqual(["A"])
+
+        const res = await api.post(
+          `/admin/products/${productId}/variants/${variant.id}`,
+          { options: { Size: "B" } },
+          adminHeaders
+        )
+        expect(res.status).toEqual(200)
+        expect(await optionValuesOf(variant.id)).toEqual(["B"])
+      })
+
+      it("refuses an empty options map in the variant batch's update and keeps its values", async () => {
+        const [variant] = await variantsOf(productId)
+
+        expect(
+          await statusOf(() =>
+            api.post(
+              `/admin/products/${productId}/variants/batch`,
+              { update: [{ id: variant.id, options: {} }] },
+              adminHeaders
+            )
+          )
+        ).toEqual(400)
+        expect(await optionValuesOf(variant.id)).toEqual(["A"])
+      })
+
+      // Medusa compares each row with the variants as they were, never with
+      // the batch's other rows.
+      it("refuses two variant batch rows that move into one free combination", async () => {
+        await api.post(
+          `/admin/products/${productId}/variants`,
+          { title: "B", sku: "VW-B", options: { Size: "B" } },
+          adminHeaders
+        )
+        const [a, b] = await variantsOf(productId)
+
+        const refused = await api
+          .post(
+            `/admin/products/${productId}/variants/batch`,
+            {
+              update: [
+                { id: a.id, options: { Size: "C" } },
+                { id: b.id, options: { Size: "C" } },
+              ],
+            },
+            adminHeaders
+          )
+          .catch((e: { response: { status: number; data: { message: string } } }) => e.response)
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toEqual("Variant (A) with provided options already exists.")
+        expect(await optionValuesOf(a.id)).toEqual(["A"])
+        expect(await optionValuesOf(b.id)).toEqual(["B"])
+
+        const res = await api.post(
+          `/admin/products/${productId}/variants/batch`,
+          { update: [{ id: a.id, options: { Size: "C" } }] },
+          adminHeaders
+        )
+        expect(res.status).toEqual(200)
+        expect(await optionValuesOf(a.id)).toEqual(["C"])
+      })
+
+      // Medusa writes each row under its variant's own product, past that
+      // product's checks.
+      it("refuses variant batch rows for another product's variants", async () => {
+        const { result } = await createProductsWorkflow(container).run({
+          input: {
+            products: [
+              {
+                title: "Other product",
+                status: "published" as const,
+                options: [{ title: "Color", values: ["Red", "Blue", "Green"] }],
+                variants: [
+                  { title: "Red", sku: "VW-RED", manage_inventory: false, options: { Color: "Red" } },
+                  { title: "Blue", sku: "VW-BLUE", manage_inventory: false, options: { Color: "Blue" } },
+                ],
+              },
+            ],
+          },
+        })
+        const [blue, red] = await variantsOf(result[0].id)
+
+        expect(
+          await statusOf(() =>
+            api.post(
+              `/admin/products/${productId}/variants/batch`,
+              { update: [{ id: red.id, options: { Color: "Green" } }] },
+              adminHeaders
+            )
+          )
+        ).toEqual(404)
+        expect(
+          await statusOf(() =>
+            api.post(`/admin/products/${productId}/variants/batch`, { delete: [blue.id] }, adminHeaders)
+          )
+        ).toEqual(404)
+
+        expect(await optionValuesOf(red.id)).toEqual(["Red"])
+        expect((await variantsOf(result[0].id)).map((v) => v.sku)).toEqual(["VW-BLUE", "VW-RED"])
+      })
+
       it("refuses a product update that carries variants and keeps the variants", async () => {
         const before = await variantsOf(productId)
 

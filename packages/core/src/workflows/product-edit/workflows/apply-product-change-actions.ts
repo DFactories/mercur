@@ -22,8 +22,9 @@ import {
 import {
   applyVariantImageLinksStep,
   checkOfferedRemovalsStep,
+  snapshotProductUpdatesStep,
   updateProductChangeActionsStep,
-  validatePlaceholderVariantsStep,
+  validateVariantCombinationsStep,
   validateRequestedImageLinksStep,
   validateRequestedVariantsStep,
   type VariantImageLinks,
@@ -297,9 +298,10 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
       })),
     )
 
-    validatePlaceholderVariantsStep(
+    validateVariantCombinationsStep(
       transform({ buckets }, ({ buckets }) => ({
         creates: buckets.variantCreates,
+        updates: buckets.variantUpdates,
         deletes: buckets.variantDeletes,
       })),
     )
@@ -344,6 +346,12 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
         })),
       })
     })
+
+    snapshotProductUpdatesStep(
+      transform({ buckets }, ({ buckets }) => ({
+        products: buckets.productUpdates,
+      })),
+    )
 
     when({ buckets }, ({ buckets }) => buckets.productUpdates.length > 0).then(
       () => {
