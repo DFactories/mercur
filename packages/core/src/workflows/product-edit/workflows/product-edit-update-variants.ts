@@ -204,11 +204,6 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
       })),
     ).config({ name: "pc-check-offered-variant-removals" })
 
-    const operations = normalizeVariantOptionsStep({
-      product_id: input.product_id,
-      operations: input.operations,
-    })
-
     const openActions = when(
       "pc-load-open-request-when",
       { editMode },
@@ -222,6 +217,20 @@ export const productEditUpdateVariantsWorkflow: ReturnWorkflow<
         })),
       }).config({ name: "pc-load-open-request-for-diff" })
       return data
+    })
+
+    const operations = normalizeVariantOptionsStep({
+      product_id: input.product_id,
+      operations: input.operations,
+      open_actions: transform({ openActions }, ({ openActions }) =>
+        collapseProductChangeActions(
+          (openActions ?? []) as CollapsibleProductChangeAction[],
+        ),
+      ),
+      change_id: transform(
+        { editMode },
+        ({ editMode }) => editMode.existing_change_id ?? null,
+      ),
     })
 
     const actions = transform(
