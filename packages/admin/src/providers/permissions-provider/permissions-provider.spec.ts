@@ -1,34 +1,47 @@
-import {
-  parsePermission,
-  satisfiesPermission,
-  type Permission,
-  type PermissionMap,
-} from "@mercurjs/dashboard-sdk"
-import { describe, expect, it } from "vitest"
+import type { PermissionMap } from "@mercurjs/dashboard-sdk"
+import { PermissionsProvider, usePermissions } from "@mercurjs/dashboard-shared"
+import { createElement } from "react"
+import { renderToStaticMarkup } from "react-dom/server"
+import { describe, expect, it, vi } from "vitest"
 
 import { isNavItemVisible, registerNavPermissions } from "../../lib/nav-permissions"
 
+// Vite's virtual module, which dashboard-shared reads and only a panel build has.
+vi.mock("virtual:mercur/config", () => ({ default: {} }))
+
 /**
- * The sidebar filter, end to end, minus React.
+ * The sidebar filter, end to end.
  *
  * `nav-permissions.spec.ts` proves a path maps to a permission, and the server
  * specs prove the route refuses. Neither shows the two composed: that a given
  * operator, holding a given permission map, is shown a specific sidebar.
  *
- * `PermissionsProvider` answers `hasPermission` from the map `/admin/users/me`
- * returns, as `allows` does here, and the main layout filters its routes with
- * `isNavItemVisible`.
+ * The protected route hands the map `/admin/users/me` returns to
+ * `PermissionsProvider`, and the main layout filters its routes with
+ * `isNavItemVisible` and the provider's `hasPermission`. Both are the real
+ * ones here: a copy of the provider's rule would stay green when the rule
+ * changes.
  */
+type NavItem = { to: string; items?: { to: string }[] }
 
-/** `PermissionsProvider`'s `hasPermission`: no map means nothing is enforced. */
-const allows =
-  (permissions: PermissionMap | null) => (permission: Permission) => {
-    if (!permissions) {
-      return true
-    }
-    const parsed = parsePermission(permission)
-    return !!parsed && satisfiesPermission(permissions, parsed.key, parsed.right)
+const visible = (
+  nav: NavItem[],
+  permissions: PermissionMap | null,
+  isLoading = false
+) => {
+  let shown: NavItem[] = []
+  const Sidebar = () => {
+    const { hasPermission } = usePermissions()
+    shown = nav.filter((item) => isNavItemVisible(item, hasPermission))
+    return null
   }
+
+  renderToStaticMarkup(
+    createElement(PermissionsProvider, { permissions, isLoading }, createElement(Sidebar))
+  )
+
+  return shown
+}
 
 /** A realistic slice of the sidebar: parents, children, and a settings page. */
 const SIDEBAR = [
@@ -40,11 +53,8 @@ const SIDEBAR = [
   { to: "/settings/profile" },
 ]
 
-const render = (permissions: PermissionMap | null) => {
-  return SIDEBAR.filter((item) => isNavItemVisible(item, allows(permissions))).map(
-    (item) => item.to
-  )
-}
+const render = (permissions: PermissionMap | null, isLoading = false) =>
+  visible(SIDEBAR, permissions, isLoading).map((item) => item.to)
 
 describe("what the sidebar actually shows", () => {
   it("shows a super admin everything", () => {
@@ -92,6 +102,11 @@ describe("what the sidebar actually shows", () => {
     expect(render({})).toEqual(["/settings/profile"])
   })
 
+  it("shows everything while the permission map is still loading", () => {
+    // No flash of an empty panel while a host loads the map on its own.
+    expect(render(null, true)).toEqual(SIDEBAR.map((i) => i.to))
+  })
+
   it("shows everything when the API returned no permission map", () => {
     // A missing map must cost a readable 403, not a panel that looks like the
     // operator was demoted. The routes still refuse them.
@@ -101,10 +116,8 @@ describe("what the sidebar actually shows", () => {
   it("filters a marketplace's own screens once they are registered", () => {
     registerNavPermissions({ "/payout-requests": "payout_requests:view" })
     const nav = [{ to: "/payout-requests" }]
-    const visible = (permissions: PermissionMap) =>
-      nav.filter((item) => isNavItemVisible(item, allows(permissions)))
 
-    expect(visible({ orders: "view" })).toEqual([])
-    expect(visible({ payout_requests: "view" })).toEqual(nav)
+    expect(visible(nav, { orders: "view" })).toEqual([])
+    expect(visible(nav, { payout_requests: "view" })).toEqual(nav)
   })
 })
