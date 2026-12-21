@@ -74,9 +74,13 @@ export const applyVariantImageLinksStep = createStep(
       ...new Map(links.map((l) => [key(l), l])).values(),
     ]
     // The link table has no unique index on the pair, so only a missing link is
-    // added, once. Undone only where this step changed something: a later
-    // failure must not drop a link that was there before.
-    const added = distinct(toAdd.filter((l) => !linked.has(key(l))))
+    // added, once, and a removal asked for in the same request wins. Undone
+    // only where this step changed something: a later failure must not drop a
+    // link that was there before.
+    const removing = new Set(toRemove.map(key))
+    const added = distinct(
+      toAdd.filter((l) => !linked.has(key(l)) && !removing.has(key(l))),
+    )
     const removed = distinct(toRemove.filter((l) => linked.has(key(l))))
 
     if (added.length) {

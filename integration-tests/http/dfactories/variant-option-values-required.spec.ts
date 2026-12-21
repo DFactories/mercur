@@ -661,6 +661,31 @@ medusaIntegrationTestRunner({
           filters: { id: product.id },
         })
         const [image] = (data[0] as { images: { id: string }[] }).images
+        const linksOf = async () =>
+          (
+            await container
+              .resolve<{
+                raw: (sql: string, bindings: unknown[]) => Promise<{ rows: { image_id: string }[] }>
+              }>(ContainerRegistrationKeys.PG_CONNECTION)
+              .raw(
+                `select image_id from product_variant_product_image where variant_id = ? and deleted_at is null`,
+                [variantId]
+              )
+          ).rows.map((r) => r.image_id)
+
+        // Added and removed in one request: the removal wins, as it always has.
+        const both = await call(
+          api.post(
+            `/vendor/products/${product.id}/variants/${variantId}`,
+            { images: { add: [image.id], remove: [image.id] } },
+            sellerHeaders
+          )
+        )
+        expect(both.status).toEqual(202)
+        const bothId = (both.data.product_change as { id: string }).id
+        expect((await call(api.post(`/admin/product-changes/${bothId}/confirm`, {}, adminHeaders))).status).toEqual(200)
+        expect(await linksOf()).toEqual([])
+
         await container
           .resolve<{
             addImageToVariant: (data: { variant_id: string; image_id: string }[]) => Promise<unknown>
@@ -681,15 +706,7 @@ medusaIntegrationTestRunner({
           200
         )
 
-        const { rows } = await container
-          .resolve<{
-            raw: (sql: string, bindings: unknown[]) => Promise<{ rows: { image_id: string }[] }>
-          }>(ContainerRegistrationKeys.PG_CONNECTION)
-          .raw(
-            `select image_id from product_variant_product_image where variant_id = ? and deleted_at is null`,
-            [variantId]
-          )
-        expect(rows.map((r) => r.image_id)).toEqual([image.id])
+        expect(await linksOf()).toEqual([image.id])
       })
 
       it("refuses an operator's variant that leaves an axis without a value", async () => {
