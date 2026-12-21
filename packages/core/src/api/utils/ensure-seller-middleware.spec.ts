@@ -203,8 +203,8 @@ describe("a seat's rights, from the request to the route guard", () => {
   })
 
   it("gives a seat with no role nothing, whatever the request arrived with", async () => {
-    // R2-36: a token or a session from before the permission layer can still
-    // carry the role of the member's other store.
+    // A token or a session from before the permission layer can still carry
+    // the role of the member's other store.
     const rights = await rightsOf(
       { role_id: null, is_owner: false },
       member({ roles: [SellerRole.SELLER_ADMINISTRATION] })
