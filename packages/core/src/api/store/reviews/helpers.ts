@@ -9,7 +9,11 @@ import {
   ContainerRegistrationKeys,
   MedusaError,
 } from "@medusajs/framework/utils"
-import { ReviewReference, StoreReviewListResponse } from "@mercurjs/types"
+import {
+  ReviewDTO,
+  ReviewReference,
+  StoreReviewListResponse,
+} from "@mercurjs/types"
 
 import customerReview from "../../../links/customer-review"
 import { StoreGetPublicReviewsParamsType } from "./validators"
@@ -62,6 +66,20 @@ export const applyPublicReviewFilters = (
   }
 }
 
+type ReviewWithReviewer = ReviewDTO & {
+  customer?: { first_name?: string | null } | null
+}
+
+// The query returns a linked record's own key beside whatever was asked of it,
+// so a guest's copy is cut back to the reviewer's first name here.
+const withPublicReviewer = ({ customer, ...review }: ReviewWithReviewer) => {
+  if (!customer) {
+    return customer === undefined ? review : { ...review, customer }
+  }
+
+  return { ...review, customer: { first_name: customer.first_name ?? null } }
+}
+
 export const listPublishedReviews = async (
   req: MedusaRequest<StoreGetPublicReviewsParamsType>,
   res: MedusaResponse<StoreReviewListResponse>
@@ -76,7 +94,7 @@ export const listPublishedReviews = async (
   })
 
   res.json({
-    reviews,
+    reviews: (reviews as ReviewWithReviewer[]).map(withPublicReviewer),
     count: metadata!.count,
     offset: metadata!.skip,
     limit: metadata!.take,
