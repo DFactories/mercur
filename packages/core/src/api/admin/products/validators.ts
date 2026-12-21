@@ -259,7 +259,8 @@ export const UpdateProduct = z
     options: z
       .array(z.object({ title: matchText(), values: z.array(matchText()) }))
       .optional(),
-    variants: z.array(UpdateProductVariant).optional(),
+    // No `variants`: Medusa replaces the whole list with it and hard-deletes
+    // every variant left out, offered or not.
     weight: z.number().nullish(),
     length: z.number().nullish(),
     height: z.number().nullish(),
@@ -300,13 +301,13 @@ export const AdminRequestProductChanges = WithAdditionalData(
   RequestProductChanges
 )
 
-const BatchVariantCreateItem = CreateProductVariant
 const BatchVariantUpdateItem = UpdateProductVariant.extend({
   id: z.string(),
 })
 
+// No `create`: Medusa's batch makes variants that track their own stock and
+// may carry no option value. Variants are added one by one through the route.
 const BatchProductVariants = z.object({
-  create: z.array(BatchVariantCreateItem).optional(),
   update: z.array(BatchVariantUpdateItem).optional(),
   delete: z.array(z.string()).optional(),
 })

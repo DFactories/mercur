@@ -59,6 +59,8 @@ export const POST = async (
           weight: rest.weight ?? undefined,
           origin_country: rest.origin_country ?? undefined,
           metadata: rest.metadata ?? undefined,
+          // Stock sits on each store's offer, never on the master variant.
+          manage_inventory: false,
           product_id: productId,
         },
       ],
