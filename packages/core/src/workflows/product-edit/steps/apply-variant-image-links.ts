@@ -67,24 +67,26 @@ export const applyVariantImageLinksStep = createStep(
           where variant_id = any(?) and deleted_at is null`,
         [updates.map((u) => u.variant_id)],
       )
-    const linked = (l: { variant_id: string; image_id: string }) =>
-      present.some(
-        (p) => p.variant_id === l.variant_id && p.image_id === l.image_id,
-      )
+    const key = (l: { variant_id: string; image_id: string }) =>
+      `${l.variant_id} ${l.image_id}`
+    const linked = new Set(present.map(key))
+    const distinct = (links: typeof toAdd) => [
+      ...new Map(links.map((l) => [key(l), l])).values(),
+    ]
+    // The link table has no unique index on the pair, so only a missing link is
+    // added, once. Undone only where this step changed something: a later
+    // failure must not drop a link that was there before.
+    const added = distinct(toAdd.filter((l) => !linked.has(key(l))))
+    const removed = distinct(toRemove.filter((l) => linked.has(key(l))))
 
-    if (toAdd.length) {
-      await productService.addImageToVariant(toAdd)
+    if (added.length) {
+      await productService.addImageToVariant(added)
     }
-    if (toRemove.length) {
-      await productService.removeImageFromVariant(toRemove)
+    if (removed.length) {
+      await productService.removeImageFromVariant(removed)
     }
 
-    // Undone only where this step changed something: a later failure must not
-    // drop a link that was there before.
-    return new StepResponse(void 0, {
-      added: toAdd.filter((l) => !linked(l)),
-      removed: toRemove.filter(linked),
-    })
+    return new StepResponse(void 0, { added, removed })
   },
   async (changed, { container }) => {
     if (!changed) {

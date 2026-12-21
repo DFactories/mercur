@@ -645,6 +645,53 @@ medusaIntegrationTestRunner({
         expect(await linksOf()).toEqual([])
       })
 
+      // The link table has no unique index on the pair.
+      it("links an image a variant already has only once", async () => {
+        const product = await createVendorProduct(api, sellerHeaders, {
+          title: "Link once",
+          status: "proposed",
+          extra: { images: [{ url: "https://example.com/link-once.png" }] },
+        })
+        await api.post(`/admin/products/${product.id}/confirm`, {}, adminHeaders)
+        const variantId = product.variants[0].id
+
+        const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+          entity: "product",
+          fields: ["images.id"],
+          filters: { id: product.id },
+        })
+        const [image] = (data[0] as { images: { id: string }[] }).images
+        await container
+          .resolve<{
+            addImageToVariant: (data: { variant_id: string; image_id: string }[]) => Promise<unknown>
+          }>("product")
+          .addImageToVariant([{ variant_id: variantId, image_id: image.id }])
+
+        const filed = await call(
+          api.post(
+            `/vendor/products/${product.id}/variants/${variantId}`,
+            { images: { add: [image.id, image.id] } },
+            sellerHeaders
+          )
+        )
+        expect(filed.status).toEqual(202)
+
+        const changeId = (filed.data.product_change as { id: string }).id
+        expect((await call(api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders))).status).toEqual(
+          200
+        )
+
+        const { rows } = await container
+          .resolve<{
+            raw: (sql: string, bindings: unknown[]) => Promise<{ rows: { image_id: string }[] }>
+          }>(ContainerRegistrationKeys.PG_CONNECTION)
+          .raw(
+            `select image_id from product_variant_product_image where variant_id = ? and deleted_at is null`,
+            [variantId]
+          )
+        expect(rows.map((r) => r.image_id)).toEqual([image.id])
+      })
+
       it("refuses an operator's variant that leaves an axis without a value", async () => {
         const { result } = await createProductsWorkflow(container).run({
           input: {
