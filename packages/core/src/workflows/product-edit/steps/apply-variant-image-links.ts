@@ -1,4 +1,4 @@
-import { Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
 export type VariantImageLinks = {
@@ -55,6 +55,23 @@ export const applyVariantImageLinksStep = createStep(
       }
     }
 
+    const { rows: present } = await container
+      .resolve<{
+        raw: (
+          sql: string,
+          bindings: unknown[],
+        ) => Promise<{ rows: Array<{ variant_id: string; image_id: string }> }>
+      }>(ContainerRegistrationKeys.PG_CONNECTION)
+      .raw(
+        `select variant_id, image_id from product_variant_product_image
+          where variant_id = any(?) and deleted_at is null`,
+        [updates.map((u) => u.variant_id)],
+      )
+    const linked = (l: { variant_id: string; image_id: string }) =>
+      present.some(
+        (p) => p.variant_id === l.variant_id && p.image_id === l.image_id,
+      )
+
     if (toAdd.length) {
       await productService.addImageToVariant(toAdd)
     }
@@ -62,6 +79,25 @@ export const applyVariantImageLinksStep = createStep(
       await productService.removeImageFromVariant(toRemove)
     }
 
-    return new StepResponse(void 0)
+    // Undone only where this step changed something: a later failure must not
+    // drop a link that was there before.
+    return new StepResponse(void 0, {
+      added: toAdd.filter((l) => !linked(l)),
+      removed: toRemove.filter(linked),
+    })
+  },
+  async (changed, { container }) => {
+    if (!changed) {
+      return
+    }
+    const productService = container.resolve(
+      Modules.PRODUCT,
+    ) as unknown as VariantImageCapableProductService
+    if (changed.added.length) {
+      await productService.removeImageFromVariant(changed.added)
+    }
+    if (changed.removed.length) {
+      await productService.addImageToVariant(changed.removed)
+    }
   },
 )

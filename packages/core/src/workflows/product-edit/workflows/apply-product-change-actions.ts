@@ -22,6 +22,7 @@ import {
 import {
   applyVariantImageLinksStep,
   checkOfferedRemovalsStep,
+  snapshotProductUpdatesStep,
   updateProductChangeActionsStep,
   validateVariantCombinationsStep,
   validateRequestedImageLinksStep,
@@ -345,6 +346,12 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
         })),
       })
     })
+
+    snapshotProductUpdatesStep(
+      transform({ buckets }, ({ buckets }) => ({
+        products: buckets.productUpdates,
+      })),
+    )
 
     when({ buckets }, ({ buckets }) => buckets.productUpdates.length > 0).then(
       () => {

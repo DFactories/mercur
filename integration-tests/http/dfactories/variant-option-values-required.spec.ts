@@ -480,6 +480,171 @@ medusaIntegrationTestRunner({
         expect((variant.options ?? []).map((o) => o.value)).toEqual(["__default__"])
       })
 
+      // The product update is written before the variants, and Medusa's batch
+      // rollback reverts its columns only.
+      it("puts back everything the request's product update wrote when a variant write fails on confirm", async () => {
+        const product = await createVendorProduct(api, sellerHeaders, {
+          title: "Rollback all",
+          status: "proposed",
+          attributes: [{ title: "Size", values: ["A", "B", "C"], is_variant_axis: true }],
+          variants: [{ title: "Size A", options: { Size: "A" } }],
+          extra: {
+            images: [
+              { url: "https://example.com/rollback-a.png" },
+              { url: "https://example.com/rollback-b.png" },
+            ],
+            metadata: { origin: "factory" },
+          },
+        })
+        await api.post(`/admin/products/${product.id}/confirm`, {}, adminHeaders)
+
+        const query = container.resolve(ContainerRegistrationKeys.QUERY)
+        const knex = container.resolve<{
+          raw: (sql: string, bindings: unknown[]) => Promise<{ rows: { image_id: string }[] }>
+        }>(ContainerRegistrationKeys.PG_CONNECTION)
+        const productState = async () => {
+          const { data } = await query.graph({
+            entity: "product",
+            fields: ["title", "metadata", "tags.id", "categories.id", "images.id", "images.url"],
+            filters: { id: product.id },
+          })
+          const [p] = data as {
+            title: string
+            metadata: Record<string, unknown> | null
+            tags?: { id: string }[]
+            categories?: { id: string }[]
+            images?: { id: string; url: string }[]
+          }[]
+          const { rows } = await knex.raw(
+            `select image_id from product_variant_product_image where variant_id = ? and deleted_at is null`,
+            [product.variants[0].id]
+          )
+          return {
+            title: p.title,
+            metadata: p.metadata,
+            tags: (p.tags ?? []).map((t) => t.id),
+            categories: (p.categories ?? []).map((c) => c.id),
+            images: (p.images ?? []).map((i) => `${i.id} ${i.url}`).sort(),
+            variantImages: rows.map((r) => r.image_id),
+          }
+        }
+
+        const images = (await productState()).images.map((i) => {
+          const [id, url] = i.split(" ")
+          return { id, url }
+        })
+        const linked = images.find((i) => i.url.endsWith("rollback-a.png"))!
+        const kept = images.find((i) => i.url.endsWith("rollback-b.png"))!
+        await container
+          .resolve<{
+            addImageToVariant: (data: { variant_id: string; image_id: string }[]) => Promise<unknown>
+          }>("product")
+          .addImageToVariant([{ variant_id: product.variants[0].id, image_id: linked.id }])
+        const before = await productState()
+        expect(before.variantImages).toEqual([linked.id])
+
+        const filed = await call(
+          api.post(
+            `/vendor/products/${product.id}/variants`,
+            { title: "Store B", sku: "ROLLBACK-SKU", options: { Size: "B" } },
+            sellerHeaders
+          )
+        )
+        expect(filed.status).toEqual(202)
+        const tag = (await api.post(`/admin/product-tags`, { value: "rollback-tag" }, adminHeaders)).data
+          .product_tag as { id: string }
+        const category = (
+          await api.post(`/admin/product-categories`, { name: "Rollback category", is_active: true }, adminHeaders)
+        ).data.product_category as { id: string }
+        const edited = await call(
+          api.post(
+            `/vendor/products/${product.id}`,
+            {
+              title: "Renamed by the store",
+              tags: [{ id: tag.id }],
+              categories: [{ id: category.id }],
+              images: [kept],
+              metadata: { origin: "factory", added: "by the store" },
+            },
+            sellerHeaders
+          )
+        )
+        expect(edited.status).toEqual(202)
+
+        await api.post(
+          `/admin/products/${product.id}/variants`,
+          { title: "Operator C", sku: "ROLLBACK-SKU", options: { Size: "C" } },
+          adminHeaders
+        )
+
+        const changeId = (filed.data.product_change as { id: string }).id
+        const refused = await call(api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders))
+        expect(refused.status).toEqual(400)
+        expect(refused.data.message).toEqual("Product variant with sku: ROLLBACK-SKU, already exists.")
+
+        expect(await productState()).toEqual(before)
+      })
+
+      it("takes back the request's variant image links when a later write fails on confirm", async () => {
+        const product = await createVendorProduct(api, sellerHeaders, {
+          title: "Rollback links",
+          status: "proposed",
+          attributes: [{ title: "Size", values: ["A", "B", "C"], is_variant_axis: true }],
+          variants: [{ title: "Size A", options: { Size: "A" } }],
+          extra: { images: [{ url: "https://example.com/links-a.png" }] },
+        })
+        await api.post(`/admin/products/${product.id}/confirm`, {}, adminHeaders)
+        const variantId = product.variants[0].id
+
+        const { data } = await container.resolve(ContainerRegistrationKeys.QUERY).graph({
+          entity: "product",
+          fields: ["images.id"],
+          filters: { id: product.id },
+        })
+        const [image] = (data[0] as { images: { id: string }[] }).images
+        const linksOf = async () =>
+          (
+            await container
+              .resolve<{
+                raw: (sql: string, bindings: unknown[]) => Promise<{ rows: { image_id: string }[] }>
+              }>(ContainerRegistrationKeys.PG_CONNECTION)
+              .raw(
+                `select image_id from product_variant_product_image where variant_id = ? and deleted_at is null`,
+                [variantId]
+              )
+          ).rows.map((r) => r.image_id)
+
+        const filed = await call(
+          api.post(
+            `/vendor/products/${product.id}/variants/${variantId}`,
+            { images: { add: [image.id] } },
+            sellerHeaders
+          )
+        )
+        expect(filed.status).toEqual(202)
+        const size = await sizeOf(product.id)
+        const trimmed = await call(
+          api.post(
+            `/vendor/products/${product.id}/attributes/batch`,
+            { update: [{ id: size.id, remove: [size.values.find((v) => v.name === "C")!.id] }] },
+            sellerHeaders
+          )
+        )
+        expect(trimmed.status).toEqual(202)
+
+        await api.post(
+          `/admin/products/${product.id}/variants`,
+          { title: "Operator C", options: { Size: "C" } },
+          adminHeaders
+        )
+
+        const changeId = (filed.data.product_change as { id: string }).id
+        const refused = await call(api.post(`/admin/product-changes/${changeId}/confirm`, {}, adminHeaders))
+        expect(refused.status).toEqual(400)
+
+        expect(await linksOf()).toEqual([])
+      })
+
       it("refuses an operator's variant that leaves an axis without a value", async () => {
         const { result } = await createProductsWorkflow(container).run({
           input: {
