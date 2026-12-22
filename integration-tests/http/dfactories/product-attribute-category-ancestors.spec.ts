@@ -1,6 +1,6 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
-import { Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createProductAttributesWorkflow } from "@mercurjs/core/workflows"
 import {
   adminHeaders,
@@ -76,6 +76,7 @@ medusaIntegrationTestRunner({
                 name: "نوع پلیمر",
                 handle: "polymer",
                 type: "single_select",
+                values: [{ name: "PP", rank: 0 }],
                 is_active: true,
                 category_ids: [foodContainersId],
               },
@@ -83,6 +84,7 @@ medusaIntegrationTestRunner({
                 name: "Meal box only",
                 handle: "meal-box-only",
                 type: "single_select",
+                values: [{ name: "PP", rank: 0 }],
                 is_active: true,
                 category_ids: [mealBoxesId],
               },
@@ -90,6 +92,7 @@ medusaIntegrationTestRunner({
                 name: "Label only",
                 handle: "label-only",
                 type: "single_select",
+                values: [{ name: "PP", rank: 0 }],
                 is_active: true,
                 category_ids: [labelsId],
               },
@@ -152,6 +155,48 @@ medusaIntegrationTestRunner({
           expect.arrayContaining(["polymer", "meal-box-only", "material"])
         )
         expect(handles(response)).not.toContain("label-only")
+      })
+
+      it("lets a product of a leaf take its parent's attribute, and refuses another branch's", async () => {
+        const attributes = await appContainer
+          .resolve(ContainerRegistrationKeys.QUERY)
+          .graph({
+            entity: "product_attribute",
+            fields: ["id", "handle", "values.id"],
+            filters: { handle: ["polymer", "meal-box-only", "label-only"] },
+          })
+        const add = (handle: string) => {
+          const attribute = attributes.data.find((a) => a.handle === handle)!
+          return {
+            add: [{ id: attribute.id, value_ids: [attribute.values![0]!.id] }],
+          }
+        }
+        const {
+          data: { product },
+        } = await api.post(
+          "/vendor/products",
+          {
+            title: "Meal box",
+            status: "draft",
+            categories: [{ id: mealBoxesId }],
+            variants: [{ title: "Default" }],
+          },
+          vendorHeaders
+        )
+        const save = (handle: string) =>
+          api
+            .post(
+              `/vendor/products/${product.id}/attributes/batch`,
+              add(handle),
+              vendorHeaders
+            )
+            .catch((e) => e.response)
+
+        expect((await save("polymer")).status).toEqual(202)
+        expect((await save("meal-box-only")).status).toEqual(202)
+        expect((await save("label-only")).data.message).toContain(
+          "do not belong to the product's category"
+        )
       })
     })
   },

@@ -24,6 +24,7 @@ import {
   ProductChangeDTO,
 } from "@mercurjs/types"
 
+import { categoryIdsWithAncestors } from "../../../api/utils/filter-attributes-by-category-link"
 import {
   SCALAR_VALUE_TYPES,
   validateProductAttributesCategoryStep,
@@ -228,6 +229,7 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
       fields: [
         "id",
         "categories.id",
+        "categories.mpath",
         "product_attribute_values.id",
         "product_attribute_values.name",
         "product_attribute_values.attribute.id",
@@ -256,7 +258,14 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
             ].filter((id) => !linkedAttributeIds.has(id)),
           )
           return {
-            product_category_ids: (product?.categories ?? []).map((c) => c.id),
+            // An attribute linked to a parent category fits everything below it, as
+            // in the list the form offers (`categoryIdsWithAncestors`).
+            product_category_ids: [
+              ...categoryIdsWithAncestors(
+                (product?.categories ?? []).map((c) => c.id),
+                product?.categories ?? [],
+              ),
+            ],
             attributes: (touchedAttributes as ProductAttributeDTO[])
               .filter((a) => newAttributeIds.has(a.id))
               .map((a) => ({
