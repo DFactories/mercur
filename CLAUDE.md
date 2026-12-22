@@ -11,6 +11,18 @@
 - **Design → code (Figma)**: when the task is turning a Figma design into dashboard UI code — the user shares a `figma.com` URL, selects a Figma node, or asks to "convert / implement / build this design / screen / mockup" in `packages/admin` or `packages/vendor` — load the `figma-ui` skill at `.claude/skills/figma-ui/SKILL.md` first. It reads the design from the Figma MCP (`get_screenshot` as the source of truth, `get_metadata` for structure) and maps it onto the design-system conventions in its `references/` (`components.md`, `spacing.md`, `patterns.md`) before writing JSX. Gate: `bun run lint` + `bun run build` stay green.
 - **Review (`/mercur-review`)**: before opening a PR, or when asked to review / QA a change or make it "match Medusa", load `.claude/skills/mercur-review/SKILL.md`. It runs independent reviewer agents (Medusa patterns, dashboard patterns, technical QA, security, taste) against `references/`, triages findings into actionable / nit / ambiguous, fixes the actionable ones, verifies them by running checks, and loops up to 3 rounds.
 
+## Mercur and Medusa documentation (non-negotiable)
+
+Decided by the user on 2026-12-23: nothing is built, changed or debugged against the official documentation. Before any work that touches Mercur or Medusa:
+
+1. **Look it up.** Search the `mercur` MCP server (`.mcp.json`; in the Claude apps the same server is the connector "MercurJS Documentation"), and the `medusa` MCP server for the framework underneath. Read the full page, not only the search excerpt.
+2. **Load the skill.** `mercur` for the marketplace model and the public contracts that projects rely on; `mercur-review` before a pull request; Medusa's `building-with-medusa` (from `medusajs/medusa-agent-skills`) for modules, workflows, links and routes.
+3. **Check the version.** The documentation describes the newest release. The installed one is in `node_modules/@mercurjs/core/package.json` and `node_modules/@medusajs/medusa/package.json`; when they differ, the installed code decides.
+
+**Our own decisions win over the documentation.** They are the commits on top of the upstream tag this branch starts from, their tests under `integration-tests/http/dfactories/`, and `.claude/lessons.md`. When code differs from the documentation and you find no recorded reason, ask the user; do not "fix" it toward the documentation on your own.
+
+Skill source: `mercurjs/skills` at `c078c7f0` (MIT). To refresh, copy the folder again and read the diff before committing.
+
 ## Project Overview
 
 Mercur.js is open source marketplace platform repository built using Medusa.js + Typescript + React. It adds a marketplace layer on top of Medusa.js. This repository is designed for long-running coding-agent work. The goal is not to maximize raw code output. The goal is to leave the repo in a state where the next session can continue without guessing.
