@@ -297,6 +297,66 @@ medusaIntegrationTestRunner({
                 expect(SELLER_B_TOTAL - 2000).toBeGreaterThan(0)
             })
 
+            it("shows each store what its own order was paid and refunded, and no debt", async () => {
+                const { paymentId, orderOf } = await checkout([
+                    sellerA.offer.id,
+                    sellerB.offer.id,
+                ])
+                const shown = async (seller: any) => {
+                    const { order } = (
+                        await api.get(
+                            `/vendor/orders/${orderOf(seller)}`,
+                            seller.headers
+                        )
+                    ).data
+                    const { orders } = (
+                        await api.get(`/vendor/orders`, seller.headers)
+                    ).data
+                    const read = (o: any) => {
+                        const [collection] = o.payment_collections
+                        const [payment] = collection.payments
+                        return {
+                            total: o.total,
+                            captured: collection.captured_amount,
+                            refunded: collection.refunded_amount,
+                            payment: payment.amount,
+                            refunds: payment.refunds.map((r: any) => r.amount),
+                            transactions: o.transactions,
+                        }
+                    }
+                    expect(read(orders[0])).toEqual(read(order))
+                    return read(order)
+                }
+
+                await refund(
+                    paymentId,
+                    { order_id: orderOf(sellerA) },
+                    adminHeaders
+                )
+                await refund(
+                    paymentId,
+                    { amount: 1500, order_id: orderOf(sellerB) },
+                    adminHeaders
+                )
+
+                expect(await shown(sellerA)).toEqual({
+                    total: 0,
+                    captured: SELLER_A_TOTAL,
+                    refunded: SELLER_A_TOTAL,
+                    payment: SELLER_A_TOTAL,
+                    refunds: [SELLER_A_TOTAL],
+                    transactions: undefined,
+                })
+                expect(await shown(sellerB)).toEqual({
+                    total: SELLER_B_TOTAL - 1500,
+                    captured: SELLER_B_TOTAL,
+                    refunded: 1500,
+                    payment: SELLER_B_TOTAL,
+                    refunds: [1500],
+                    transactions: undefined,
+                })
+            })
+
             it("refuses a refund of the cart's payment that names no order, or an order it does not pay", async () => {
                 const { paymentId, orderOf } = await checkout([
                     sellerA.offer.id,

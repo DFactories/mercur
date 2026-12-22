@@ -30,20 +30,34 @@ type VendorOrderPaymentCollection = AmountRecord & {
 type VendorOrder = Parameters<typeof normalizeOrderPaymentCollections>[0] & {
   total?: BigNumberInput
   currency_code?: string
+  transactions?:
+    | {
+        reference?: string | null
+        reference_id?: string | null
+        amount: BigNumberInput
+      }[]
+    | null
 }
 
 const COLLECTION_AMOUNT_FIELDS = [
   "amount",
   "authorized_amount",
   "captured_amount",
-  "refunded_amount",
 ]
 
-// The order total sizes the seller's share of a cart payment it still shares
-// with the other sellers' orders, whatever `fields` the caller sent.
+// The order's own payments, or its total before it is paid, size the seller's
+// share of a cart payment it still shares with the other sellers' orders,
+// whatever `fields` the caller sent.
 export const withVendorOrderPaymentFields = (fields: string[]): string[] =>
   withCartPaymentCollectionFields(
-    deduplicate([...fields, "total", "currency_code"])
+    deduplicate([
+      ...fields,
+      "total",
+      "currency_code",
+      "transactions.reference",
+      "transactions.reference_id",
+      "transactions.amount",
+    ])
   )
 
 const scaleAmounts = (
@@ -63,7 +77,8 @@ const scaleAmounts = (
 
 // Until its capture is split, an order is paid through the cart's payment
 // collection, which carries every seller's share of the purchase. A seller
-// sees that collection scaled down to its own order.
+// sees that collection scaled down to its own order. A return, a refund or an
+// edit lowers the order total but not what the buyer paid for the order.
 const scopeSharedCollectionToOrder = (
   collection: VendorOrderPaymentCollection,
   order: VendorOrder
@@ -71,11 +86,17 @@ const scopeSharedCollectionToOrder = (
   const collectionAmount = MathBN.convert(
     (collection.raw_amount ?? collection.amount ?? 0) as BigNumberInput
   )
-  const orderTotal = MathBN.min(
-    MathBN.max(MathBN.convert(order.total ?? 0), 0),
+  const booked = (reference: string) =>
+    (order.transactions ?? []).filter((t) => t.reference === reference)
+  const paid = booked("capture").reduce(
+    (sum, { amount }) => MathBN.add(sum, amount),
+    MathBN.convert(0)
+  )
+  const share = MathBN.min(
+    MathBN.gt(paid, 0) ? paid : MathBN.max(order.total ?? 0, 0),
     collectionAmount
   )
-  const weights = [orderTotal, MathBN.sub(collectionAmount, orderTotal)]
+  const weights = [share, MathBN.sub(collectionAmount, share)]
   const decimalDigits = getCurrencyDecimalDigits(order.currency_code)
 
   const toShare = (amount: BigNumberInput) =>
@@ -85,14 +106,27 @@ const scopeSharedCollectionToOrder = (
 
   scaleAmounts(collection, COLLECTION_AMOUNT_FIELDS, toShare)
 
+  // Each refund is booked on the one order it pays back.
+  const refunds = new Map(
+    booked("refund").map(({ reference_id, amount }) => [
+      reference_id,
+      MathBN.abs(amount),
+    ])
+  )
+  scaleAmounts(collection, ["refunded_amount"], () =>
+    MathBN.sum(...refunds.values()).toNumber()
+  )
+
   for (const payment of collection.payments ?? []) {
     scaleAmounts(payment, ["amount"], toShare)
     payment.captures?.forEach((capture) =>
       scaleAmounts(capture, ["amount"], toShare)
     )
-    payment.refunds?.forEach((refund) =>
-      scaleAmounts(refund, ["amount"], toShare)
-    )
+    payment.refunds = payment.refunds?.filter((refund) => {
+      const amount = refunds.get(refund.id as string)
+      if (amount) scaleAmounts(refund, ["amount"], () => amount.toNumber())
+      return !!amount
+    })
   }
 
   collection.payment_sessions?.forEach((session) =>
@@ -122,6 +156,8 @@ export const normalizeVendorOrderPayments = <T extends VendorOrder>(
       delete session.context
     })
   }
+
+  delete order.transactions
 
   return order
 }
