@@ -1621,7 +1621,7 @@ export function getRouteMap({
                 errorElement: <ErrorBoundary />,
                 handle: {
                   breadcrumb: () => t("notificationSettings.domain"),
-                  permissions: "notifications:view",
+                  permissions: "notification_settings:view",
                 },
                 lazy: () => import("./pages/notification-settings"),
               },

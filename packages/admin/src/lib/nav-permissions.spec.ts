@@ -149,6 +149,26 @@ describe("nav permissions", () => {
         isNavItemVisible({ to: "/settings/users" }, allow("users:view"))
       ).toBe(true)
     })
+
+    it("gates the notification settings by their own right, in the sidebar and on the route", () => {
+      // `notifications:view` is the bell; GET /admin/notification-settings asks
+      // for `notification_settings:view`.
+      const entry = { to: "/settings/notifications" }
+      expect(isNavItemVisible(entry, allow("notifications:view"))).toBe(false)
+      expect(isNavItemVisible(entry, allow("notification_settings:view"))).toBe(
+        true
+      )
+
+      const routeMap = readFileSync(
+        join(__dirname, "../get-route-map.tsx"),
+        "utf8"
+      )
+      const [, onRoute] =
+        routeMap.match(
+          /path: "notifications",[\s\S]{0,400}?permissions: "([^"]+)"/
+        ) ?? []
+      expect(onRoute).toBe(permissionForPath(entry.to))
+    })
   })
 })
 
