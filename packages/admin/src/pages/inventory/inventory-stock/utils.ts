@@ -26,7 +26,7 @@ export const getItemSellerIds = (item: StockGridItem): Set<string> => {
   }
 
   for (const offer of item.offers ?? []) {
-    if (offer.seller_id) {
+    if (offer?.seller_id) {
       ids.add(offer.seller_id)
     }
   }

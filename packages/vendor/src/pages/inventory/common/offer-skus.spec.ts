@@ -15,6 +15,10 @@ describe("offerSkus", () => {
     ).toBe("A، B")
   })
 
+  it("passes over an offer that was deleted, which the API answers as null", () => {
+    expect(offerSkus({ offers: [null, { sku: "A" }] })).toBe("A")
+  })
+
   it("is empty without offers", () => {
     expect(offerSkus({ offers: null })).toBe("")
   })

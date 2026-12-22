@@ -6,15 +6,17 @@ import { SidebarLink } from "@components/common/sidebar-link/sidebar-link"
 import { Thumbnail } from "@components/common/thumbnail"
 
 type AssociatedOffersSectionProps = {
-  offers?: OfferDTO[] | null
+  offers?: (OfferDTO | null)[] | null
 }
 
 export const AssociatedOffersSection = ({
   offers,
 }: AssociatedOffersSectionProps) => {
   const { t } = useTranslation()
+  // A deleted offer keeps its link to the item, and the API answers it as null.
+  const live = offers?.filter((offer) => offer !== null)
 
-  if (!offers?.length) {
+  if (!live?.length) {
     return null
   }
 
@@ -25,7 +27,7 @@ export const AssociatedOffersSection = ({
           {t("inventory.associatedOffers")}
         </Heading>
       </div>
-      {offers.map((offer) => {
+      {live.map((offer) => {
         const variantTitle = offer.product_variant?.title
         const productTitle = offer.product_variant?.product?.title
         const label = variantTitle || offer.sku
