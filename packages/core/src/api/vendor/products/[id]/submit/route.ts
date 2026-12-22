@@ -6,7 +6,10 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { HttpTypes } from "@mercurjs/types"
 
 import { submitProductForReviewWorkflow } from "../../../../../workflows/product/workflows/submit-product-for-review"
-import { enrichProductAttributes } from "../../../../utils"
+import {
+  enrichProductAttributes,
+  withInternalAttributeFlag,
+} from "../../../../utils"
 
 /**
  * POST /vendor/products/:id/submit — send a draft or rejected product in for
@@ -29,11 +32,11 @@ export const POST = async (
     data: [product],
   } = await query.graph({
     entity: "product",
-    fields: req.queryConfig.fields,
+    fields: withInternalAttributeFlag(req.queryConfig.fields),
     filters: { id: req.params.id },
   })
 
-  await enrichProductAttributes(req.scope, [product])
+  await enrichProductAttributes(req.scope, [product], { hideInternal: true })
 
   res.json({ product })
 }

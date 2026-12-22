@@ -9,6 +9,7 @@ import {
 
 import {
   enrichProductAttributes,
+  withInternalAttributeFlag,
   withoutLinkedAttributeValues,
   enrichProductVariantAttributes,
   withVariantPriceSetField,
@@ -48,7 +49,9 @@ export const GET = async (req: MedusaStoreRequest, res: MedusaResponse) => {
   } = await query.graph(
     {
       entity: "product",
-      fields: withoutLinkedAttributeValues(req.queryConfig.fields),
+      fields: withInternalAttributeFlag(
+        withoutLinkedAttributeValues(req.queryConfig.fields)
+      ),
       filters: { ...productFilters, id: req.params.id },
     },
     {

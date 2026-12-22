@@ -172,6 +172,21 @@ export const withoutLinkedAttributeValues = (fields: string[]): string[] =>
   fields.filter((field) => !field.includes(LINKED_ATTRIBUTE_VALUES))
 
 /**
+ * `hideInternal` can only drop what it can tell apart, so a request that names
+ * its own attribute fields still loads the flag; the answer leaves it out.
+ */
+export const withInternalAttributeFlag = (fields: string[]): string[] => [
+  ...new Set([
+    ...fields,
+    ...["product_attribute_values.attribute", "scoped_attributes"]
+      .filter((relation) =>
+        fields.some((field) => field.includes(relation.split(".")[0]))
+      )
+      .map((relation) => `${relation}.is_internal`),
+  ]),
+]
+
+/**
  * A global (non-scoped) attribute's full value set is resolved here, for every
  * product in the page at once, with one `product_attribute_value` read.
  */

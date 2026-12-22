@@ -175,6 +175,25 @@ medusaIntegrationTestRunner({
         const listed = list.data.products.find((p: any) => p.id === product.id)
         expect(listed).toBeDefined()
         expect(attributeIdsOf(listed)).not.toContain(hidden.id)
+
+        // A caller that names its own fields does not ask for the flag.
+        const own =
+          "fields=id,product_attribute_values.name,product_attribute_values.attribute.name"
+        const narrow = [
+          (await api.get(`/vendor/products/${product.id}?${own}`, sellerHeaders))
+            .data.product,
+          (
+            await api.get(`/vendor/products?${own}`, sellerHeaders)
+          ).data.products.find((p: any) => p.id === product.id),
+        ]
+        for (const read of narrow) {
+          expect(
+            read.product_attribute_values.map((v: any) => v.name),
+          ).toEqual(["Red"])
+          expect(read.product_attribute_values[0].attribute).not.toHaveProperty(
+            "is_internal",
+          )
+        }
       })
 
       it("rejects batch add / update / remove that reference an internal attribute", async () => {

@@ -6,6 +6,7 @@ import {
   enrichProductAttributes,
   enrichProductVariantAttributes,
   listProducts,
+  withInternalAttributeFlag,
   withoutLinkedAttributeValues,
   withVariantPriceSetField,
   wrapProductVariantsWithOfferPrice,
@@ -32,7 +33,9 @@ export const GET = async (req: MedusaStoreRequest, res: MedusaResponse) => {
   const { products, count, estimate_count, offset, limit } = await listProducts(
     req.scope,
     {
-      fields: withoutLinkedAttributeValues(req.queryConfig.fields),
+      fields: withInternalAttributeFlag(
+        withoutLinkedAttributeValues(req.queryConfig.fields)
+      ),
       filters: productFilters,
       pagination: req.queryConfig.pagination,
       locale: req.locale,

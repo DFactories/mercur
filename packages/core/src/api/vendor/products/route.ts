@@ -15,6 +15,7 @@ import {
   assertProductAttributesNotInternal,
   enrichProductAttributes,
   listProducts,
+  withInternalAttributeFlag,
   withoutLinkedAttributeValues,
   wrapProductVariantsWithOffers,
 } from "../../utils"
@@ -42,7 +43,9 @@ export const GET = async (
   const { products, count, estimate_count, offset, limit } = await listProducts<
     HttpTypes.VendorProductListResponse["products"][number]
   >(req.scope, {
-    fields: withoutLinkedAttributeValues(req.queryConfig.fields),
+    fields: withInternalAttributeFlag(
+      withoutLinkedAttributeValues(req.queryConfig.fields)
+    ),
     filters: req.filterableFields,
     pagination: req.queryConfig.pagination,
     cache: { ttl: 60, tags: ["LinkProductSeller:list:*"] },
@@ -107,7 +110,9 @@ export const POST = async (
     data: [product],
   } = await query.graph({
     entity: "product",
-    fields: withoutLinkedAttributeValues(req.queryConfig.fields),
+    fields: withInternalAttributeFlag(
+      withoutLinkedAttributeValues(req.queryConfig.fields)
+    ),
     filters: { id: createdId },
   })
 

@@ -14,6 +14,7 @@ import { productEditDeleteProductWorkflow } from "../../../../workflows/product-
 import { productEditUpdateProductWorkflow } from "../../../../workflows/product-edit/workflows/product-edit-update-product"
 import {
   enrichProductAttributes,
+  withInternalAttributeFlag,
   withoutLinkedAttributeValues,
   enrichProductVariantAttributes,
   wrapProductVariantsWithOffers,
@@ -45,7 +46,9 @@ export const GET = async (
     data: [product],
   } = await query.graph({
     entity: "product",
-    fields: withoutLinkedAttributeValues(req.queryConfig.fields),
+    fields: withInternalAttributeFlag(
+      withoutLinkedAttributeValues(req.queryConfig.fields)
+    ),
     filters: { id: req.params.id },
   })
 
