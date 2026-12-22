@@ -14,6 +14,7 @@ import { uploadRichTextImage } from "@lib/upload-rich-text-image";
 import {
   FormExtensionZone,
   RichTextEditor,
+  isSameRichText,
   plainTextToHtml,
   useExtendableForm,
 } from "@mercurjs/dashboard-shared";
@@ -57,7 +58,10 @@ export const EditProductForm = ({ product }: EditProductFormProps) => {
     const additional_data = data.additional_data;
 
     const payload = {
-      description,
+      // An untouched description would be filed as a change of its own.
+      ...(isSameRichText(description, product.description)
+        ? {}
+        : { description }),
       discountable,
       subtitle: subtitle || null,
       title,

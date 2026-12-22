@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest"
 
-import { isHtml, plainTextToHtml } from "./rich-text"
+import { isHtml, isSameRichText, plainTextToHtml } from "./rich-text"
 
 describe("rich-text helpers", () => {
   test("isHtml detects markup only", () => {
@@ -16,5 +16,19 @@ describe("rich-text helpers", () => {
     )
     expect(plainTextToHtml("<p>already</p>")).toBe("<p>already</p>")
     expect(plainTextToHtml(undefined)).toBe("")
+  })
+})
+
+describe("isSameRichText", () => {
+  test("takes the HTML the editor starts from as the stored plain text", () => {
+    const stored = "First line\nsecond line\n\nAnother <paragraph"
+    expect(isSameRichText(plainTextToHtml(stored), stored)).toBe(true)
+    expect(isSameRichText("<p>Stored as HTML</p>", "<p>Stored as HTML</p>")).toBe(true)
+    expect(isSameRichText("", null)).toBe(true)
+  })
+
+  test("sees an edit, and a description that was emptied", () => {
+    expect(isSameRichText("<p>First line!</p>", "First line")).toBe(false)
+    expect(isSameRichText("", "First line")).toBe(false)
   })
 })

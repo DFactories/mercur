@@ -1,6 +1,6 @@
 import { HttpTypes } from "@medusajs/types";
 import { Button, Input, Select, Text, toast } from "@medusajs/ui";
-import { RichTextEditor, plainTextToHtml } from "@mercurjs/dashboard-shared";
+import { RichTextEditor, isSameRichText, plainTextToHtml } from "@mercurjs/dashboard-shared";
 
 import { useTranslation } from "react-i18next";
 import * as zod from "zod";
@@ -58,7 +58,8 @@ export const EditProductForm = ({ product }: EditProductFormProps) => {
   const handleSubmit = form.handleSubmit(async (data) => {
     const { title, discountable, handle, status, ...optional } = data;
 
-    const nullableData = transformNullableFormData(optional);
+    const { description, ...nullableData } =
+      transformNullableFormData(optional);
 
     await mutateAsync(
       {
@@ -67,6 +68,10 @@ export const EditProductForm = ({ product }: EditProductFormProps) => {
         handle,
         status: status as HttpTypes.AdminProductStatus,
         ...nullableData,
+        // An untouched description would be stored rewritten.
+        ...(isSameRichText(optional.description, product.description)
+          ? {}
+          : { description }),
       },
       {
         onSuccess: ({ product }) => {

@@ -29,6 +29,15 @@ const escapeHtml = (value: string) =>
 export const isHtml = (value?: string | null): boolean =>
   !!value && HTML_TAG_REGEX.test(value)
 
+/**
+ * Whether the editor's value is the stored one, untouched: the editor starts
+ * from the HTML form of a plain-text value.
+ */
+export const isSameRichText = (
+  edited?: string | null,
+  stored?: string | null
+): boolean => (edited ?? "") === plainTextToHtml(stored)
+
 export const plainTextToHtml = (value?: string | null): string => {
   if (!value) {
     return ""
