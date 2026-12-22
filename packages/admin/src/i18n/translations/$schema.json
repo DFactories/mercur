@@ -14479,6 +14479,9 @@
             "requestEditsMissingVariant": {
               "type": "string"
             },
+            "requestVariantValuesStale": {
+              "type": "string"
+            },
             "variantOnSale": {
               "type": "string"
             },
