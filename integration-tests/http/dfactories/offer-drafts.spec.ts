@@ -361,6 +361,29 @@ medusaIntegrationTestRunner({
             })
           )
         })
+
+        it("names the product and the store of a row that has only drafts, beside a row with an offer", async () => {
+          await draftFor(b, product.variants[0].id)
+          const rows = (
+            await api.get(
+              `/admin/offers?group_by_seller=true&fields=id,seller_id,offer_ids,product.id,product.title,product.categories.id,seller.id,seller.name`,
+              adminHeaders
+            )
+          ).data.offers
+
+          expect(rows.find((row: { seller_id: string }) => row.seller_id === b.id)).toMatchObject({
+            offer_ids: [],
+            product: { id: product.id, title: "Master product", categories: [] },
+            seller: { id: b.id, name: "Store B" },
+          })
+          for (const row of rows) {
+            expect(row).toMatchObject({
+              product: { title: expect.any(String) },
+              seller: { name: expect.any(String) },
+            })
+            expect(row).not.toHaveProperty("draft_product")
+          }
+        })
       })
 
       describe("isolation", () => {
