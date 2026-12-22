@@ -50,6 +50,7 @@
     "no": "No",
     "noRecordsFound": "No records found",
     "typeToConfirm": "Please type {val} to confirm:",
+    "loading": "Loading",
     "noResultsTitle": "No results",
     "noResultsMessage": "Try changing the filters or search query",
     "noSearchResults": "No search results",

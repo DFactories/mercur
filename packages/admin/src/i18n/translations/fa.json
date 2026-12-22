@@ -191,6 +191,7 @@
     "areYouSure": "آیا مطمئنید؟",
     "noRecordsFound": "هیچ موردی پیدا نشد",
     "typeToConfirm": "لطفاً برای تایید {val} را تایپ کنید:",
+    "loading": "در حال بارگذاری",
     "noResultsTitle": "نتیجه‌ای یافت نشد",
     "noResultsMessage": "لطفاً فیلترها یا عبارت جستجو را تغییر دهید",
     "noSearchResults": "هیچ نتیجه‌ای برای جستجو پیدا نشد",
