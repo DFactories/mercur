@@ -163,6 +163,22 @@ medusaIntegrationTestRunner({
         expect(await liveOfferIds(rival.id)).toEqual([rivalOffer.id])
       })
 
+      it("files a store's request to remove a variant of a product it neither made nor was assigned", async () => {
+        const product = await createSharedProduct()
+
+        const asked = await removeVariant(rival, product.id, product.v50)
+        expect(asked.status).toEqual(202)
+        expect(asked.data.product_change).toEqual(
+          expect.objectContaining({ status: "pending", created_by: rival.id })
+        )
+        expect(await liveVariantIds(product.id)).toEqual([product.v45, product.v50].sort())
+
+        const whole = await api
+          .delete(`/vendor/products/${product.id}`, rival.headers)
+          .catch((e: { response: { status: number } }) => e.response)
+        expect(whole.status).toEqual(404)
+      })
+
       it("refuses the approval when an offer arrived after the request", async () => {
         const product = await createSharedProduct()
         const staged = await removeVariant(maker, product.id, product.v50)

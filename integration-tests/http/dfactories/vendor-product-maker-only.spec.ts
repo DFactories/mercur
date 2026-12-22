@@ -265,7 +265,8 @@ medusaIntegrationTestRunner({
       it("keeps the links of a product with no allowlist, the shape every store-made product has, with its maker", async () => {
         // A store-made product gets no allowlist, so every store sees it,
         // offers on it and may ask for a change, which waits for the operator.
-        // A delete is never another store's to ask (2.5.0): it is not found.
+        // Removing one variant is such a change; deleting the whole product is
+        // never another store's to ask (2.5.0): it is not found.
         const product = await makerProduct("Unrestricted cup")
         const before = await snapshot(product.id)
 
@@ -276,7 +277,6 @@ medusaIntegrationTestRunner({
         expect(await attempt(requestCalls, other)).toEqual({
           ...acceptedEverywhere(requestCalls),
           delete: 404,
-          deleteVariant: 404,
         })
         expect((await snapshot(product.id)).product).toEqual(before.product)
         const filed = await filedBy(product.id, other)

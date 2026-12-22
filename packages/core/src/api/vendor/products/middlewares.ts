@@ -206,7 +206,8 @@ const ensureSellerCanChange = async (
 
 // Sellers share one catalog, so a seller that neither created nor is assigned
 // to a product may only propose edits for operator review. Without the review
-// queue those edits would apply directly, and a delete is never theirs to ask.
+// queue those edits would apply directly, and deleting the whole product is
+// never theirs to ask; removing one variant is, and waits for the operator.
 const ensureSellerCanChangeProduct = async (
   req: AuthenticatedMedusaRequest,
   _res: MedusaResponse,
@@ -214,8 +215,9 @@ const ensureSellerCanChangeProduct = async (
 ) => {
   const productId = req.params.id
 
+  const deletesProduct = req.method === "DELETE" && !req.params.variant_id
   const canPropose =
-    req.method !== "DELETE" &&
+    !deletesProduct &&
     FeatureFlag.isFeatureEnabled(MercurFeatureFlags.PRODUCT_REQUEST)
 
   if (
