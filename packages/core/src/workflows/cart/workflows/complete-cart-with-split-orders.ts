@@ -41,6 +41,7 @@ import { createOrderGroupStep } from "../../order-group"
 import { OrderGroupWorkflowEvents } from "../../events"
 import {
     getPromotionSellerIdsStep,
+    mirrorLineItemOfferLinksToOrderStep,
     validateSellerCartItemsStep,
     validateSellerCartShippingStep,
 } from "../steps"
@@ -489,6 +490,10 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
                 order_ids: createdOrders.map((order) => order.id),
             }))
 
+            // Ahead of the commission: it reads each line's seller, which the
+            // rates of one seller match on, through the line's offer.
+            mirrorLineItemOfferLinksToOrderStep({ pairs: orderLineOfferPairs })
+
             // Written before order.placed is emitted and before the payment is
             // authorized, so subscribers and payouts never see an order without
             // its lines, and a failed calculation rolls the checkout back.
@@ -595,18 +600,12 @@ export const completeCartWithSplitOrdersWorkflow = createWorkflow(
             )
 
             const linksToCreate = transform(
-                { cart: cartData.data, createdOrders, createdOrderGroup, sellerOrdersMap, existingSellerCustomerLinks, orderLineOfferPairs },
-                ({ cart, createdOrders, createdOrderGroup, sellerOrdersMap, existingSellerCustomerLinks, orderLineOfferPairs }) => {
+                { cart: cartData.data, createdOrders, createdOrderGroup, sellerOrdersMap, existingSellerCustomerLinks },
+                ({ cart, createdOrders, createdOrderGroup, sellerOrdersMap, existingSellerCustomerLinks }) => {
                     const links: LinkDefinition[] = createdOrders.map((order) => ({
                         [Modules.ORDER]: { order_id: order.id },
                         [Modules.CART]: { cart_id: cart.id },
                     }))
-
-                    // The cart line ↔ offer links, mirrored onto the order lines.
-                    links.push(...orderLineOfferPairs.map((pair) => ({
-                        [Modules.ORDER]: { order_line_item_id: pair.order_line_item_id },
-                        [MercurModules.OFFER]: { offer_id: pair.offer_id },
-                    })))
 
                     if (cart.promotions?.length) {
                         cart.promotions.forEach((promotion: PromotionDTO & { seller?: SellerDTO }) => {
