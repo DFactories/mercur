@@ -51,7 +51,11 @@ medusaIntegrationTestRunner({
         appContainer = getContainer()
       })
 
-      it("charges the rate on what the seller keeps, to a whole Rial", async () => {
+      /** Checks out one offer under an automatic marketplace promotion. */
+      const checkoutWithPromotion = async (promotion: {
+        code: string
+        application_method: Record<string, unknown>
+      }) => {
         await createAdminUser(dbConnection, adminHeaders, appContainer)
 
         const commission = appContainer.resolve(MercurModules.COMMISSION)
@@ -104,16 +108,10 @@ medusaIntegrationTestRunner({
         await api.post(
           `/admin/promotions`,
           {
-            code: "IRR10",
+            ...promotion,
             type: "standard",
             status: "active",
             is_automatic: true,
-            application_method: {
-              type: "percentage",
-              target_type: "order",
-              allocation: "across",
-              value: 10,
-            },
           },
           adminHeaders
         )
@@ -162,7 +160,6 @@ medusaIntegrationTestRunner({
 
         const [item] = order.items as PricedLine[]
         const [shippingMethod] = order.shipping_methods as PricedLine[]
-        expect(item.adjustments?.length).toBeGreaterThan(0)
 
         const [itemLine] = await commission.listCommissionLines({
           item_id: item.id,
@@ -171,6 +168,22 @@ medusaIntegrationTestRunner({
           shipping_method_id: shippingMethod.id,
         })
 
+        return { item, shippingMethod, itemLine, shippingLine }
+      }
+
+      it("charges the rate on what the seller keeps, to a whole Rial", async () => {
+        const { item, shippingMethod, itemLine, shippingLine } =
+          await checkoutWithPromotion({
+            code: "IRR10",
+            application_method: {
+              type: "percentage",
+              target_type: "order",
+              allocation: "across",
+              value: 10,
+            },
+          })
+        expect(item.adjustments?.length).toBeGreaterThan(0)
+
         expect(Number(itemLine.amount)).toEqual(commissionIn231(item))
         expect(Number(shippingLine.amount)).toEqual(
           commissionIn231(shippingMethod)
@@ -178,6 +191,27 @@ medusaIntegrationTestRunner({
         // (123457 - 12345.7) * 10% = 11111.13; 500 * 10% = 50.
         expect(Number(itemLine.amount)).toEqual(11111)
         expect(Number(shippingLine.amount)).toEqual(50)
+      })
+
+      it("charges the freight on what the seller keeps of it, to a whole Rial", async () => {
+        const { shippingMethod, itemLine, shippingLine } =
+          await checkoutWithPromotion({
+            code: "IRRSHIP7",
+            application_method: {
+              type: "percentage",
+              target_type: "shipping_methods",
+              allocation: "each",
+              value: 7,
+              max_quantity: 1,
+            },
+          })
+        expect(
+          (shippingMethod.adjustments ?? []).map(({ amount }) => Number(amount))
+        ).toEqual([35])
+
+        // (500 - 35) * 10% = 46.5, rounded to 47; 123457 * 10% = 12345.7.
+        expect(Number(shippingLine.amount)).toEqual(47)
+        expect(Number(itemLine.amount)).toEqual(12346)
       })
     })
   },

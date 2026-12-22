@@ -11,6 +11,7 @@ import {
 import { createSellerUser } from "../../helpers/create-seller-user"
 import { createShippingProfile } from "../../helpers/create-shipping-profile"
 import { createRestrictedAdmin } from "../../helpers/create-restricted-admin"
+import { eventually } from "../../helpers/eventually"
 
 /**
  * Offer drafts — "store X sells product Y", with no price or stock yet,
@@ -466,6 +467,53 @@ medusaIntegrationTestRunner({
           const draft = await draftFor(b, null)
           expect((await createOffer(b, product.variants[1].id)).status).toEqual(201)
           expect((await getDraft(draft.id)).status).toEqual("completed")
+        })
+      })
+
+      describe("a deleted catalogue entry", () => {
+        const draftIds = async () =>
+          (await api.get(`/admin/offer-drafts`, adminHeaders)).data.offer_drafts
+            .map((draft: { id: string }) => draft.id)
+            .sort()
+
+        it("takes the drafts made on a deleted variant and leaves the product's other drafts", async () => {
+          const onDeleted = await draftFor(b, product.variants[0].id)
+          const onSibling = await draftFor(b, product.variants[1].id)
+          const onProduct = await draftFor(a, null)
+          expect(await draftIds()).toEqual(
+            [onDeleted.id, onSibling.id, onProduct.id].sort()
+          )
+
+          const deleted = await api.delete(
+            `/admin/products/${product.id}/variants/${product.variants[0].id}`,
+            adminHeaders
+          )
+          expect(deleted.status).toEqual(200)
+
+          // The subscriber runs after the response.
+          await eventually(async () =>
+            expect(await draftIds()).toEqual([onSibling.id, onProduct.id].sort())
+          )
+        })
+
+        it("takes every draft made on a deleted product and leaves another product's", async () => {
+          const other = await makeProduct("Other product", ["One"])
+          const onVariant = await draftFor(b, product.variants[0].id)
+          const onProduct = await draftFor(a, null)
+          const elsewhere = await draftFor(b, null, other)
+          expect(await draftIds()).toEqual(
+            [onVariant.id, onProduct.id, elsewhere.id].sort()
+          )
+
+          const deleted = await api.delete(
+            `/admin/products/${product.id}`,
+            adminHeaders
+          )
+          expect(deleted.status).toEqual(200)
+
+          await eventually(async () =>
+            expect(await draftIds()).toEqual([elsewhere.id])
+          )
         })
       })
     })

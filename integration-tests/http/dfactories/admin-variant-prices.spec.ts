@@ -1,4 +1,5 @@
 import { MedusaContainer } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
 import { createProductsWorkflow } from "@mercurjs/core/workflows"
@@ -7,6 +8,8 @@ import {
   adminHeaders,
   createAdminUser,
 } from "../../helpers/create-admin-user"
+import { createSellerUser } from "../../helpers/create-seller-user"
+import { createShippingProfile } from "../../helpers/create-shipping-profile"
 
 jest.setTimeout(60000)
 
@@ -70,6 +73,60 @@ medusaIntegrationTestRunner({
         })
 
         expect(response.status).toEqual(400)
+      })
+
+      it("rejects prices in a variants batch row and keeps the offer's price", async () => {
+        const { headers } = await createSellerUser(appContainer, {
+          email: "variant-batch-prices@test.com",
+          name: "Variant Batch Prices",
+        })
+        const shippingProfile = await createShippingProfile(appContainer, {
+          name: "Variant Batch Prices",
+        })
+        const created = await api.post(
+          `/vendor/offers`,
+          {
+            sku: "VARIANT-BATCH-PRICES",
+            variant_id: variantId,
+            shipping_profile_id: shippingProfile.id,
+            inventory_items: [{}],
+            prices: [{ amount: 1000, currency_code: "usd" }],
+          },
+          headers
+        )
+        const offerPrices = async () => {
+          const { data } = await appContainer
+            .resolve(ContainerRegistrationKeys.QUERY)
+            .graph({
+              entity: "offer",
+              fields: ["id", "prices.id", "prices.amount"],
+              filters: { id: created.data.offer.id },
+            })
+          return (data[0] as { prices: { id: string; amount: number }[] }).prices
+            .map(({ id, amount }) => ({ id, amount: Number(amount) }))
+        }
+        const before = await offerPrices()
+        expect(before).toEqual([{ id: expect.any(String), amount: 1000 }])
+
+        const response = await api
+          .post(
+            `/admin/products/${productId}/variants/batch`,
+            {
+              update: [
+                { id: variantId, prices: [{ currency_code: "usd", amount: 1 }] },
+              ],
+            },
+            adminHeaders
+          )
+          .catch(
+            (e: {
+              response: { status: number; data: { message: string } }
+            }) => e.response
+          )
+
+        expect(response.status).toEqual(400)
+        expect(response.data.message).toContain("prices")
+        expect(await offerPrices()).toEqual(before)
       })
 
       it("still accepts an update that carries no prices", async () => {
