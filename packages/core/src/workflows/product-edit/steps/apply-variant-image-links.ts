@@ -1,4 +1,4 @@
-import { Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
 export type VariantImageLinks = {
@@ -55,13 +55,55 @@ export const applyVariantImageLinksStep = createStep(
       }
     }
 
-    if (toAdd.length) {
-      await productService.addImageToVariant(toAdd)
+    const { rows: present } = await container
+      .resolve<{
+        raw: (
+          sql: string,
+          bindings: unknown[],
+        ) => Promise<{ rows: Array<{ variant_id: string; image_id: string }> }>
+      }>(ContainerRegistrationKeys.PG_CONNECTION)
+      .raw(
+        `select variant_id, image_id from product_variant_product_image
+          where variant_id = any(?) and deleted_at is null`,
+        [updates.map((u) => u.variant_id)],
+      )
+    const key = (l: { variant_id: string; image_id: string }) =>
+      `${l.variant_id} ${l.image_id}`
+    const linked = new Set(present.map(key))
+    const distinct = (links: typeof toAdd) => [
+      ...new Map(links.map((l) => [key(l), l])).values(),
+    ]
+    // The link table has no unique index on the pair, so only a missing link is
+    // added, once, and a removal asked for in the same request wins. Undone
+    // only where this step changed something: a later failure must not drop a
+    // link that was there before.
+    const removing = new Set(toRemove.map(key))
+    const added = distinct(
+      toAdd.filter((l) => !linked.has(key(l)) && !removing.has(key(l))),
+    )
+    const removed = distinct(toRemove.filter((l) => linked.has(key(l))))
+
+    if (added.length) {
+      await productService.addImageToVariant(added)
     }
-    if (toRemove.length) {
-      await productService.removeImageFromVariant(toRemove)
+    if (removed.length) {
+      await productService.removeImageFromVariant(removed)
     }
 
-    return new StepResponse(void 0)
+    return new StepResponse(void 0, { added, removed })
+  },
+  async (changed, { container }) => {
+    if (!changed) {
+      return
+    }
+    const productService = container.resolve(
+      Modules.PRODUCT,
+    ) as unknown as VariantImageCapableProductService
+    if (changed.added.length) {
+      await productService.removeImageFromVariant(changed.added)
+    }
+    if (changed.removed.length) {
+      await productService.addImageToVariant(changed.removed)
+    }
   },
 )
