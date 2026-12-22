@@ -224,6 +224,69 @@ medusaIntegrationTestRunner({
           }
         })
 
+        it("refuses a suspended or a terminated store's new drafts on their own rows and keeps its open ones", async () => {
+          const lifecycle = async (action: string) =>
+            (await api.post(`/admin/sellers/${b.id}/${action}`, {}, adminHeaders)).data.seller.status
+          const codes = (results: { outcome: string; error?: { code: string } }[]) =>
+            results.map((r) => r.error?.code ?? r.outcome)
+          const other = await makeProduct("Other product", ["One"])
+          // Every inactive row would be created without the rule: the store has nothing open on this product.
+          const onOther = (sellerId: string) => ({
+            seller_id: sellerId,
+            product_id: other.id,
+            variant_id: other.variants[0].id,
+            external_id: key(),
+          })
+
+          const whilePending = await draftFor(b, product.variants[0].id)
+          expect(await lifecycle("approve")).toEqual("open")
+          const whileOpen = await draftFor(b, product.variants[1].id)
+
+          expect(await lifecycle("suspend")).toEqual("suspended")
+          const suspended = await createDrafts([
+            {
+              seller_id: b.id,
+              product_id: product.id,
+              variant_id: product.variants[0].id,
+              external_id: whilePending.external_id,
+            },
+            onOther(b.id),
+            { seller_id: b.id, product_id: "prod_missing", external_id: key() },
+            onOther(a.id),
+            onOther("sel_missing"),
+          ])
+          expect(suspended.status).toEqual(200)
+          expect(codes(suspended.data.results)).toEqual([
+            "existing",
+            "seller_not_allowed",
+            "seller_not_allowed",
+            "created",
+            "seller_not_found",
+          ])
+          expect(suspended.data.results[1].error.message).toEqual(
+            `Seller ${b.id} is suspended and cannot take new offer drafts`
+          )
+          expect(suspended.data.summary).toEqual({ created: 1, existing: 1, refused: 3 })
+
+          expect(await lifecycle("terminate")).toEqual("terminated")
+          const terminated = await createDrafts([onOther(b.id)])
+          expect(terminated.status).toEqual(200)
+          expect(codes(terminated.data.results)).toEqual(["seller_not_allowed"])
+          expect(terminated.data.results[0].error.message).toEqual(
+            `Seller ${b.id} is terminated and cannot take new offer drafts`
+          )
+
+          const kept = (await api.get(`/admin/offer-drafts?seller_id=${b.id}`, adminHeaders)).data
+            .offer_drafts
+          expect(kept).toHaveLength(2)
+          expect(kept).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({ id: whilePending.id, status: "open" }),
+              expect.objectContaining({ id: whileOpen.id, status: "open" }),
+            ])
+          )
+        })
+
         it("refuses an unpublished product even when it was made for the store", async () => {
           // The store sees an operator-made draft in its own catalogue (so it
           // can finish it), but a draft offer must be completable into an

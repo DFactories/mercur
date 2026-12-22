@@ -1,7 +1,7 @@
 import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { MercurModules, ProductStatus } from "@mercurjs/types"
+import { MercurModules, ProductStatus, SellerStatus } from "@mercurjs/types"
 
 import OfferModuleService from "../../../modules/offer/service"
 import {
@@ -69,7 +69,7 @@ export const createOfferDraftsStep = createStep(
     const variantIds = unique(input.drafts.map((d) => d.variant_id))
 
     const [sellers, products, variants] = await Promise.all([
-      query.graph({ entity: "seller", fields: ["id"], filters: { id: sellerIds } }),
+      query.graph({ entity: "seller", fields: ["id", "status"], filters: { id: sellerIds } }),
       query.graph({ entity: "product", fields: ["id", "status"], filters: { id: productIds } }),
       variantIds.length
         ? query.graph({
@@ -79,7 +79,9 @@ export const createOfferDraftsStep = createStep(
           })
         : Promise.resolve({ data: [] }),
     ])
-    const knownSellers = new Set((sellers.data as { id: string }[]).map((s) => s.id))
+    const knownSellers = new Map(
+      (sellers.data as { id: string; status: string }[]).map((s) => [s.id, s.status])
+    )
     const knownProducts = new Set((products.data as { id: string }[]).map((p) => p.id))
     // Checked here and not left to the seller's visibility rule: that rule also
     // shows a store the unpublished products an operator made for it, and a
@@ -116,6 +118,16 @@ export const createOfferDraftsStep = createStep(
         return refused(
           OfferDraftRefusals.SELLER_NOT_FOUND,
           `Seller ${draft.seller_id} was not found`
+        )
+      }
+      const sellerStatus = knownSellers.get(draft.seller_id)
+      if (
+        sellerStatus === SellerStatus.SUSPENDED ||
+        sellerStatus === SellerStatus.TERMINATED
+      ) {
+        return refused(
+          OfferDraftRefusals.SELLER_NOT_ALLOWED,
+          `Seller ${draft.seller_id} is ${sellerStatus} and cannot take new offer drafts`
         )
       }
       if (!knownProducts.has(draft.product_id)) {

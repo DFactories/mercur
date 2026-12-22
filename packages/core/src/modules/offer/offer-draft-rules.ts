@@ -4,6 +4,7 @@ export type OfferDraftStatus = "open" | "completed"
 export const OfferDraftRefusals = {
   EXTERNAL_ID_CONFLICT: "external_id_conflict",
   SELLER_NOT_FOUND: "seller_not_found",
+  SELLER_NOT_ALLOWED: "seller_not_allowed",
   PRODUCT_NOT_FOUND: "product_not_found",
   VARIANT_NOT_FOUND: "variant_not_found",
   VARIANT_NOT_IN_PRODUCT: "variant_not_in_product",
