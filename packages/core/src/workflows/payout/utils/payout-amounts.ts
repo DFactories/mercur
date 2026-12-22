@@ -165,6 +165,28 @@ export function coveredByUnattributedPayout(
   })
 }
 
+/**
+ * A pending payout's retry is weighed against its order's store. When the
+ * order is gone or names no store, the payout's own store stands in, and with
+ * no order date nothing clears it.
+ */
+export function retryCoveredByUnattributedPayout(
+  payout: Pick<UnattributedPayout, "account_id" | "seller">,
+  order: Pick<PayoutOrder, "created_at" | "seller"> | null | undefined,
+  unattributed: UnattributedPayout[]
+): boolean {
+  if (order?.seller) {
+    return coveredByUnattributedPayout(order, unattributed)
+  }
+
+  return unattributed.some(
+    (other) =>
+      !other.metadata?.[LegacyPayoutMetadata.DUPLICATE_OF] &&
+      ((!!payout.seller?.id && other.seller?.id === payout.seller.id) ||
+        (!!payout.account_id && other.account_id === payout.account_id))
+  )
+}
+
 const sum = (rows: AmountRow[] | null | undefined) =>
   (rows ?? []).reduce<BigNumberInput>((acc, row) => MathBN.add(acc, row.raw_amount ?? row.amount), 0)
 

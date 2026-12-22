@@ -476,9 +476,14 @@ medusaIntegrationTestRunner({
         // The 2.3 line's system provider stored no order on a payout, so the
         // upgrade cannot tell which order such a paid payout settled.
         describe("a pre-upgrade payout that names no order", () => {
-          const name = (orderId: string, payoutId: string, force?: boolean) =>
+          const name = (
+            orderId: string,
+            payoutId: string,
+            force?: boolean,
+            by?: { named_by?: string; reason?: string }
+          ) =>
             linkLegacyPayoutOrderWorkflow(appContainer)
-              .run({ input: { payout_id: payoutId, order_id: orderId, force } })
+              .run({ input: { payout_id: payoutId, order_id: orderId, force, ...by } })
               .then(
                 () => "named",
                 (error: Error) => error.message
@@ -521,6 +526,70 @@ medusaIntegrationTestRunner({
             expect(result.unattributed_order_ids).toEqual([before.id])
             expect(result.payouts.map((payout: any) => payout.order_id)).toEqual([after.id])
             expect(await payoutService.listPayouts({ order_id: before.id })).toHaveLength(0)
+          })
+
+          it("does not send a pending payout on retry while its order is held back", async () => {
+            const order = await capture(await placeOrder(1))
+            const other = await capture(await placeOrder(1))
+            const {
+              data: [withAccount],
+            } = await query.graph({
+              entity: "seller",
+              fields: ["payout_account.id"],
+              filters: { id: seller.id },
+            })
+            // A payout of the old line that the upgrade tied to its order and left pending.
+            const pending = await payoutService.createPayouts({
+              account_id: withAccount.payout_account.id,
+              order_id: order.id,
+              amount: await paidOnOldLine(order),
+              currency_code: order.currency_code,
+              status: PayoutStatus.PENDING,
+              data: {},
+            })
+            const legacy = await legacyPayout(order.currency_code, await paidOnOldLine(other))
+
+            const retry = () =>
+              api.post(`/admin/payouts/${pending.id}/retry`, {}, adminHeaders).catch((e: any) => e.response)
+
+            const refused = await retry()
+            expect(refused.status).toEqual(400)
+            expect(refused.data.message).toContain("names no order")
+            expect((await payoutService.retrievePayout(pending.id)).status).toEqual(PayoutStatus.PENDING)
+
+            expect(await name(other.id, legacy.id)).toEqual("named")
+
+            const sent = await retry()
+            expect(sent.status).toEqual(200)
+            expect(sent.data.payout.status).toEqual(PayoutStatus.PAID)
+          })
+
+          it("does not send a pending payout on retry when its order is gone or names no store", async () => {
+            const other = await capture(await placeOrder(1))
+            const legacy = await legacyPayout(other.currency_code, await paidOnOldLine(other))
+            const storeless = await appContainer.resolve(Modules.ORDER).createOrders({
+              currency_code: other.currency_code,
+              email: "buyer@test.com",
+              items: [{ title: "Item", quantity: 1, unit_price: 10 }],
+            })
+
+            for (const orderId of [storeless.id, "order_gone"]) {
+              const pending = await payoutService.createPayouts({
+                account_id: legacy.account_id,
+                order_id: orderId,
+                amount: 10,
+                currency_code: other.currency_code,
+                status: PayoutStatus.PENDING,
+                data: {},
+              })
+
+              const refused = await api
+                .post(`/admin/payouts/${pending.id}/retry`, {}, adminHeaders)
+                .catch((e: any) => e.response)
+              expect(refused.status).toEqual(400)
+              expect(refused.data.message).toContain("names no order")
+              expect((await payoutService.retrievePayout(pending.id)).status).toEqual(PayoutStatus.PENDING)
+            }
           })
 
           it("releases the other orders once it names its order", async () => {
@@ -570,7 +639,7 @@ medusaIntegrationTestRunner({
             const large = await capture(await placeOrder(2))
             const legacy = await legacyPayout(small.currency_code, await paidOnOldLine(small))
 
-            expect(await name(large.id, legacy.id)).toContain("pass force to name it anyway")
+            expect(await name(large.id, legacy.id)).toContain("pass force and a reason to name it anyway")
             expect(await payoutService.retrievePayout(legacy.id)).toEqual(expect.objectContaining({ order_id: null }))
 
             const otherCurrency = await legacyPayout("eur", await paidOnOldLine(large))
@@ -580,13 +649,39 @@ medusaIntegrationTestRunner({
             expect((await payoutService.retrievePayout(legacy.id)).metadata).not.toHaveProperty("order_named_with_force")
 
             const odd = await legacyPayout(large.currency_code, 1)
-            expect(await name(large.id, odd.id, true)).toEqual("named")
+            expect(await name(large.id, odd.id, true)).toContain("needs a reason")
+            expect(await name(large.id, odd.id, true, { reason: "  " })).toContain("needs a reason")
+            expect(await payoutService.retrievePayout(odd.id)).toEqual(expect.objectContaining({ order_id: null }))
+
+            expect(await name(large.id, odd.id, true, { reason: "paid in two parts" })).toEqual("named")
             expect((await payoutService.retrievePayout(odd.id)).metadata).toEqual(
               expect.objectContaining({
                 order_named_with_force: true,
                 expected_amount: (await paidOnOldLine(large)).toFixed(2),
+                order_named_reason: "paid in two parts",
               })
             )
+          })
+
+          it("keeps when, by whom and why its order was named", async () => {
+            const order = await capture(await placeOrder(1))
+            const legacy = await legacyPayout(order.currency_code, await paidOnOldLine(order))
+            const startedAt = Date.now()
+
+            expect(
+              await name(order.id, legacy.id, false, { named_by: "operator@test.com", reason: "bank statement" })
+            ).toEqual("named")
+
+            const { metadata } = await payoutService.retrievePayout(legacy.id)
+            expect(metadata).toEqual({
+              unattributed_at_upgrade: true,
+              order_named_after_upgrade: true,
+              order_named_at: expect.any(String),
+              order_named_by: "operator@test.com",
+              order_named_reason: "bank statement",
+            })
+            expect(Date.parse(metadata.order_named_at)).toBeGreaterThanOrEqual(startedAt - 1000)
+            expect(Date.parse(metadata.order_named_at)).toBeLessThanOrEqual(Date.now() + 1000)
           })
 
           it("leaves the payout naming no order when a parent workflow rolls back", async () => {

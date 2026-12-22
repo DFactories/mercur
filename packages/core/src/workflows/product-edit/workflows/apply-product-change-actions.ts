@@ -24,7 +24,9 @@ import {
 import {
   applyVariantImageLinksStep,
   checkOfferedRemovalsStep,
+  snapshotProductUpdatesStep,
   updateProductChangeActionsStep,
+  validateVariantCombinationsStep,
   validateRequestedImageLinksStep,
   validateRequestedVariantsStep,
   type VariantImageLinks,
@@ -344,7 +346,18 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
         variant_ids: [
           ...buckets.variantUpdates.map(({ id }) => id),
           ...buckets.variantImageLinks.map(({ variant_id }) => variant_id),
+          // A removal of a variant already gone would otherwise pass, and a
+          // later failure's rollback brings that variant back.
+          ...buckets.variantDeletes,
         ],
+      })),
+    )
+
+    validateVariantCombinationsStep(
+      transform({ buckets }, ({ buckets }) => ({
+        creates: buckets.variantCreates,
+        updates: buckets.variantUpdates,
+        deletes: buckets.variantDeletes,
       })),
     )
 
@@ -388,6 +401,12 @@ export const applyProductChangeActionsWorkflow: ReturnWorkflow<
         })),
       })
     })
+
+    snapshotProductUpdatesStep(
+      transform({ buckets }, ({ buckets }) => ({
+        products: buckets.productUpdates,
+      })),
+    )
 
     when({ buckets }, ({ buckets }) => buckets.productUpdates.length > 0).then(
       () => {

@@ -223,33 +223,47 @@ medusaIntegrationTestRunner({
           ).toEqual([1, 5])
         })
 
-        it("exposes the reviewer's name but never their email, even when requested", async () => {
+        it("shows a guest the reviewer's first name and nothing else of them, on both lists and however asked", async () => {
           const product = await createProduct()
-          const review = await seedReview({ reference: "product", id: product.id })
-
           const { customer } = await createCustomerUser(appContainer)
           const link = appContainer.resolve(ContainerRegistrationKeys.LINK)
-          await link.create({
-            [Modules.CUSTOMER]: { customer_id: customer.id },
-            [MercurModules.REVIEW]: { review_id: review.id },
-          })
+          for (const target of [
+            { reference: "product", id: product.id },
+            { reference: "seller", id: seller.id },
+          ] as ReviewTarget[]) {
+            const review = await seedReview(target)
+            await link.create({
+              [Modules.CUSTOMER]: { customer_id: customer.id },
+              [MercurModules.REVIEW]: { review_id: review.id },
+            })
+          }
 
-          for (const query of ["", "?fields=*customer", "?fields=+customer.email"]) {
-            const response = await api.get(
-              `/store/products/${product.id}/reviews${query}`,
-              storeHeaders
-            )
+          for (const path of [
+            `/store/products/${product.id}/reviews`,
+            `/store/sellers/${seller.id}/reviews`,
+          ]) {
+            for (const query of [
+              "",
+              "?fields=*customer",
+              "?fields=+customer.email",
+              "?fields=+customer.last_name",
+              "?fields=+customer.id",
+            ]) {
+              const response = await api.get(`${path}${query}`, storeHeaders)
 
-            expect(response.status).toEqual(200)
-            const reviewer = response.data.reviews[0].customer
-
-            expect(reviewer).toEqual(
-              expect.objectContaining({
+              expect(response.status).toEqual(200)
+              expect(response.data.reviews[0].customer).toEqual({
                 first_name: customer.first_name,
-                last_name: customer.last_name,
               })
-            )
-            expect(reviewer).not.toHaveProperty("email")
+              const body = JSON.stringify(response.data)
+              expect(body).not.toContain(customer.id)
+              expect(body).not.toContain(customer.last_name)
+              expect(body).not.toContain(customer.email)
+            }
+
+            for (const order of ["customer.last_name", "-customer.email", "customer.id"]) {
+              expect((await get(`${path}?order=${order}`)).status).toEqual(400)
+            }
           }
         })
 

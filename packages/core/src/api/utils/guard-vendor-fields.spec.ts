@@ -63,6 +63,9 @@ const PANEL_REQUESTS: [route: string, fields: string, source: string][] = [
   ["/vendor/collections", "id,title", "components/search/use-search-results.tsx:138"],
   ["/vendor/customers", "id,email,first_name,last_name", "components/search/use-search-results.tsx:150"],
   ["/vendor/inventory-items", "id,title,sku", "components/search/use-search-results.tsx:162"],
+  // read by no page of this repository; the route answered it before 2.5.0 and a host panel may still ask
+  ["/vendor/inventory-items", "id,offers.inventory_item_link.required_quantity", "an offer's required quantity, as on /vendor/offers"],
+  ["/vendor/inventory-items/iitem_1", "id,offers.inventory_item_link.required_quantity", "an offer's required quantity, as on /vendor/offers"],
   ["/vendor/promotions", "id,code,status", "components/search/use-search-results.tsx:174"],
   ["/vendor/campaigns", "id,name", "components/search/use-search-results.tsx:186"],
   ["/vendor/price-lists", "id,title", "components/search/use-search-results.tsx:198"],

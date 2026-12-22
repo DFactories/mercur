@@ -64,6 +64,13 @@ describe("localizeApiMessage", () => {
     )
   })
 
+  it("names no variant when another store's request holds the values", () => {
+    expect(
+      localizeApiMessage("apiErrors.product.variantOptionsRequested"),
+    ).toBe(fa.apiErrors.product.variantOptionsRequested)
+    expect(isPersian(fa.apiErrors.product.variantOptionsRequested)).toBe(true)
+  })
+
   it("names the store whose offer keeps a variant or product in place", () => {
     expect(
       localizeApiMessage('Variant "45 میکرون" is on sale by آلومینیوم دلفان'),

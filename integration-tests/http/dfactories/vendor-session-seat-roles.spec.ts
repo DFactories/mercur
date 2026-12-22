@@ -43,6 +43,7 @@ type Store = { sellerId: string; ownerId: string }
 type SellerModule = {
   createPaymentDetails: (data: Record<string, unknown>) => Promise<unknown>
   createSellerMembers: (data: Record<string, unknown>) => Promise<unknown>
+  createMemberInvites: (data: Record<string, unknown>) => Promise<unknown>
 }
 
 medusaIntegrationTestRunner({
@@ -415,6 +416,80 @@ medusaIntegrationTestRunner({
           [200],
           [403, "Missing required permission: store:edit"],
           [200, IBAN.B],
+        ])
+      })
+
+      it("shows a seat with a role its own store's team and open invites, never an invite token and never another store's team", async () => {
+        // The role map gives every built-in role `members: view`. This holds
+        // where that reading ends.
+        const sellerModule = container.resolve<SellerModule>("seller")
+        const seat = (store: Store, member: Store, role_id: string) =>
+          sellerModule.createSellerMembers({
+            seller_id: store.sellerId,
+            member_id: member.ownerId,
+            role_id,
+            is_owner: false,
+          })
+        await seat(c, a, SellerRole.ORDER_MANAGEMENT)
+        await seat(c, b, SellerRole.ASSISTED_OPERATOR)
+        for (const [key, store] of Object.entries({ a, b, c })) {
+          await sellerModule.createMemberInvites({
+            seller_id: store.sellerId,
+            email: `invited-${key}@test.com`,
+            role_id: SellerRole.SUPPORT,
+          })
+        }
+        const { data: stored } = await container
+          .resolve(ContainerRegistrationKeys.QUERY)
+          .graph({
+            entity: "member_invite",
+            fields: ["id", "seller_id", "token_hash"],
+          })
+        expect(stored.map((invite) => invite.token_hash).filter(Boolean)).toHaveLength(3)
+
+        const team = (sellerId: string) => `/vendor/sellers/${sellerId}/members`
+        const seats: [string, Store, Store][] = [
+          [SellerRole.SELLER_ADMINISTRATION, a, a],
+          [SellerRole.SUPPORT, c, b],
+          [SellerRole.INVENTORY_MANAGEMENT, c, a],
+          [SellerRole.ACCOUNTING, b, a],
+          [SellerRole.ORDER_MANAGEMENT, a, c],
+          [SellerRole.ASSISTED_OPERATOR, b, c],
+        ]
+
+        for (const [role, member, store] of seats) {
+          const headers = bearer(member.ownerId, store.sellerId)
+          const members = await call("get", team(store.sellerId), headers)
+          const invites = await call("get", `${team(store.sellerId)}/invites`, headers)
+          const token = await call("get", `${team(store.sellerId)}/invites?fields=id,token`, headers)
+          const hash = await call("get", `${team(store.sellerId)}/invites?fields=id,token_hash`, headers)
+          const elsewhere = [a, b, c].find(
+            (other) => other !== store && other !== member
+          ) as Store
+          const otherStore = await call("get", team(elsewhere.sellerId), headers)
+
+          expect([
+            role,
+            members.status,
+            invites.status,
+            token.status,
+            hash.status,
+            otherStore.status,
+          ]).toEqual([role, 200, 200, 400, 400, 404])
+
+          const own = stored.filter((invite) => invite.seller_id === store.sellerId)
+          const rows = invites.data.member_invites as Record<string, unknown>[]
+          expect(rows.map((row) => row.id)).toEqual(own.map((invite) => invite.id))
+          const body = JSON.stringify(invites.data)
+          expect(body).not.toContain("token")
+          expect(body).not.toContain(own[0].token_hash)
+        }
+
+        // A's owner sits on B with no role.
+        const roleless = await call("get", team(b.sellerId), bearer(a.ownerId, b.sellerId))
+        expect([roleless.status, roleless.data.message]).toEqual([
+          403,
+          "Missing required permission: members:view",
         ])
       })
 

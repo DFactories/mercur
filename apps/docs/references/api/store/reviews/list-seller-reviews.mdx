@@ -50,7 +50,6 @@ Reviews are readable exactly where the seller is: a seller that does not exist, 
     <ResponseField name="customer" type="object | null">
       <Expandable title="properties">
         <ResponseField name="first_name" type="string | null">The customer's first name.</ResponseField>
-        <ResponseField name="last_name" type="string | null">The customer's last name.</ResponseField>
       </Expandable>
     </ResponseField>
     <ResponseField name="created_at" type="string">When the review was created.</ResponseField>
@@ -87,8 +86,7 @@ const { reviews, count } = await client.store.sellers.$id.reviews.query({
       "customer_note": "Quick dispatch and good communication.",
       "seller_note": null,
       "customer": {
-        "first_name": "Grace",
-        "last_name": "Hopper"
+        "first_name": "Grace"
       },
       "created_at": "2026-08-02T14:31:09.000Z",
       "updated_at": "2026-08-02T14:31:09.000Z"

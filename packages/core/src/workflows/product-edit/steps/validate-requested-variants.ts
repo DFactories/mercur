@@ -7,7 +7,7 @@ export const REQUEST_EDITS_MISSING_VARIANT_MESSAGE =
   "apiErrors.product.requestEditsMissingVariant"
 
 type ValidateRequestedVariantsStepInput = {
-  /** The variants the request updates or links images to. */
+  /** The variants the request updates, removes or links images to. */
   variant_ids: string[]
 }
 

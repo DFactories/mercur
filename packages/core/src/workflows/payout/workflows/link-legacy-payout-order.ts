@@ -35,9 +35,13 @@ export type LinkLegacyPayoutOrderWorkflowInput = {
   /**
    * Name the order although the payout's amount is not what the 2.3 line
    * paid for it (order total minus its commission). Never skips the
-   * currency check.
+   * currency check, and needs a `reason`.
    */
   force?: boolean
+  /** Who names the order, e.g. the operator's email. Kept on the payout. */
+  named_by?: string
+  /** Why this order. Kept on the payout. */
+  reason?: string
 }
 
 type LegacyPayout = UnattributedPayout & {
@@ -63,6 +67,7 @@ export const validateLegacyPayoutOrderStep = createStep(
     links,
     commission_lines,
     force,
+    reason,
   }: {
     payout: LegacyPayout
     order: OrderToName
@@ -70,6 +75,7 @@ export const validateLegacyPayoutOrderStep = createStep(
     links: { order_id: string }[]
     commission_lines: CommissionLine[]
     force?: boolean
+    reason?: string
   }) => {
     if (payout.order_id) {
       throw new MedusaError(MedusaError.Types.NOT_ALLOWED, `Payout ${payout.id} already names order ${payout.order_id}`)
@@ -113,11 +119,17 @@ export const validateLegacyPayoutOrderStep = createStep(
     if (!matches && force !== true) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
-        `Payout ${payout.id} paid ${MathBN.convert(payout.amount).toString()}, but order ${order.id} comes to ${expected} after commission; pass force to name it anyway`
+        `Payout ${payout.id} paid ${MathBN.convert(payout.amount).toString()}, but order ${order.id} comes to ${expected} after commission; pass force and a reason to name it anyway`
+      )
+    }
+    if (!matches && !reason?.trim()) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        `Payout ${payout.id} paid another amount than order ${order.id} comes to, and naming it with force needs a reason`
       )
     }
 
-    return new StepResponse({ forced: !matches, expected_amount: expected })
+    return new StepResponse({ forced: !matches, expected_amount: expected, named_at: new Date().toISOString() })
   }
 )
 
@@ -205,6 +217,7 @@ export const linkLegacyPayoutOrderWorkflow = createWorkflow(
           links: links as unknown as { order_id: string }[],
           commission_lines: (commissionLines ?? []) as unknown as CommissionLine[],
           force: input.force,
+          reason: input.reason,
         })
       )
     )
@@ -224,6 +237,9 @@ export const linkLegacyPayoutOrderWorkflow = createWorkflow(
           metadata: {
             ...((payout as unknown as LegacyPayout).metadata ?? {}),
             order_named_after_upgrade: true,
+            order_named_at: checked.named_at,
+            ...(input.named_by?.trim() ? { order_named_by: input.named_by.trim() } : {}),
+            ...(input.reason?.trim() ? { order_named_reason: input.reason.trim() } : {}),
             ...(checked.forced ? { order_named_with_force: true, expected_amount: checked.expected_amount } : {}),
           },
         },

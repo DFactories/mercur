@@ -126,7 +126,13 @@ const UpdateProductVariant = z
     // an `offer_id` rule. A price sent here would land in the same set with no
     // rule at all, matching every pricing context — a price belonging to no
     // seller. Variant create has always refused them; update now agrees.
-    options: matchTextRecord().optional(),
+    // Medusa reads `{}` as an options change with nothing to count and
+    // removes every value the variant holds.
+    options: matchTextRecord()
+      .refine((options) => Object.keys(options).length > 0, {
+        message: "Send a value for every option of the product, or leave options out.",
+      })
+      .optional(),
   })
   .strict()
 
@@ -268,7 +274,8 @@ export const UpdateProduct = z
     options: z
       .array(z.object({ title: matchText(), values: z.array(matchText()) }))
       .optional(),
-    variants: z.array(UpdateProductVariant).optional(),
+    // No `variants`: Medusa replaces the whole list with it and hard-deletes
+    // every variant left out, offered or not.
     weight: z.number().nullish(),
     length: z.number().nullish(),
     height: z.number().nullish(),
@@ -311,13 +318,13 @@ export const AdminRequestProductChanges = WithAdditionalData(
   RequestProductChanges
 )
 
-const BatchVariantCreateItem = CreateProductVariant
 const BatchVariantUpdateItem = UpdateProductVariant.extend({
   id: z.string(),
 })
 
+// No `create`: Medusa's batch makes variants that track their own stock and
+// may carry no option value. Variants are added one by one through the route.
 const BatchProductVariants = z.object({
-  create: z.array(BatchVariantCreateItem).optional(),
   update: z.array(BatchVariantUpdateItem).optional(),
   delete: z.array(z.string()).optional(),
 })

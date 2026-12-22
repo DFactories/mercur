@@ -1,12 +1,31 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { MedusaContainer } from "@medusajs/framework/types"
+import { adminHeaders, createAdminUser } from "../../../helpers/create-admin-user"
 import { createSellerUser } from "../../../helpers/create-seller-user"
 import { createShippingProfile } from "../../../helpers/create-shipping-profile"
 
 jest.setTimeout(50000)
 
+type Profile = {
+    id: string
+    name: string
+    type: string
+    metadata: Record<string, unknown> | null
+}
+
+// What a store used to create for itself, now the operator's to create.
+const operatorProfiles: Pick<Profile, "name" | "type" | "metadata">[] = [
+    { name: "Standard Shipping", type: "default", metadata: null },
+    {
+        name: "Express Shipping",
+        type: "express",
+        metadata: { delivery_days: 1, priority: "high" },
+    },
+    { name: "Gift Card Delivery", type: "gift_card", metadata: null },
+]
+
 medusaIntegrationTestRunner({
-    testSuite: ({ getContainer, api }) => {
+    testSuite: ({ getContainer, api, dbConnection }) => {
         describe("Vendor - Shipping Profiles", () => {
             let appContainer: MedusaContainer
             let seller1Headers: any
@@ -28,6 +47,8 @@ medusaIntegrationTestRunner({
                     name: "Seller Two",
                 })
                 seller2Headers = result2.headers
+
+                await createAdminUser(dbConnection, adminHeaders, appContainer)
             })
 
             describe("GET /vendor/shipping-profiles", () => {
@@ -96,6 +117,57 @@ medusaIntegrationTestRunner({
                         "Express Profile"
                     )
                 })
+
+                it("should filter by name", async () => {
+                    await createShippingProfile(appContainer, {
+                        name: "Findable Profile",
+                    })
+                    await createShippingProfile(appContainer, {
+                        name: "Another One",
+                    })
+
+                    const response = await api.get(
+                        `/vendor/shipping-profiles?name=${encodeURIComponent("Findable Profile")}`,
+                        seller1Headers
+                    )
+
+                    expect(response.status).toBe(200)
+                    expect(
+                        response.data.shipping_profiles.map(
+                            (p: Profile) => p.name
+                        )
+                    ).toEqual(["Findable Profile"])
+                })
+
+                it("should support pagination", async () => {
+                    for (const name of ["Profile A", "Profile B", "Profile C"]) {
+                        await createShippingProfile(appContainer, { name })
+                    }
+
+                    const page = async (offset: number) =>
+                        (
+                            await api.get(
+                                `/vendor/shipping-profiles?order=name&limit=2&offset=${offset}`,
+                                seller1Headers
+                            )
+                        ).data
+
+                    const first = await page(0)
+                    const second = await page(2)
+
+                    expect(first).toEqual(
+                        expect.objectContaining({ count: 3, limit: 2, offset: 0 })
+                    )
+                    expect(
+                        first.shipping_profiles.map((p: Profile) => p.name)
+                    ).toEqual(["Profile A", "Profile B"])
+                    expect(second).toEqual(
+                        expect.objectContaining({ count: 3, limit: 2, offset: 2 })
+                    )
+                    expect(
+                        second.shipping_profiles.map((p: Profile) => p.name)
+                    ).toEqual(["Profile C"])
+                })
             })
 
             describe("GET /vendor/shipping-profiles/:id", () => {
@@ -124,6 +196,34 @@ medusaIntegrationTestRunner({
                         .catch((e: any) => e)
 
                     expect(error.response.status).toBe(404)
+                })
+            })
+
+            describe("a profile the operator creates", () => {
+                it.each(operatorProfiles)("should reach every seller as created: $name", async (profile) => {
+                    const created = await api.post(
+                        `/admin/shipping-profiles`,
+                        {
+                            name: profile.name,
+                            type: profile.type,
+                            ...(profile.metadata && { metadata: profile.metadata }),
+                        },
+                        adminHeaders
+                    )
+                    expect(created.status).toBe(200)
+                    const { id } = created.data.shipping_profile
+
+                    for (const headers of [seller1Headers, seller2Headers]) {
+                        const response = await api.get(
+                            `/vendor/shipping-profiles/${id}`,
+                            headers
+                        )
+
+                        expect(response.status).toBe(200)
+                        expect(response.data.shipping_profile).toEqual(
+                            expect.objectContaining({ id, ...profile })
+                        )
+                    }
                 })
             })
 

@@ -5,6 +5,8 @@ export const vendorInventoryItemAllowedRelations = [
   "variants.options",
   "offers.product",
   "offers.product_variant.product",
+  // the offer's required quantity, as the offer and order routes return it
+  "offers.inventory_item_link",
 ]
 
 export const vendorLocationLevelAllowedRelations = [
