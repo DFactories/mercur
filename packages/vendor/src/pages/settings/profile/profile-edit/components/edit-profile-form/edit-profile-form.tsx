@@ -26,7 +26,6 @@ const SUPPORTED_IMAGE_FORMATS = [
   "image/gif",
   "image/webp",
   "image/heic",
-  "image/svg+xml",
 ]
 
 const EditProfileSchema = zod.object({

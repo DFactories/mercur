@@ -27,14 +27,18 @@ const PNG = Buffer.from(
 )
 const BOUNDARY = "----dfactories-upload-filename"
 
-const multipartBody = (filename: string, content: Buffer) =>
+const multipartBody = (
+  filename: string,
+  content: Buffer,
+  type = "image/png"
+) =>
   Buffer.concat([
     Buffer.from(
       `--${BOUNDARY}\r\n` +
         'Content-Disposition: form-data; name="files"; filename="'
     ),
     Buffer.from(filename, "utf8"),
-    Buffer.from('"\r\nContent-Type: image/png\r\n\r\n'),
+    Buffer.from(`"\r\nContent-Type: ${type}\r\n\r\n`),
     content,
     Buffer.from(`\r\n--${BOUNDARY}--\r\n`),
   ])
@@ -85,6 +89,22 @@ medusaIntegrationTestRunner({
         expect(decodeURIComponent(file.url)).toContain(PERSIAN_NAME)
         // The production symptom: `Û` percent-encoded.
         expect(file.url).not.toContain("%C3%9B")
+      })
+
+      it("takes a JPEG that Windows named .jfif", async () => {
+        const response = await api.post(
+          "/vendor/uploads",
+          multipartBody("photo.jfif", PNG, "image/jpeg"),
+          {
+            headers: {
+              ...sellerHeaders.headers,
+              "content-type": `multipart/form-data; boundary=${BOUNDARY}`,
+            },
+          }
+        )
+
+        expect(response.status).toEqual(200)
+        uploaded.push(response.data.files[0].id)
       })
     })
   },

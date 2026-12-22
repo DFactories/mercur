@@ -6,7 +6,8 @@ import { MedusaError } from "@medusajs/framework/utils"
 
 const ALLOWED_UPLOADS: Record<string, readonly string[]> = {
   "image/png": [".png"],
-  "image/jpeg": [".jpg", ".jpeg"],
+  // `.jfif` is the name Windows browsers often give a JPEG saved from a page.
+  "image/jpeg": [".jpg", ".jpeg", ".jfif"],
   "image/gif": [".gif"],
   "image/webp": [".webp"],
   "image/avif": [".avif"],
