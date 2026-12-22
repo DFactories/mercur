@@ -1,4 +1,8 @@
-import { ContainerRegistrationKeys, isPresent } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  isPresent,
+  promiseAll,
+} from "@medusajs/framework/utils"
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ProductStatus } from "@mercurjs/types"
 
@@ -8,7 +12,6 @@ import {
   isIndexable,
   isIndexEngineEnabled,
   isOrderIndexable,
-  reconcileCount,
   withClause,
 } from "./index-engine"
 import {
@@ -98,6 +101,12 @@ export const listOffers = async <T = Record<string, unknown>>(
     visibility?.index
   )
 
+  const toGraphFilters = async () =>
+    withClause(
+      filters,
+      visibility ? await visibility.graph(filters) : undefined
+    )
+
   // A product page asks for one product's offers. That is a btree lookup on
   // offer.product_id in the graph, while the index answers it with a DISTINCT
   // over cat_offer joined through the seller and product pivots, which costs
@@ -111,35 +120,41 @@ export const listOffers = async <T = Record<string, unknown>>(
     isIndexable(indexFilters, INDEXED_OFFER) &&
     isOrderIndexable(pagination?.order, INDEXED_OFFER)
   ) {
-    const { data, metadata } = await query.index({
-      entity: "offer",
-      fields,
-      filters: indexFilters,
-      pagination,
-    })
+    // The index only reports the planner's estimate, 1 for a catalogue of 276
+    // offers: a client that pages by `count` stopped at the second page.
+    const [{ data, metadata }, { metadata: counted }] = await promiseAll([
+      query.index({
+        entity: "offer",
+        fields,
+        filters: indexFilters,
+        pagination,
+      }),
+      toGraphFilters().then((graphFilters) =>
+        query.graph({
+          entity: "offer",
+          fields: ["id"],
+          filters: graphFilters,
+          pagination: { skip: 0, take: 1 },
+        })
+      ),
+    ])
 
     const skip = metadata?.skip ?? pagination?.skip ?? 0
     const take = metadata?.take ?? pagination?.take
-    const estimate = metadata?.estimate_count ?? 0
 
     return {
       offers: data as T[],
-      count: reconcileCount(estimate, skip, take, data.length),
-      estimate_count: estimate,
+      count: counted?.count ?? 0,
+      estimate_count: metadata?.estimate_count ?? 0,
       offset: skip,
       limit: take ?? data.length,
     }
   }
 
-  const graphFilters = withClause(
-    filters,
-    visibility ? await visibility.graph(filters) : undefined
-  )
-
   const { data, metadata } = await query.graph({
     entity: "offer",
     fields,
-    filters: graphFilters,
+    filters: await toGraphFilters(),
     pagination,
   })
 

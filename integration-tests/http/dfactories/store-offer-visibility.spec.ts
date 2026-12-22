@@ -233,6 +233,41 @@ medusaIntegrationTestRunner({
                     expect(response.data.offers[0].id).toEqual(seed.offer.id)
                 })
 
+                it("counts every offer a buyer can see, whatever page is asked for", async () => {
+                    const seen: Awaited<ReturnType<typeof seedSellerOffer>>[] = []
+                    for (const n of [1, 2, 3, 4]) {
+                        seen.push(
+                            await seedSellerOffer({
+                                email: `counted-${n}@test.com`,
+                                name: `Counted ${n}`,
+                                stocked: 5,
+                                offerPrice: 1000 * n,
+                            })
+                        )
+                    }
+                    const hidden = await seedSellerOffer({
+                        email: "uncounted@test.com",
+                        name: "Uncounted",
+                        stocked: 5,
+                        offerPrice: 900,
+                        approve: false,
+                    })
+                    await waitForIndexedOffers(appContainer, [
+                        ...seen.map(({ offer }) => ({ id: offer.id, visible: true })),
+                        { id: hidden.offer.id, visible: false },
+                    ])
+
+                    for (const page of ["limit=1", "limit=3&offset=1", "limit=2&offset=20"]) {
+                        const { data } = await api.get(
+                            `/store/offers?order=id&${page}`,
+                            storeHeaders
+                        )
+                        // Served by the index, whose own count is an estimate.
+                        expect(typeof data.estimate_count).toBe("number")
+                        expect({ page, count: data.count }).toEqual({ page, count: 4 })
+                    }
+                })
+
                 it("returns sibling offers from two sellers on one variant, each with its own price", async () => {
                     const seedA = await seedSellerOffer({
                         email: "expensive@test.com",
