@@ -1,6 +1,8 @@
 import { deepEqualObj } from "@medusajs/framework/utils"
 import {
+  ProductAttributeBatchAdd,
   ProductAttributeBatchUpdate,
+  ProductAttributeValueSnapshot,
   ProductChangeActionType,
 } from "@mercurjs/types"
 
@@ -35,6 +37,56 @@ const normalizeFieldValue = (value: unknown): unknown => {
 
 export const sameFieldValue = (a: unknown, b: unknown): boolean =>
   deepEqualObj(normalizeFieldValue(a), normalizeFieldValue(b))
+
+/**
+ * Whether an attribute edit leaves the product as `previous_value`, the live
+ * product the save saw, already is. That is null only for an attribute the
+ * product does not hold, and absent on an action recorded without it.
+ */
+export const attributeEditChangesNothing = (
+  action: string,
+  details: Record<string, unknown> | null,
+): boolean => {
+  const { attribute, update, previous_value } = (details ?? {}) as {
+    attribute?: ProductAttributeBatchAdd
+    update?: ProductAttributeBatchUpdate
+    previous_value?: ProductAttributeValueSnapshot | null
+  }
+  if (previous_value === undefined) {
+    return false
+  }
+  const heldIds = previous_value?.value_ids ?? []
+  const holds = (ids: string[]) =>
+    deepEqualObj([...ids].sort(), [...heldIds].sort())
+
+  switch (action) {
+    case ProductChangeActionType.ATTRIBUTE_REMOVE:
+      return previous_value === null
+    case ProductChangeActionType.ATTRIBUTE_ADD:
+      if (!previous_value || !attribute || !("id" in attribute)) {
+        return false
+      }
+      return (
+        (!!attribute.value_ids?.length && holds(attribute.value_ids)) ||
+        (attribute.value !== undefined &&
+          deepEqualObj(attribute.value, previous_value.value))
+      )
+    case ProductChangeActionType.ATTRIBUTE_UPDATE:
+      return (
+        !!update &&
+        update.title === undefined &&
+        (update.add ?? []).every(
+          (entry) => typeof entry === "string" && heldIds.includes(entry),
+        ) &&
+        (update.remove ?? []).every((id) => !heldIds.includes(id)) &&
+        (update.value_ids === undefined || holds(update.value_ids)) &&
+        (update.value === undefined ||
+          deepEqualObj(update.value, previous_value?.value ?? null))
+      )
+    default:
+      return false
+  }
+}
 
 export type CollapsibleProductChangeAction = {
   id: string
@@ -113,6 +165,25 @@ const mergeAttributeUpdate = (
   if (title !== undefined) merged.title = title
   const value = next.value !== undefined ? next.value : base.value
   if (value !== undefined) merged.value = value
+  // `value_ids` is the whole selection: it ends what earlier saves added and
+  // removed, and a later add or remove moves it.
+  if (next.value_ids) {
+    merged.value_ids = next.value_ids
+    return merged
+  }
+  if (base.value_ids) {
+    const ids = new Set(base.value_ids)
+    // A new value has no id yet, so it stays beside the selection.
+    const created = [...(base.add ?? [])]
+    for (const id of next.remove ?? []) ids.delete(id)
+    for (const entry of next.add ?? []) {
+      if (typeof entry === "string") ids.add(entry)
+      else created.push(entry)
+    }
+    merged.value_ids = [...ids]
+    if (created.length) merged.add = created
+    return merged
+  }
   const add = netIds(base.add, base.remove, next.add, next.remove)
   const remove = netIds(
     base.remove,
@@ -138,7 +209,8 @@ type AttributeState = {
  * attribute can appear more than once: the latest save wins, while the
  * "before" value is the one the first save saw. A field, or a variant's field,
  * whose latest save set it back to the live value that save saw is dropped: the
- * store took it back. So is a variant's image delta that nets to nothing.
+ * store took it back. So is an attribute left as the product holds it, and a
+ * variant's image delta that nets to nothing.
  *
  * Actions written by one save share a `created_at`, and inside such a batch an
  * attribute that is removed AND added is a re-attach, not a removal — so
@@ -414,10 +486,15 @@ export const collapseProductChangeActions = <
   }
   collapsed.push(...variantRemoves.values())
 
-  for (const state of attributes.values()) {
-    if (state.remove) collapsed.push(state.remove as T)
-    if (state.add) collapsed.push(state.add as T)
-    if (state.update) collapsed.push(state.update as T)
+  for (const { remove, add, update } of attributes.values()) {
+    // An update on top of an add or a remove is not judged by the live product.
+    const decides = update && (add || remove) ? null : (update ?? add ?? remove)
+    if (decides && attributeEditChangesNothing(decides.action, decides.details)) {
+      continue
+    }
+    for (const action of [remove, add, update]) {
+      if (action) collapsed.push(action as T)
+    }
   }
   collapsed.push(...inlineAttributeAdds)
 

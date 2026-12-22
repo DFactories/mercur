@@ -71,6 +71,14 @@ describe("withPendingAttributes", () => {
     expect(kind).toBe(product.attributes[5])
   })
 
+  it("opens a select on the whole selection the request asks for", () => {
+    const [, color] = withPendingAttributes(product, {
+      status: "pending",
+      actions: [update({ id: "attr_color", value_ids: ["val_blue"] })],
+    }).attributes
+    expect(color.values).toEqual([value("Blue")])
+  })
+
   it("leaves the product as it is without a pending attribute edit", () => {
     const edit = update({ id: "attr_finish", value: "Glossy" })
     expect(withPendingAttributes(product, null)).toBe(product)

@@ -69,6 +69,23 @@ describe("buildProductChangeView", () => {
     ])
   })
 
+  test("reads a whole new selection as what it adds and removes", () => {
+    const view = buildProductChangeView([
+      act(ProductChangeActionType.ATTRIBUTE_UPDATE, {
+        update: { id: "attr_1", value_ids: ["val_red", "val_green"] },
+        previous_value: {
+          attribute_id: "attr_1",
+          value_ids: ["val_blue", "val_red"],
+          value: null,
+        },
+      }),
+    ])
+    expect(view.attributes[0]).toMatchObject({
+      addValueIds: ["val_green"],
+      removeValueIds: ["val_blue"],
+    })
+  })
+
   test("parses ATTRIBUTE_ADD by id and inline", () => {
     const view = buildProductChangeView([
       act(

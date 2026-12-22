@@ -442,6 +442,113 @@ medusaIntegrationTestRunner({
         expect(names("رنگ")).toEqual(["طلایی", "نقره‌ای"])
       })
 
+      describe("attributes of the catalogue", () => {
+        type Values = { id: string; name: string }[]
+        let colour: { id: string; values: Values }
+        let depth: { id: string }
+
+        const createAttribute = async (body: Record<string, unknown>) =>
+          (await api.post(`/admin/product-attributes`, body, adminHeaders)).data
+            .product_attribute
+
+        const save = (id: string, body: Record<string, unknown>) =>
+          api.post(`/vendor/products/${id}/attributes/batch`, body, sellerHeaders)
+
+        const names = async (id: string, attributeId: string) =>
+          (
+            (await product(id)).attributes as { id: string; values: Values }[]
+          )
+            .find((a) => a.id === attributeId)
+            ?.values.map((v) => v.name)
+
+        const colourId = (name: string) =>
+          colour.values.find((v) => v.name === name)!.id
+
+        const pickColour = (id: string, name: string) =>
+          save(id, { update: [{ id: colour.id, value_ids: [colourId(name)] }] })
+
+        const publishedWithAttributes = async (title: string) => {
+          const id = await createDraft(title)
+          await save(id, {
+            add: [
+              { id: colour.id, value_ids: [colourId("White")] },
+              { id: depth.id, value: "10" },
+            ],
+          })
+          await publish(id)
+          return id
+        }
+
+        beforeEach(async () => {
+          colour = await createAttribute({
+            name: "Colour",
+            type: "single_select",
+            values: [{ name: "White" }, { name: "Black" }, { name: "Clear" }],
+          })
+          depth = await createAttribute({ name: "Depth", type: "text" })
+        })
+
+        it("applies the last of two selections saved before the review", async () => {
+          const id = await publishedWithAttributes("Two selections")
+          await pickColour(id, "Black")
+          const { data } = await pickColour(id, "Clear")
+
+          await confirm(data.product_change.id)
+          expect(await names(id, colour.id)).toEqual(["Clear"])
+        })
+
+        it("takes an attribute change back when the store saves the live value again", async () => {
+          const id = await publishedWithAttributes("Taken back")
+          await save(id, { update: [{ id: depth.id, value: "20" }] })
+          await pickColour(id, "Black")
+          await save(id, { update: [{ id: depth.id, value: "10" }] })
+
+          const change = await preview(id)
+          expect(
+            change.actions.map(
+              (a: { details: { attribute_id?: string } }) =>
+                a.details.attribute_id,
+            ),
+          ).toEqual([colour.id])
+
+          await confirm(change.id)
+          expect({
+            depth: await names(id, depth.id),
+            colour: await names(id, colour.id),
+          }).toEqual({ depth: ["10"], colour: ["Black"] })
+        })
+
+        it("keeps an attribute the store removed and then put back", async () => {
+          const id = await publishedWithAttributes("Put back")
+          await save(id, { remove: [colour.id] })
+          const back = await save(id, {
+            add: [{ id: colour.id, value_ids: [colourId("White")] }],
+          })
+
+          expect({
+            status: back.data.product_change.status,
+            preview: await preview(id),
+            colour: await names(id, colour.id),
+          }).toEqual({
+            status: ProductChangeStatus.CANCELED,
+            preview: null,
+            colour: ["White"],
+          })
+        })
+
+        it("leaves the value of a save that removes and adds the same one", async () => {
+          const id = await publishedWithAttributes("Same again")
+          const res = await save(id, {
+            remove: [colour.id],
+            add: [{ id: colour.id, value_ids: [colourId("White")] }],
+          })
+          if (res.data.product_change?.status === ProductChangeStatus.PENDING) {
+            await confirm(res.data.product_change.id)
+          }
+          expect(await names(id, colour.id)).toEqual(["White"])
+        })
+      })
+
       it("withdraws every joined edit on cancel, and the next save opens a new request", async () => {
         const id = await createDraft("Cancel all")
         await publish(id)

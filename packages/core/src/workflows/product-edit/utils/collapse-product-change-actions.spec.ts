@@ -162,6 +162,93 @@ describe("collapseProductChangeActions", () => {
     ])
   })
 
+  const held = (...value_ids: string[]) => ({
+    attribute_id: "attr_1",
+    value_ids,
+    value: null,
+  })
+  const select = (value_ids: string[], batch: string) =>
+    action(
+      ProductChangeActionType.ATTRIBUTE_UPDATE,
+      { update: { id: "attr_1", value_ids }, previous_value: held("a") },
+      batch,
+    )
+
+  it("applies the latest selection of a select attribute saved twice", () => {
+    const [twice] = collapseProductChangeActions([
+      select(["b"], "t1"),
+      select(["c"], "t2"),
+    ])
+    expect(twice.details!.update).toEqual({ id: "attr_1", value_ids: ["c"] })
+
+    const delta = (update: Record<string, unknown>, batch: string) =>
+      action(
+        ProductChangeActionType.ATTRIBUTE_UPDATE,
+        { update: { id: "attr_1", ...update }, previous_value: held("a") },
+        batch,
+      )
+    const [selectionLast] = collapseProductChangeActions([
+      delta({ add: ["b"], remove: ["a"] }, "t1"),
+      select(["c"], "t2"),
+    ])
+    expect(selectionLast.details!.update).toEqual({
+      id: "attr_1",
+      value_ids: ["c"],
+    })
+
+    const [deltaLast] = collapseProductChangeActions([
+      select(["b", "c"], "t1"),
+      delta({ add: ["d"], remove: ["b"] }, "t2"),
+    ])
+    expect(deltaLast.details!.update).toEqual({
+      id: "attr_1",
+      value_ids: ["c", "d"],
+    })
+  })
+
+  it("drops an attribute whose latest save leaves it as the product holds it", () => {
+    const add = (value_ids: string[], batch: string, previous: unknown) =>
+      action(
+        ProductChangeActionType.ATTRIBUTE_ADD,
+        {
+          attribute: { id: "attr_1", value_ids },
+          attribute_id: "attr_1",
+          previous_value: previous,
+        },
+        batch,
+      )
+    const remove = (batch: string, previous: unknown) =>
+      action(
+        ProductChangeActionType.ATTRIBUTE_REMOVE,
+        { attribute_id: "attr_1", previous_value: previous },
+        batch,
+      )
+
+    expect(
+      collapseProductChangeActions([select(["b"], "t1"), select(["a"], "t2")]),
+    ).toEqual([])
+    expect(
+      collapseProductChangeActions([
+        remove("t1", held("a")),
+        add(["a"], "t2", held("a")),
+      ]),
+    ).toEqual([])
+    expect(
+      collapseProductChangeActions([
+        remove("t1", held("a")),
+        select(["a"], "t2"),
+      ]),
+    ).toEqual([])
+    expect(
+      collapseProductChangeActions([
+        add(["b"], "t1", null),
+        remove("t2", null),
+      ]),
+    ).toEqual([])
+    // An attribute of the product's own that has no value yet is still held.
+    expect(collapseProductChangeActions([remove("t1", held())])).toHaveLength(1)
+  })
+
   it("drops a field whose latest save set it back to the live value it saw", () => {
     const update = (field: string, value: unknown, previous: unknown, batch: string) =>
       action(

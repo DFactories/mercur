@@ -163,7 +163,10 @@ export const updateProductAttributesOnProductWorkflow = createWorkflow(
           const current = linkedByAttr.get(ref.id) ?? []
           return {
             ...rest,
-            add: value_ids.filter((id) => !current.includes(id)),
+            add: [
+              ...value_ids.filter((id) => !current.includes(id)),
+              ...(ref.add ?? []).filter((entry) => typeof entry !== "string"),
+            ],
             remove: current.filter((id) => !next.has(id)),
           }
         })

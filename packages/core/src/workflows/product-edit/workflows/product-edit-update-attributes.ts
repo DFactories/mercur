@@ -1,11 +1,11 @@
 import { AdditionalData } from "@medusajs/framework/types"
-import { deepEqualObj } from "@medusajs/framework/utils"
 import {
   createHook,
   createWorkflow,
   type Hook,
   type ReturnWorkflow,
   transform,
+  when,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
 import {
@@ -33,6 +33,10 @@ import {
   validateVariantAxesDetachableStep,
 } from "../../product-attribute/steps"
 import { validateProductAttributeBatchRefsWorkflow } from "../../product-attribute/workflows/validate-product-attribute-batch-refs"
+import {
+  attributeEditChangesNothing,
+  CollapsibleProductChangeAction,
+} from "../utils/collapse-product-change-actions"
 import { productEditLockKey } from "../utils/product-change-lock"
 import { prepareProductEditWorkflow } from "./prepare-product-edit"
 import { stageProductChangeWorkflow } from "./stage-product-change"
@@ -278,9 +282,24 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
       ),
     )
 
+    const openActions = when(
+      "load-open-request-when",
+      { editMode },
+      ({ editMode }) => !!editMode.existing_change_id,
+    ).then(() => {
+      const { data } = useQueryGraphStep({
+        entity: "product_change_action",
+        fields: ["id", "details"],
+        filters: transform({ editMode }, ({ editMode }) => ({
+          product_change_id: editMode.existing_change_id as string,
+        })),
+      }).config({ name: "load-open-request-for-diff" })
+      return data
+    })
+
     const actions = transform(
-      { input, currentProducts },
-      ({ input, currentProducts }) => {
+      { input, currentProducts, openActions },
+      ({ input, currentProducts, openActions }) => {
         const linked = (
           (currentProducts?.[0]?.product_attribute_values ?? []) as LinkedValue[]
         ).filter((value) => value?.attribute?.id)
@@ -304,97 +323,72 @@ export const productEditUpdateAttributesWorkflow: ReturnWorkflow<
           snapshot.value_ids.sort()
         }
 
+        // A product's own attribute is held even before it has a value.
+        for (const { id } of (currentProducts?.[0]?.scoped_attributes ??
+          []) as { id: string }[]) {
+          if (!snapshots.has(id)) {
+            snapshots.set(id, { attribute_id: id, value_ids: [], value: null })
+          }
+        }
+
         const previousOf = (
           attributeId: string | null,
         ): ProductAttributeValueSnapshot | null =>
           attributeId ? (snapshots.get(attributeId) ?? null) : null
 
-        // A product's own attribute is held even before it has a value.
-        const scoped = new Set(
-          (
-            (currentProducts?.[0]?.scoped_attributes ?? []) as { id: string }[]
-          ).map((attribute) => attribute.id),
+        // An edit that changes nothing is not recorded, unless the store's open
+        // request touches that attribute: there it takes the change back.
+        const requested = new Set(
+          ((openActions ?? []) as CollapsibleProductChangeAction[]).map(
+            ({ details }) => details?.attribute_id,
+          ),
         )
+        const unchanged = new Set<string>()
 
         const acts: Array<
           Omit<CreateProductChangeActionDTO, "product_change_id">
         > = []
+        const record = (
+          action: ProductChangeActionType,
+          attributeId: string | null,
+          details: Record<string, unknown>,
+        ) => {
+          if (
+            attributeId &&
+            !requested.has(attributeId) &&
+            attributeEditChangesNothing(action, details)
+          ) {
+            unchanged.add(attributeId)
+            return
+          }
+          acts.push({ product_id: input.product_id, action, details })
+        }
 
         for (const attribute of input.add ?? []) {
-          const attributeId = "id" in attribute ? attribute.id : null
-          const previous = previousOf(attributeId)
-
-          // An add whose selection the product already holds changes nothing.
-          if (previous && "id" in attribute) {
-            const proposedIds = [...(attribute.value_ids ?? [])].sort()
-            const sameIds =
-              proposedIds.length > 0 &&
-              deepEqualObj(proposedIds, previous.value_ids)
-            const sameScalar =
-              attribute.value !== undefined &&
-              deepEqualObj(attribute.value, previous.value)
-            if (sameIds || sameScalar) continue
-          }
-
-          acts.push({
-            product_id: input.product_id,
-            action: ProductChangeActionType.ATTRIBUTE_ADD,
-            details: {
-              attribute,
-              attribute_id: attributeId,
-              previous_value: previous,
-            },
+          const attribute_id = "id" in attribute ? attribute.id : null
+          record(ProductChangeActionType.ATTRIBUTE_ADD, attribute_id, {
+            attribute,
+            attribute_id,
+            previous_value: previousOf(attribute_id),
           })
         }
 
         for (const attribute_id of input.remove ?? []) {
-          const previous = previousOf(attribute_id)
-          // Removing something the product does not hold changes nothing.
-          if (!previous && !scoped.has(attribute_id)) continue
+          // Removed and added back with the value it has: nothing to remove.
+          if (unchanged.has(attribute_id)) continue
 
-          acts.push({
-            product_id: input.product_id,
-            action: ProductChangeActionType.ATTRIBUTE_REMOVE,
-            details: { attribute_id, previous_value: previous },
+          record(ProductChangeActionType.ATTRIBUTE_REMOVE, attribute_id, {
+            attribute_id,
+            previous_value: previousOf(attribute_id),
           })
         }
 
         for (const update of input.update ?? []) {
-          const previous = previousOf(update.id)
-          const currentIds = new Set(previous?.value_ids ?? [])
-
-          const addsNothing = (update.add ?? []).every(
-            (entry) => typeof entry === "string" && currentIds.has(entry),
-          )
-          const removesNothing = (update.remove ?? []).every(
-            (entry) => !currentIds.has(entry),
-          )
-          const scalarUnchanged =
-            update.value === undefined ||
-            deepEqualObj(update.value, previous?.value ?? null)
-          const selectionUnchanged =
-            update.value_ids === undefined ||
-            deepEqualObj([...update.value_ids].sort(), previous?.value_ids ?? [])
-
-          if (
-            addsNothing &&
-            removesNothing &&
-            scalarUnchanged &&
-            selectionUnchanged &&
-            update.title === undefined
-          ) {
-            continue
-          }
-
-          acts.push({
-            product_id: input.product_id,
-            action: ProductChangeActionType.ATTRIBUTE_UPDATE,
-            details: {
-              update,
-              attribute_id: update.id,
-              value: update.value,
-              previous_value: previous,
-            },
+          record(ProductChangeActionType.ATTRIBUTE_UPDATE, update.id, {
+            update,
+            attribute_id: update.id,
+            value: update.value,
+            previous_value: previousOf(update.id),
           })
         }
 

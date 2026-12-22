@@ -246,6 +246,9 @@ export const withPendingAttributes = <
       if (update?.value !== undefined) {
         values = scalar(update.value)
       }
+      if (update?.value_ids) {
+        values = known.filter(({ id }) => update.value_ids?.includes(id))
+      }
       if (!attribute.is_scoped) {
         const removed = update?.remove ?? []
         const added = known.filter(

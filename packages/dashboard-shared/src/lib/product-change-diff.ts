@@ -249,6 +249,11 @@ const toAttributeAdd = (details: Record<string, unknown>): AttributeChange => {
   }
 }
 
+const strings = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value.filter((v): v is string => typeof v === "string")
+    : []
+
 const toAttributeUpdate = (
   details: Record<string, unknown>
 ): AttributeChange | null => {
@@ -256,7 +261,17 @@ const toAttributeUpdate = (
   const id = typeof update.id === "string" ? update.id : undefined
   if (!id) return null
   const add = Array.isArray(update.add) ? (update.add as unknown[]) : []
-  const addValueIds = add.filter((v): v is string => typeof v === "string")
+  // `value_ids` is the whole new selection, read against the one before it.
+  const selection = Array.isArray(update.value_ids)
+    ? strings(update.value_ids)
+    : null
+  const previousIds = strings(
+    (details.previous_value as { value_ids?: unknown } | null | undefined)
+      ?.value_ids
+  )
+  const addValueIds = selection
+    ? selection.filter((id) => !previousIds.includes(id))
+    : strings(add)
   const addValueNames = add
     .filter(
       (v): v is { value: string } =>
@@ -265,11 +280,9 @@ const toAttributeUpdate = (
         typeof (v as { value?: unknown }).value === "string"
     )
     .map((v) => v.value)
-  const removeValueIds = Array.isArray(update.remove)
-    ? (update.remove as unknown[]).filter(
-        (v): v is string => typeof v === "string"
-      )
-    : []
+  const removeValueIds = selection
+    ? previousIds.filter((id) => !selection.includes(id))
+    : strings(update.remove)
   return {
     kind: "updated",
     attributeId: id,

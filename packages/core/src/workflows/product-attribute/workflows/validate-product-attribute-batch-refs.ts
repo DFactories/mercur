@@ -35,7 +35,7 @@ export const validateProductAttributeBatchRefsWorkflow = createWorkflow(
       ),
       ...(input.update ?? []).map((ref) => ({
         id: ref.id,
-        value_ids: (ref.add ?? []).filter(
+        value_ids: [...(ref.value_ids ?? []), ...(ref.add ?? [])].filter(
           (a): a is string => typeof a === "string",
         ),
       })),
