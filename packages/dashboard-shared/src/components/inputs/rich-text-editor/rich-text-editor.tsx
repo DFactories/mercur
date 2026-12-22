@@ -120,7 +120,11 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(
           return true
         },
       },
-      onUpdate: ({ editor: instance }) => {
+      onUpdate: ({ editor: instance, transaction }) => {
+        // A click alone makes the editor append its trailing empty paragraph.
+        if (!transaction.docChanged) {
+          return
+        }
         const html = instance.isEmpty ? "" : instance.getHTML()
         lastEmitted.current = html
         onChangeRef.current?.(html)
