@@ -345,9 +345,10 @@ const attributeDisplay = (
     ...change.addValueNames,
     ...resolveIds(change.addValueIds),
   ];
-  const nextNames = prevNames
-    .filter((n) => !removedNames.includes(n))
-    .concat(addedNames);
+  // A whole selection replaces whatever the product holds by now.
+  const nextNames = change.selectedValueIds
+    ? resolveIds(change.selectedValueIds)
+    : prevNames.filter((n) => !removedNames.includes(n)).concat(addedNames);
   return {
     name,
     previous: prevNames.length ? prevNames.join(", ") : null,

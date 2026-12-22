@@ -110,6 +110,35 @@ describe("collapseProductChangeActions", () => {
     ])
   })
 
+  it("removes the live value before one a later save adds back", () => {
+    const saves = (held: string[] | null, back: string) => {
+      const previous_value = held && {
+        attribute_id: "attr_1",
+        value_ids: held,
+        value: null,
+      }
+      return collapseProductChangeActions([
+        action(
+          ProductChangeActionType.ATTRIBUTE_REMOVE,
+          { attribute_id: "attr_1", previous_value },
+          "t1",
+        ),
+        action(
+          ProductChangeActionType.ATTRIBUTE_ADD,
+          { attribute: { id: "attr_1", value_ids: [back] }, previous_value },
+          "t2",
+        ),
+      ]).map((a) => a.action)
+    }
+
+    expect(saves(["white"], "black")).toEqual([
+      ProductChangeActionType.ATTRIBUTE_REMOVE,
+      ProductChangeActionType.ATTRIBUTE_ADD,
+    ])
+    expect(saves(["white"], "white")).toEqual([])
+    expect(saves(null, "black")).toEqual([ProductChangeActionType.ATTRIBUTE_ADD])
+  })
+
   it("lets a later save that removes an attribute win over an earlier attach", () => {
     const collapsed = collapseProductChangeActions([
       action(

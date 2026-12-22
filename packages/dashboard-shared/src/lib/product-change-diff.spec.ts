@@ -83,6 +83,7 @@ describe("buildProductChangeView", () => {
     expect(view.attributes[0]).toMatchObject({
       addValueIds: ["val_green"],
       removeValueIds: ["val_blue"],
+      selectedValueIds: ["val_red", "val_green"],
     })
   })
 

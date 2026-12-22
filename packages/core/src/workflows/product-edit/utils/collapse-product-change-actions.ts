@@ -416,7 +416,17 @@ export const collapseProductChangeActions = <
     for (const [attributeId, next] of batchAttributes) {
       const current = attributes.get(attributeId)
       if (next.add || next.remove || !current) {
-        attributes.set(attributeId, next)
+        // A live value still has to go before the one added after its removal.
+        const waiting = current?.remove
+        attributes.set(attributeId, {
+          ...next,
+          remove:
+            next.remove ??
+            (waiting &&
+            !attributeEditChangesNothing(waiting.action, waiting.details)
+              ? waiting
+              : null),
+        })
         continue
       }
       if (current.remove && !current.add) {

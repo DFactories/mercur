@@ -28,6 +28,8 @@ export type AttributeChange = {
   addValueNames: string[]
   /** Value ids removed (updates only). */
   removeValueIds: string[]
+  /** The whole new selection, when the update replaces it (updates only). */
+  selectedValueIds?: string[]
   /** Free-form scalar for text / unit / toggle attributes. */
   scalarValue?: string | number | boolean
   /**
@@ -290,6 +292,7 @@ const toAttributeUpdate = (
     addValueIds,
     addValueNames,
     removeValueIds,
+    ...(selection ? { selectedValueIds: selection } : {}),
     scalarValue: update.value as AttributeChange["scalarValue"],
   }
 }
