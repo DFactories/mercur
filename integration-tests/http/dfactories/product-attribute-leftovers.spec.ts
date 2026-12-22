@@ -1,7 +1,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { MedusaContainer } from "@medusajs/framework/types"
-import { AttributeType } from "@mercurjs/types"
+import { AttributeType, MercurModules } from "@mercurjs/types"
 
 import {
   createProductAttributesWorkflow,
@@ -195,6 +195,40 @@ medusaIntegrationTestRunner({
         expect(res.status).toEqual(200)
 
         await expectOnlySharedRowsLeft(rows)
+      })
+
+      it("keeps a product's own attribute while a product that lives on carries its value", async () => {
+        const rows = await productWithEveryKind()
+        const survivorId = await createProduct("Mug")
+        const { data } = await query().graph({
+          entity: "product_attribute_value",
+          fields: ["id", "attribute_id"],
+          filters: { attribute_id: rows.scoped, name: "screw" },
+        })
+        const [lid] = data as { id: string; attribute_id: string }[]
+        // Only older rows hold such a link, so it is made directly.
+        await container.resolve(ContainerRegistrationKeys.LINK).create({
+          [Modules.PRODUCT]: { product_id: survivorId },
+          [MercurModules.PRODUCT_ATTRIBUTE]: {
+            product_attribute_value_id: lid.id,
+          },
+        })
+
+        const res = await api.delete(`/admin/products/${rows.productId}`, adminHeaders)
+        expect(res.status).toEqual(200)
+
+        expect(await live("product_attribute", rows.scoped)).toEqual([lid.attribute_id])
+        expect(
+          await live("product_attribute_value", [lid.id, ...rows.scopedValues])
+        ).toEqual([lid.id])
+        const { data: survivors } = await query().graph({
+          entity: "product",
+          fields: ["product_attribute_values.id"],
+          filters: { id: survivorId },
+        })
+        expect(survivors[0].product_attribute_values).toEqual([
+          expect.objectContaining({ id: lid.id }),
+        ])
       })
 
       it("taking a global unit attribute off a product deletes the product's value", async () => {

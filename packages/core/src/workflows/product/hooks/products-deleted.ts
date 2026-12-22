@@ -20,10 +20,11 @@ const PER_PRODUCT_TYPES = new Set<string>([AttributeType.TEXT, AttributeType.UNI
 
 /**
  * What the deleted products owned outside the product module: their
- * product-scoped attributes (values go with them), the value row a global
- * TEXT/UNIT attribute creates for each product, and offers still live on them
- * with their prices. Select choices and the seeded toggle values belong to
- * their attribute and are never touched.
+ * product-scoped attributes (values go with them) unless a product that lives
+ * on still carries one of the values, the value row a global TEXT/UNIT
+ * attribute creates for each product, and offers still live on them with their
+ * prices. Select choices and the seeded toggle values belong to their attribute
+ * and are never touched.
  */
 const findLeftovers = async (
   container: MedusaContainer,
@@ -82,9 +83,30 @@ const findLeftovers = async (
       !(v.products ?? []).length
   )
 
+  const scopedIds = (scoped as { id: string }[]).map((a) => a.id)
+  // Read from the values: an attribute never lists its TEXT and UNIT ones.
+  const { data: scopedValues } = scopedIds.length
+    ? await query.graph({
+        entity: "product_attribute_value",
+        fields: ["attribute_id", "products.id"],
+        filters: { attribute_id: scopedIds },
+      })
+    : { data: [] }
+  const deleted = new Set(productIds)
+  const stillUsed = new Set(
+    (
+      scopedValues as {
+        attribute_id: string
+        products?: ({ id: string } | undefined)[] | null
+      }[]
+    )
+      .filter((v) => (v.products ?? []).some((p) => !!p && !deleted.has(p.id)))
+      .map((v) => v.attribute_id)
+  )
+
   const offerIds = (offers as { id: string }[]).map((o) => o.id)
   return {
-    attribute_ids: (scoped as { id: string }[]).map((a) => a.id),
+    attribute_ids: scopedIds.filter((id) => !stillUsed.has(id)),
     value_ids: perProduct.map((v) => v.id),
     offer_ids: offerIds,
     price_ids: await findOfferPriceIds(container, offerIds),
