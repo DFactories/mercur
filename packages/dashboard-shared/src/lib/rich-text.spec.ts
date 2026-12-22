@@ -25,6 +25,7 @@ describe("isSameRichText", () => {
     expect(isSameRichText(plainTextToHtml(stored), stored)).toBe(true)
     expect(isSameRichText("<p>Stored as HTML</p>", "<p>Stored as HTML</p>")).toBe(true)
     expect(isSameRichText("", null)).toBe(true)
+    expect(isSameRichText(stored, stored)).toBe(true)
   })
 
   test("sees an edit, and a description that was emptied", () => {

@@ -30,13 +30,15 @@ export const isHtml = (value?: string | null): boolean =>
   !!value && HTML_TAG_REGEX.test(value)
 
 /**
- * Whether the editor's value is the stored one, untouched: the editor starts
- * from the HTML form of a plain-text value.
+ * Whether the editor's value is the stored one, untouched, as it was stored or
+ * in the HTML form the editor starts a plain-text value from.
  */
 export const isSameRichText = (
   edited?: string | null,
   stored?: string | null
-): boolean => (edited ?? "") === plainTextToHtml(stored)
+): boolean =>
+  (edited ?? "") === (stored ?? "") ||
+  (edited ?? "") === plainTextToHtml(stored)
 
 export const plainTextToHtml = (value?: string | null): string => {
   if (!value) {

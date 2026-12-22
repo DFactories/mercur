@@ -160,7 +160,9 @@ export const RichTextEditor = forwardRef<HTMLDivElement, RichTextEditorProps>(
     uploadImagesRef.current = uploadImages
 
     useEffect(() => {
-      editor?.setEditable(!disabled)
+      // Silent: by default it emits an update, and the form would hold the
+      // editor's own HTML before anyone typed.
+      editor?.setEditable(!disabled, false)
     }, [editor, disabled])
 
     useEffect(() => {
