@@ -8,7 +8,7 @@ import { PermissionsProvider, usePermissionGate } from "@mercurjs/dashboard-shar
 
 import fa from "../../../../../i18n/translations/fa.json"
 
-type Row = { id: string; title: string; is_editable?: boolean }
+type Row = { id: string; title: string; is_editable?: boolean; is_linkable?: boolean }
 type ActionsColumn = { id?: string; cell: (ctx: { row: { original: Row } }) => ReactNode }
 
 const seen = vi.hoisted(() => ({ products: [] as Row[] }))
@@ -62,15 +62,16 @@ vi.mock("@components/table/data-table", () => ({
     )
   },
 }))
-const Action = ({ label, permission }: { label: string; permission: string }) => {
+type ActionProps = { label: string; permission: string; disabled?: boolean }
+const Action = ({ label, permission, disabled }: ActionProps) => {
   const gate = usePermissionGate(permission as never)
-  return <span>{`${label} ${gate.allowed ? "on" : "off"};`}</span>
+  return <span>{`${label} ${gate.allowed && !disabled ? "on" : "off"};`}</span>
 }
 vi.mock("@components/common/action-menu", () => ({
   ActionMenu: ({
     groups,
   }: {
-    groups: { actions: { label: string; permission: string }[] }[]
+    groups: { actions: ActionProps[] }[]
   }) =>
     groups
       .flatMap((group) => group.actions)
@@ -110,6 +111,22 @@ describe("the product list's row actions", () => {
     expect(html).toContain(
       `${edit} on;</span><span>${remove} on;</span></div><div>` +
         `<span>${edit} off;</span><span>${remove} off;`
+    )
+  })
+
+  it("offer an edit but no removal of a product another store made", () => {
+    seen.products = [
+      { id: "prod_shared", title: "Shared", is_editable: true, is_linkable: false },
+    ]
+
+    const html = renderToStaticMarkup(
+      <PermissionsProvider permissions={{ products: "manage" }}>
+        <ProductListDataTable />
+      </PermissionsProvider>
+    )
+
+    expect(html).toContain(
+      `<span>${fa.actions.edit} on;</span><span>${fa.actions.delete} off;`
     )
   })
 })

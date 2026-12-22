@@ -16,7 +16,7 @@ import { ActionMenu } from "@components/common/action-menu";
 import { ProductChangeGate } from "@components/common/product-change-gate";
 import { _DataTable } from "@components/table/data-table";
 import { useDeleteProduct, useProducts } from "@hooks/api/products";
-import { canChangeProduct, isQueuedForReview } from "@lib/product-change";
+import { canChangeProduct, canDeleteProduct, isQueuedForReview } from "@lib/product-change";
 import { useProductTableColumns } from "@hooks/table/columns/use-product-table-columns";
 import { useProductTableFilters } from "@hooks/table/filters/use-product-table-filters";
 import { useProductTableQuery } from "@hooks/table/query/use-product-table-query";
@@ -189,6 +189,7 @@ const ProductActions = ({ product }: { product: ExtendedAdminProduct }) => {
                 permission: "products:manage",
                 label: t("actions.delete"),
                 ...lock,
+                disabled: !canDeleteProduct(product),
                 onClick: handleDelete,
               },
             ],

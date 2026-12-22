@@ -26,6 +26,7 @@ import {
 } from "@hooks/api/products";
 import {
   canChangeProduct,
+  canDeleteProduct,
   canSubmitForReview,
   isQueuedForReview,
 } from "@lib/product-change";
@@ -199,6 +200,7 @@ export const ProductGeneralSection = ({
                     onClick: handleDelete,
                     icon: <Trash />,
                     ...lock,
+                    disabled: !canDeleteProduct(product),
                   },
                 ],
               },

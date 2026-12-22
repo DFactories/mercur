@@ -42,6 +42,13 @@ export const canChangeProduct = (product: object | null | undefined) =>
 export const canLinkProduct = (product: object | null | undefined) =>
   !(product && "is_linkable" in product && product.is_linkable === false)
 
+/**
+ * False where the store may not ask for the product to be deleted: a change
+ * to another store's product may be requested, its removal only by its maker.
+ */
+export const canDeleteProduct = (product: object | null | undefined) =>
+  canChangeProduct(product) && canLinkProduct(product)
+
 type PendingChangeLike =
   | {
       status?: string | null

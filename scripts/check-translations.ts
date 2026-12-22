@@ -50,6 +50,9 @@ const ALLOWED_LATIN = new Set([
   "returnReasons.fields.value.placeholder",
   "refundReasons.fields.code.placeholder",
   "orders.shipment.trackingUrlPlaceholder",
+  "products.fields.handle.placeholder",
+  "richTextEditor.linkPlaceholder",
+  "offerConditions.fields.code.placeholder",
 ])
 
 type Tree = { [key: string]: string | Tree }

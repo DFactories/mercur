@@ -1357,7 +1357,8 @@
     },
     "delete": {
       "description": "You are about to delete offer {{sku}}. This cannot be undone.",
-      "successToast": "Offer was successfully deleted."
+      "successToast": "Offer was successfully deleted.",
+      "descriptionByName": "You are about to delete your offer on {{name}}. This cannot be undone."
     },
     "bulkDelete": {
       "description_one": "You are about to delete {{count}} offer. This cannot be undone.",
@@ -3128,6 +3129,9 @@
       "products": {
         "list": {
           "noRecordsMessage": "Create a product first."
+        },
+        "errors": {
+          "noProducts": "Select at least one product."
         }
       },
       "validation": {
@@ -4141,7 +4145,8 @@
     "successTitle": "Thank you for registering!",
     "successHint": "You may need to wait for admin authorization before logging in. A confirmation email will be sent to you shortly.",
     "backToLogin": "Back to login",
-    "consent": "By creating an account, you agree to Dfactories' <0>Terms of Service</0> and <1>Privacy Policy</1>."
+    "consent": "By creating an account, you agree to Dfactories' <0>Terms of Service</0> and <1>Privacy Policy</1>.",
+    "error": "Your account could not be created. Please try again."
   },
   "onboarding": {
     "step": "Step {{current}} / {{total}}",
@@ -4703,7 +4708,10 @@
       "variantAxis": "Use for Variants",
       "filterable": "Filterable",
       "scope": "Level",
-      "scopeHint": "Product-level attributes describe the whole product. Variant-level attributes hold one value per variant."
+      "scopeHint": "Product-level attributes describe the whole product. Variant-level attributes hold one value per variant.",
+      "visibility": {
+        "internal": "Internal"
+      }
     },
     "type": {
       "select": "Single Select",

@@ -206,7 +206,8 @@
     "areYouSureDescription": "شما در حال حذف {{entity}} {{title}} هستید. این عملیات قابل بازگشت نیست.",
     "yes": "بله",
     "no": "خیر",
-    "noRecordsMessageFiltered": "هیچ موردی مطابق با فیلترها یافت نشد"
+    "noRecordsMessageFiltered": "هیچ موردی مطابق با فیلترها یافت نشد",
+    "gotIt": "متوجه شدم"
   },
   "json": {
     "header": "JSON",
@@ -2650,7 +2651,7 @@
       "taxInclusive": "شامل مالیات",
       "coverage": "تأمین هزینه",
       "owner": "مالک",
-      "platformOwner": "Mercur",
+      "platformOwner": "دی فکتوریز",
       "promotion_value": "مقدار تخفیف",
       "typeLabels": {
         "amountItems": "تخفیف مبلغی روی کالاها",
@@ -2911,7 +2912,7 @@
       "budget_used": "بودجهٔ مصرف‌شده",
       "identifierTooltip": "شناسه، کد کمپین شما برای یکپارچه‌سازی، گزارش‌گیری و تشخیص آسان کمپین است — این همان شناسهٔ فنی دیتابیس نیست.",
       "owner": "مالک",
-      "platformOwner": "Mercur",
+      "platformOwner": "دی فکتوریز",
       "type": "نوع"
     },
     "budget": {
@@ -3093,7 +3094,7 @@
       "offerVariant": "آفر/تنوع",
       "owner": {
         "label": "مالک",
-        "marketplace": "Mercur"
+        "marketplace": "دی فکتوریز"
       }
     },
     "customerAvailability": {

@@ -4078,6 +4078,9 @@
             },
             "successToast": {
               "type": "string"
+            },
+            "descriptionByName": {
+              "type": "string"
             }
           },
           "additionalProperties": false
@@ -9393,6 +9396,15 @@
                     }
                   },
                   "additionalProperties": false
+                },
+                "errors": {
+                  "type": "object",
+                  "properties": {
+                    "noProducts": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "additionalProperties": false
@@ -12432,6 +12444,9 @@
         },
         "consent": {
           "type": "string"
+        },
+        "error": {
+          "type": "string"
         }
       },
       "additionalProperties": false
@@ -14118,6 +14133,15 @@
             },
             "scopeHint": {
               "type": "string"
+            },
+            "visibility": {
+              "type": "object",
+              "properties": {
+                "internal": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
