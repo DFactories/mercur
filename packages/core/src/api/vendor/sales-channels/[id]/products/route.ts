@@ -8,7 +8,7 @@ import { HttpTypes as VendorHttpTypes } from "@mercurjs/types"
 
 import { resolveOfferedRemovals } from "../../../../../workflows/product-edit/steps/check-offered-removals"
 import { ensureSellerOwnsProduct } from "../../../products/helpers"
-import { refetchSalesChannel } from "../../helpers"
+import { ensureSalesChannelsAvailable, refetchSalesChannel } from "../../helpers"
 
 export const POST = async (
   req: AuthenticatedMedusaRequest<HttpTypes.AdminBatchLink>,
@@ -18,6 +18,8 @@ export const POST = async (
   const { add, remove } = req.validatedBody
 
   const sellerId = req.seller_context!.seller_id
+
+  await ensureSalesChannelsAvailable(req.scope, [id])
 
   // A removal is a change too: unchecked, any store could take any product
   // off a channel.
