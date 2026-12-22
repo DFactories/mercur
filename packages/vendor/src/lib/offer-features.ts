@@ -1,11 +1,12 @@
 import config from "virtual:mercur/config"
 
-// Offer conditions and the lead time in days came with Mercur 2.5.0; sellers
-// see neither until the marketplace turns it on through `offers` in the
+// Offer conditions, the lead time in days and a price per region came with
+// Mercur 2.5.0; sellers see none of them until the marketplace turns it on through `offers` in the
 // panel's Vite config.
 export const offerFeatures = {
   conditions: config.offers?.conditions === true,
   leadtime: config.offers?.leadtime === true,
+  regionalPrices: config.offers?.regionalPrices === true,
 }
 
 /**

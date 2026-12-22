@@ -120,6 +120,12 @@ export interface MercurConfig {
          * @default false
          */
         leadtime?: boolean
+        /**
+         * A price of its own per region, beside the price per currency, in
+         * the seller's offer price grids.
+         * @default false
+         */
+        regionalPrices?: boolean
     }
 }
 
@@ -150,6 +156,7 @@ export interface BuiltMercurConfig extends MercurConfig {
     offers: {
         conditions: boolean
         leadtime: boolean
+        regionalPrices: boolean
     }
 }
 

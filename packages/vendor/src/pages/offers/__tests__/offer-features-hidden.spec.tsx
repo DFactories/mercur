@@ -53,7 +53,11 @@ describe("offer conditions and lead time in days (Mercur 2.5.0)", () => {
   // under turbo.
   it("a store neither sees nor sends them by default", { timeout: 30_000 }, async () => {
     const { offerFeatures, offerFeatureFields, offerPage, variantPage } = await load()
-    expect(offerFeatures).toEqual({ conditions: false, leadtime: false })
+    expect(offerFeatures).toEqual({
+      conditions: false,
+      leadtime: false,
+      regionalPrices: false,
+    })
     expect(offerFeatureFields({ condition_id: "ofcond_new", leadtime_to_ship: 3 })).toEqual({})
     expect(offerPage()).not.toContain("offers.fields.leadtime")
     expect(variantPage()).not.toContain("offers.fields.condition")

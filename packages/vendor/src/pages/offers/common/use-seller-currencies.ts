@@ -3,6 +3,9 @@ import { HttpTypes } from "@medusajs/types"
 import { useMemo } from "react"
 
 import { useRegions } from "../../../hooks/api/regions"
+import { offerFeatures } from "../../../lib/offer-features"
+
+const NO_REGIONS: HttpTypes.AdminRegion[] = []
 
 export const useSellerCurrencies = () => {
   const canViewRegions = useCan("regions")
@@ -22,7 +25,8 @@ export const useSellerCurrencies = () => {
   )
 
   return {
-    regions,
+    // The regions that get a price column of their own.
+    regions: offerFeatures.regionalPrices ? regions : NO_REGIONS,
     currencies,
     isPending: canViewRegions && isPending,
     isError,

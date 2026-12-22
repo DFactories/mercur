@@ -661,6 +661,7 @@ export function mercurDashboardPlugin(pluginConfig: MercurConfig): Vite.Plugin {
             const offers = {
                 conditions: pluginConfig.offers?.conditions ?? false,
                 leadtime: pluginConfig.offers?.leadtime ?? false,
+                regionalPrices: pluginConfig.offers?.regionalPrices ?? false,
             };
 
             config = {
